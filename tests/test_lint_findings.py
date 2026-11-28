@@ -1,8 +1,11 @@
 """A-07: bugs found by the linter (undefined names) – regression tests and a guard against new ones."""
+import builtins
+import dis
 import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -62,10 +65,59 @@ class UndefinedNameGuard(unittest.TestCase):
         probe = subprocess.run(cmd + ["--version"], capture_output=True, text=True)
         if probe.returncode != 0:
             self.skipTest("ruff nicht installiert (Entwicklungswerkzeug)")
+        # The pulse_web domain sources are intentionally executed in webserver.__dict__.
+        # Standalone F821 analysis cannot see that shared namespace and reports valid
+        # runtime globals as undefined. Their LOAD_GLOBAL references are checked below.
         result = subprocess.run(cmd + ["check", "--isolated", "--select", "F821", "--output-format", "concise",
-                                       "--exclude", "deps,venv,.venv,tests,tools", "."],
+                                       "--exclude", "deps,venv,.venv,tests,tools,pulse_web/*", "."],
                                 cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout[-2000:])
+
+    def test_extracted_handlers_only_load_defined_shared_globals(self):
+        """Check domain functions against the live namespace used by the compatibility loader."""
+        builtin_names = vars(builtins)
+        missing = []
+
+        def nested_code_objects(root_code):
+            stack = [root_code]
+            seen = set()
+            while stack:
+                code = stack.pop()
+                if code in seen:
+                    continue
+                seen.add(code)
+                yield code
+                stack.extend(value for value in code.co_consts if isinstance(value, types.CodeType))
+
+        def functions_in(module):
+            for value in vars(module).values():
+                if isinstance(value, types.FunctionType):
+                    yield value
+                elif isinstance(value, type):
+                    for member in vars(value).values():
+                        if isinstance(member, (staticmethod, classmethod)):
+                            member = member.__func__
+                        if isinstance(member, property):
+                            yield from (part for part in (member.fget, member.fset, member.fdel)
+                                        if isinstance(part, types.FunctionType))
+                        elif isinstance(member, types.FunctionType):
+                            yield member
+
+        for module in ws._PULSE_WEB_MODULES:
+            source_file = Path(module.__file__).resolve()
+            for function in functions_in(module):
+                if Path(function.__code__.co_filename).resolve() != source_file:
+                    continue
+                namespace = function.__globals__
+                for code in nested_code_objects(function.__code__):
+                    for instruction in dis.get_instructions(code):
+                        if instruction.opname != "LOAD_GLOBAL":
+                            continue
+                        name = instruction.argval
+                        if isinstance(name, str) and name not in namespace and name not in builtin_names:
+                            missing.append(f"{module.__name__}.{function.__qualname__}: {name}")
+
+        self.assertFalse(missing, "Undefined global names in extracted web handlers:\\n" + "\\n".join(sorted(set(missing))))
 
 
 if __name__ == "__main__":
