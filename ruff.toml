@@ -142,6 +142,7 @@ include = [
     "pulse_web/__init__.py",
     "pulse_web/_compat.py",
     "tests/test_webserver_domain_modules.py",
+    "tests/test_architecture_budget.py",
 ]
 
 [lint]

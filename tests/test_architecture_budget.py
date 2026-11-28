@@ -1,0 +1,75 @@
+"""Enforce practical size budgets for production Python modules.
+
+The limits prevent another monolithic source file while allowing tests and
+generated/vendor directories to have their own sizing characteristics.
+"""
+
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MAX_PRODUCTION_MODULE_LINES = 4_500
+MAX_WEB_DOMAIN_LINES = 2_500
+IGNORED_PARTS = {
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "node_modules",
+    ".pytest_cache",
+    "build",
+    "dist",
+    "tests",
+}
+
+
+def production_python_modules() -> list[Path]:
+    """Return repository-owned production Python modules, excluding tests/build output."""
+    paths = []
+    for path in ROOT.rglob("*.py"):
+        relative = path.relative_to(ROOT)
+        if any(part in IGNORED_PARTS for part in relative.parts):
+            continue
+        if path.name.startswith("test_"):
+            continue
+        paths.append(path)
+    return sorted(paths)
+
+
+def line_count(path: Path) -> int:
+    return len(path.read_text(encoding="utf-8").splitlines())
+
+
+class ArchitectureBudgetTests(unittest.TestCase):
+    def test_production_modules_stay_within_the_global_size_budget(self):
+        oversized = [
+            (str(path.relative_to(ROOT)), line_count(path))
+            for path in production_python_modules()
+            if line_count(path) > MAX_PRODUCTION_MODULE_LINES
+        ]
+        self.assertEqual(
+            oversized,
+            [],
+            "Production modules must stay at or below "
+            f"{MAX_PRODUCTION_MODULE_LINES:,} lines. Split by responsibility, "
+            "preserving public interfaces and behavior.",
+        )
+
+    def test_web_domain_modules_stay_within_their_size_budget(self):
+        web_root = ROOT / "pulse_web"
+        oversized = [
+            (str(path.relative_to(ROOT)), line_count(path))
+            for path in sorted(web_root.glob("*.py"))
+            if line_count(path) > MAX_WEB_DOMAIN_LINES
+        ]
+        self.assertEqual(
+            oversized,
+            [],
+            "Web domain modules must stay at or below "
+            f"{MAX_WEB_DOMAIN_LINES:,} lines.",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
