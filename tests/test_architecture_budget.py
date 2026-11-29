@@ -11,6 +11,15 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 MAX_PRODUCTION_MODULE_LINES = 4_500
 MAX_WEB_DOMAIN_LINES = 2_500
+# Temporary per-module ceilings: approximately 5% growth over main@d3af5f6.
+# These are guardrails, not target sizes; future extraction PRs should lower them.
+HOTSPOT_LINE_BUDGETS = {
+    "pulse_pro.py": 4_220,
+    "pulse_ultimate.py": 3_902,
+    "pulse_db.py": 3_148,
+    "webserver.py": 3_519,
+    "cogs/pulse_suite.py": 3_160,
+}
 IGNORED_PARTS = {
     ".git",
     ".venv",
@@ -68,6 +77,30 @@ class ArchitectureBudgetTests(unittest.TestCase):
             [],
             "Web domain modules must stay at or below "
             f"{MAX_WEB_DOMAIN_LINES:,} lines.",
+        )
+
+    def test_known_architecture_hotspots_stay_within_temporary_growth_budgets(self):
+        missing = [
+            relative_path
+            for relative_path in HOTSPOT_LINE_BUDGETS
+            if not (ROOT / relative_path).is_file()
+        ]
+        self.assertEqual(
+            missing,
+            [],
+            "When a hotspot is intentionally moved, update this inventory in the same refactor.",
+        )
+        oversized = [
+            (relative_path, line_count(ROOT / relative_path), maximum)
+            for relative_path, maximum in HOTSPOT_LINE_BUDGETS.items()
+            if (ROOT / relative_path).is_file()
+            and line_count(ROOT / relative_path) > maximum
+        ]
+        self.assertEqual(
+            oversized,
+            [],
+            "Large architecture hotspots may not grow beyond their temporary per-file budgets. "
+            "Extract a cohesive responsibility or revise the budget with an explicit audit.",
         )
 
 

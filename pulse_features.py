@@ -710,7 +710,7 @@ def register(app):
                 # The quiz result stays valid; a missing certificate can be issued later from the stored attempt.
                 print(f"Zertifikat konnte nicht ausgestellt werden: {type(exc).__name__}")
         try:
-            from cogs.pulse_suite import mark_training_assignment_result
+            from pulse_training_assignments import mark_training_assignment_result
             mark_training_assignment_result(training_id, c.user["id"], passed)
         except Exception as exc:
             # The quiz result remains valid even when the optional assignment ledger is unavailable.
