@@ -29,6 +29,7 @@ import pulse_staffing_forecast as staffing_forecast
 import pulse_shift_reminders as shift_reminders_logic
 import pulse_schedule_rules as schedule_rules
 import pulse_sqlite
+from pulse_training_assignments import mark_training_assignment_result as _mark_training_assignment_result
 import pulse_jobs
 from pulse_jobs import tracked
 from pulse_env_validation import safe_int
@@ -79,16 +80,8 @@ def cx():
 
 
 def mark_training_assignment_result(training_id, user_id, passed: bool) -> int:
-    """Mark only active assignments as passed; failed retakes never revoke prior completion."""
-    if not passed:
-        return 0
-    with cx() as connection:
-        result = connection.execute(
-            "UPDATE suite_training_assignments SET status='passed' "
-            "WHERE training_id=? AND user_id=? AND status='assigned'",
-            (str(training_id), str(user_id)),
-        )
-        return max(0, int(result.rowcount))
+    """Compatibility facade for existing Cog callers."""
+    return _mark_training_assignment_result(training_id, user_id, passed, db_path=DB_PATH)
 
 
 def init_db():
