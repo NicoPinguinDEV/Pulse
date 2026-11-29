@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from cogs import pulse_suite
+from pulse_training_assignments import mark_training_assignment_result as mark_training_assignment_service
 
 
 class TrainingAssignmentTests(unittest.TestCase):
@@ -57,6 +58,16 @@ class TrainingAssignmentTests(unittest.TestCase):
         self._insert("a1", "training-1", "42", "passed")
         self.assertEqual(pulse_suite.mark_training_assignment_result("training-1", 42, True), 0)
         self.assertEqual(self._statuses(), {"a1": "passed"})
+
+    def test_shared_service_updates_the_existing_assignment_ledger(self):
+        self._insert("service-a1", "training-1", "42", "assigned")
+
+        changed = mark_training_assignment_service(
+            "training-1", 42, True, db_path=self.db_path
+        )
+
+        self.assertEqual(changed, 1)
+        self.assertEqual(self._statuses(), {"service-a1": "passed"})
 
 
 if __name__ == "__main__":
