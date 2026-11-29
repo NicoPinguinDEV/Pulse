@@ -60,7 +60,23 @@ Ein bestätigtes Beispiel für eine unerwünschte Schichtabhängigkeit war die S
 
 **In diesem Arbeitsbranch behoben:** Die Persistenzlogik liegt jetzt in pulse_training_assignments.py. Das Dashboard ruft den gemeinsamen Dienst direkt auf. cogs.pulse_suite.py stellt die bisherige Funktion weiterhin als Kompatibilitätsfassade bereit und übergibt seinen bisherigen DB_PATH an den Dienst. Die bestehende Datenbankdatei, Tabelle, Spalten und Statuswerte bleiben unverändert.
 
-### 3.4 Datenhaltung
+### 3.4 Weitere beobachtete Integrations-Abhängigkeiten
+
+Eine repository-weite Quelltextsuche zeigt weitere direkte Abhängigkeiten zwischen allgemeinen Fach-/Web-Modulen und Cog-Dateien. Diese Einträge sind **Prüfkandidaten**, nicht automatisch Fehler: Bei Discord-spezifischen Operationen kann ein Cog die richtige Integrationsgrenze sein. Vor einer Extraktion muss geprüft werden, ob nur ein Datenspeicher/Helper genutzt wird oder tatsächlich Discord-Laufzeitverhalten benötigt wird.
+
+| Aufrufer | Cog-Abhängigkeit (beobachtet) | Nächste Prüfung |
+|---|---|---|
+| pulse_pro.py | cogs.voice_support (DEFAULT_HOURS, DAYS, DAY_NAMES) | Konstanten in ein neutrales Konfigurations-/Domain-Modul verschieben, falls sie auch außerhalb des Cogs fachlich gebraucht werden |
+| pulse_cockpit.py / pulse_consistency.py | cogs.voice_support.get_cases | Prüfen, ob ein read-only Ticket-/Voice-Repository die Daten bereitstellen kann |
+| pulse_ticket_access.py | cogs.tickets (category_meta, ticket_category_definitions, category_roles) | Ticket-Kategoriedaten und reine Zugriffspolitik von Discord-Channel-Auflösung trennen |
+| pulse_case_registry.py | cogs.ai_moderation (CASES_PATH) | Speicherpfad/Repository der KI-Fälle unabhängig vom Cog verfügbar machen |
+| pulse_admin.py / pulse_public_site.py | cogs.welcome bzw. cogs.teamliste | Prüfen, welche Teile reine Darstellung/Domain-Logik sind und welche Discord-Memberdaten benötigen |
+| cogs/pulse_suite.py | cogs.tickets.ticket_category_definitions | Gemeinsame Ticket-Kategorien als neutrales Modul oder Service prüfen; keine doppelte Definition schaffen |
+| pulse_panels.py | mehrere Discord-Cogs (u. a. dienst, tickets) | Als explizite Discord-Integrationskoordination bewerten; nicht blind in einen generischen Domain-Service verlagern |
+
+Die Treffer stammen aus einer statischen Suche im Repository. Dynamische Importpfade oder seltene Codepfade können damit fehlen. Ein vollständiger Importgraph mit Zykluserkennung ist weiterhin offen.
+
+### 3.5 Datenhaltung
 
 pulse_db.py und weitere SQLite-Stores bilden eine historisch gewachsene Persistenzschicht. Die Größenmessung allein beweist weder doppelte Daten noch fehlerhafte Transaktionen. Vor einer Aufteilung müssen Tabellenverantwortung, Aufrufer, Connection-Lifecycle, Locks, Transaktionen und Test-Fixtures pro Store erfasst werden.
 
