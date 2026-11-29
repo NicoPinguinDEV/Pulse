@@ -60,6 +60,7 @@ Die Reihenfolge der Domain-Module ist relevant: FastAPI kann bei überlappenden 
 
 - **`cogs/`:** Discord-nahe Integrationen, Events, Slash-Commands, Views und Hintergrundschleifen, zum Beispiel Tickets, Voice-Support, Moderation, AutoMod, Anti-Nuke und Dienst.
 - **`pulse_*.py`:** Wiederverwendbare Fachlogik für Berechtigungen, Sitzungen, Sicherheit, Tickets, Schichten, Bewerbungen, Workflows, Datenhaltung, Benachrichtigungen und Systembetrieb.
+- **`pulse_training_assignments.py`:** Gemeinsamer Persistenzdienst für Schulungszuweisungen; Web-Routen und Discord-Cog verwenden dieselbe Logik. Der Cog behält seine bisherige Funktion als Kompatibilitätsfassade.
 - **Funktionsschichten:** `pulse_features.py`, `pulse_pro.py`, `pulse_ultimate.py`, `pulse_next.py` und die TeamOS-Suite ergänzen bzw. ersetzen Teile der Dashboard-Routen. Die tatsächliche aktive Route ist maßgeblich, nicht allein der Dateiname oder die erste gefundene Funktionsdefinition.
 - **`pulse_command_*.py`:** Aufbau, Hilfe, Sichtbarkeit, Fehlerbehandlung und Synchronisierung des Discord-Command-Baums.
 
