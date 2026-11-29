@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 import pulse_certificates as certs
 import pulse_db
 import pulse_features
+import pulse_training_assignments as assignments
 import webserver as ws
 
 NOW = datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc)
@@ -118,8 +119,11 @@ class CertificateRouteTests(unittest.TestCase):
         self.db_patch = patch.object(pulse_db, "DB_PATH", str(Path(self.tmp.name) / "pulse.db"))
         self.db_patch.start()
         from cogs import pulse_suite  # the submit route also updates the assignment ledger in the suite database
-        self.suite_patch = patch.object(pulse_suite, "DB_PATH", str(Path(self.tmp.name) / "suite.db"))
+        suite_db_path = str(Path(self.tmp.name) / "suite.db")
+        self.suite_patch = patch.object(pulse_suite, "DB_PATH", suite_db_path)
         self.suite_patch.start()
+        self.assignment_db_patch = patch.object(assignments, "DB_PATH", suite_db_path)
+        self.assignment_db_patch.start()
         pulse_suite.init_db()
         pulse_db.init_db()
         self.qs = [{"question": "A?", "options": ["A", "B"], "answer_index": 0}]
@@ -135,6 +139,7 @@ class CertificateRouteTests(unittest.TestCase):
         self.client = TestClient(app, raise_server_exceptions=False)
 
     def tearDown(self):
+        self.assignment_db_patch.stop()
         self.suite_patch.stop()
         self.db_patch.stop()
         self.tmp.cleanup()
