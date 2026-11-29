@@ -10,6 +10,9 @@ import pulse_paths
 import pulse_sqlite
 
 
+DB_PATH = str(pulse_paths.data_path("pulse_suite.db"))
+
+
 def mark_training_assignment_result(
     training_id: object,
     user_id: object,
@@ -27,7 +30,7 @@ def mark_training_assignment_result(
     if not passed:
         return 0
 
-    database_path = Path(db_path) if db_path is not None else pulse_paths.data_path("pulse_suite.db")
+    database_path = Path(db_path) if db_path is not None else Path(DB_PATH)
     with pulse_sqlite.connect(database_path, timeout=3) as connection:
         connection.execute("PRAGMA busy_timeout=3000")
         result = connection.execute(
