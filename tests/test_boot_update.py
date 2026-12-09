@@ -30,6 +30,9 @@ class BootUpdateTests(unittest.TestCase):
         self.assertIn("/healthz", script)
         self.assertIn('git reset --hard "$previous"', script)
         self.assertNotIn("git reset --hard origin/main", script)
+        same_commit_branch = script.split('if [[ "$previous" == "$target" ]]; then', 1)[1].split('log "Neuer GitHub-Stand erkannt:', 1)[0]
+        self.assertIn('if [[ ! -x "$CI_VERIFIER" ]]; then', same_commit_branch)
+        self.assertNotIn("install_updated_helper", same_commit_branch)
         gate_check = script.index('if ! "$CI_VERIFIER" --repo NicoPinguinDEV/Pulse --sha "$target"; then')
         self.assertLess(gate_check, script.index('docker compose stop "$SERVICE_NAME"'))
         self.assertLess(gate_check, script.index('git merge --ff-only "$target"'))

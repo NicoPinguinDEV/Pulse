@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # One-time bootstrap for the root-owned, independent VPS CI verifier.
 # Run only after reviewing the current main commit and confirming both CI workflows passed:
-#   sudo bash scripts/install_pulse_ci_gate.sh
+#   sudo bash scripts/install_pulse_ci_gate.sh <verified-full-main-sha>
 set -Eeuo pipefail
 
+EXPECTED_SHA="${1:-}"
 REPO_DIR="${PULSE_REPO_DIR:-/opt/pulse/Pulse}"
 CI_VERIFIER="/usr/local/sbin/pulse-verify-github-ci.py"
 BOOT_HELPER="/usr/local/sbin/pulse-vps-boot-update.sh"
@@ -19,6 +20,11 @@ fi
 if ! command -v git >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
     log "FEHLER: git und python3 müssen installiert sein."
     exit 1
+fi
+if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+    log "FEHLER: Erwartet wird die vollständige, zuvor geprüfte main-SHA als erstes Argument."
+    log "Aufruf: sudo bash scripts/install_pulse_ci_gate.sh <verifizierte-main-SHA>"
+    exit 2
 fi
 
 cd "$REPO_DIR"
@@ -46,8 +52,8 @@ if ! git fetch --quiet origin main; then
 fi
 head="$(git rev-parse HEAD)"
 main_sha="$(git rev-parse origin/main)"
-if [[ "$head" != "$main_sha" ]]; then
-    log "ABBRUCH: Checkout ($head) entspricht nicht origin/main ($main_sha). Nichts installieren."
+if [[ "$head" != "$main_sha" || "$head" != "$EXPECTED_SHA" ]]; then
+    log "ABBRUCH: Checkout, angegebene SHA und origin/main stimmen nicht exakt überein. Nichts installieren."
     exit 1
 fi
 
