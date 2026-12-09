@@ -64,10 +64,14 @@ if [ "$MAIN_SHA" != "$SHA" ]; then
 fi
 git merge-base --is-ancestor "$PREV" "$SHA" || { echo "Abbruch: würde den VPS auf einen älteren Commit zurücksetzen."; exit 1; }
 
-# O-08: independently verify this exact commit on the VPS. The normal workflow gate is not the only
-# protection: direct/host-agent calls to this script must also fail closed. Read the verifier from the
-# requested commit so the first rollout does not depend on the previously installed checkout version.
-if ! git show "$SHA:scripts/verify_github_ci.py" | python3 - --repo NicoPinguinDEV/Pulse --sha "$SHA"; then
+# O-08: use the root-owned verifier installed during the one-time bootstrap or a prior
+# verified boot update. Never execute a verifier supplied by the candidate commit itself.
+CI_VERIFIER="/usr/local/sbin/pulse-verify-github-ci.py"
+if [[ ! -x "$CI_VERIFIER" ]]; then
+  echo "Abbruch: Root-eigener CI-Prüfer fehlt. Zuerst scripts/install_pulse_ci_gate.sh als root ausführen." >&2
+  exit 1
+fi
+if ! "$CI_VERIFIER" --repo NicoPinguinDEV/Pulse --sha "$SHA"; then
   echo "Abbruch: GitHub-CI für $SHA ist nicht vollständig erfolgreich; kein Backup, Reset oder Build ausgeführt." >&2
   exit 1
 fi

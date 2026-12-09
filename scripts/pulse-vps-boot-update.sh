@@ -4,6 +4,7 @@ set -Eeuo pipefail
 REPO_DIR="/opt/pulse/Pulse"
 SERVICE_NAME="pulse"
 UPDATE_HELPER="/usr/local/sbin/pulse-vps-boot-update.sh"
+CI_VERIFIER="/usr/local/sbin/pulse-verify-github-ci.py"
 HEALTH_URL="http://127.0.0.1:25095/healthz"
 BACKUP_ROOT="/root/pulse-auto-deploy-backups"
 # Phase 13: runtime data directory (mounted as /data); same lookup as deploy/remote_deploy.sh.
@@ -85,9 +86,16 @@ backup_runtime_data() {
 }
 
 install_updated_helper() {
+    if [[ -f scripts/verify_github_ci.py ]]; then
+        if install -o root -g root -m 755 scripts/verify_github_ci.py "$CI_VERIFIER"; then
+            log "Root-eigener CI-Prüfer für künftige Updates aktualisiert."
+        else
+            log "WARNUNG: CI-Prüfer unter $CI_VERIFIER konnte nicht erneuert werden."
+        fi
+    fi
     if [[ -f scripts/pulse-vps-boot-update.sh ]]; then
-        if install -m 755 scripts/pulse-vps-boot-update.sh "$UPDATE_HELPER"; then
-            log "Update-Helfer für den nächsten Start aktualisiert."
+        if install -o root -g root -m 755 scripts/pulse-vps-boot-update.sh "$UPDATE_HELPER"; then
+            log "Root-eigener Boot-Update-Helfer für den nächsten Start aktualisiert."
         else
             log "WARNUNG: Update-Helfer unter $UPDATE_HELPER konnte nicht erneuert werden."
         fi
@@ -178,9 +186,14 @@ if uses_data_dir "$target" && ! data_dir_ready; then
     exit 1
 fi
 
-# O-08: never install a main commit until both required GitHub CI workflows and their required jobs
-# have passed for this exact SHA. Missing, stale, skipped or unreachable results fail closed.
-if ! git show "$target:scripts/verify_github_ci.py" | python3 - --repo NicoPinguinDEV/Pulse --sha "$target"; then
+# O-08: the verifier is installed root-owned and is deliberately NOT read from the candidate commit.
+# Missing, stale, skipped or unreachable results fail closed before the live container is stopped.
+if [[ ! -x "$CI_VERIFIER" ]]; then
+    log "ABBRUCH: Root-eigener CI-Prüfer fehlt. Einmalig scripts/install_pulse_ci_gate.sh nach erfolgreicher CI als root ausführen."
+    start_current_version || true
+    exit 1
+fi
+if ! "$CI_VERIFIER" --repo NicoPinguinDEV/Pulse --sha "$target"; then
     log "ABBRUCH: GitHub-CI für $target ist nicht vollständig erfolgreich – installierter Stand bleibt unverändert."
     start_current_version || true
     exit 1
