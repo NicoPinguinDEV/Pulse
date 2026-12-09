@@ -26,7 +26,7 @@ class DeployCiWiringTests(unittest.TestCase):
     def test_one_time_bootstrap_installs_only_a_ci_verified_main_commit(self):
         path = ROOT / "scripts" / "install_pulse_ci_gate.sh"
         script = path.read_text(encoding="utf-8")
-        self.assertIn('[[ "$(id -u)" == "0" ]]', script)
+        self.assertIn('if [[ "$(id -u)" != "0" ]]; then', script)
         self.assertIn('if [[ "$branch" != "main" ]]; then', script)
         self.assertIn('if [[ "$head" != "$main_sha" || "$head" != "$EXPECTED_SHA" ]]; then', script)
         self.assertIn('if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then', script)
