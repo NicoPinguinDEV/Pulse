@@ -516,7 +516,7 @@ class RemoteDeployDataDirRunTests(unittest.TestCase):
             raise unittest.SkipTest("bash nicht lauffähig")
         return bash
 
-    def _run(self, marker_state: str | None, failing: str = "never-fails"):
+    def _run(self, marker_state: str | None, failing: str = "never-fails", verifier_exit: int = 0):
         bash = self._bash()
         tmp = Path(tempfile.mkdtemp())
         for name in ("bin", "repo", "data"):
@@ -524,6 +524,22 @@ class RemoteDeployDataDirRunTests(unittest.TestCase):
         if marker_state:
             pulse_paths.write_marker(tmp / "data", marker_state)
         log = (tmp / "calls.log").as_posix()
+
+        # The production script requires a root-owned verifier outside the checkout. For this isolated
+        # fixture, replace only its absolute path in a temporary copy and supply a deterministic fake.
+        verifier = tmp / "bin" / "verify-ci"
+        verifier.write_text(
+            f'#!/usr/bin/env bash\\necho "ci-verifier $*" >> "{log}"\\nexit {int(verifier_exit)}\\n',
+            encoding="utf-8", newline="\\n",
+        )
+        verifier.chmod(0o755)
+        deploy_script = tmp / "remote_deploy.sh"
+        deploy_content = read("deploy/remote_deploy.sh").replace(
+            "/usr/local/sbin/pulse-verify-github-ci.py", verifier.as_posix()
+        )
+        deploy_script.write_text(deploy_content, encoding="utf-8", newline="\\n")
+        deploy_script.chmod(0o755)
+
         (tmp / "bin" / "git").write_text(
             "#!/usr/bin/env bash\n"
             f'echo "git $*" >> "{log}"\n'
@@ -545,11 +561,18 @@ class RemoteDeployDataDirRunTests(unittest.TestCase):
             f'export PATH="$(cd "{(tmp / "bin").as_posix()}" && pwd):$PATH"; chmod +x "{(tmp / "bin").as_posix()}"/*; '
             f'export PULSE_UID="$(stat -c %u "{(tmp / "repo").as_posix()}")" PULSE_DEPLOY_HEALTH_SECONDS=5 '
             f'PULSE_DATA_HOST_DIR="{(tmp / "data").as_posix()}" PULSE_DEPLOY_LOCK="{(tmp / "deploy.lock").as_posix()}"; '
-            f'bash "{(ROOT / "deploy" / "remote_deploy.sh").as_posix()}" {"b" * 40} "{(tmp / "repo").as_posix()}"'
+            f'bash "{deploy_script.as_posix()}" {"b" * 40} "{(tmp / "repo").as_posix()}"'
         )
         result = subprocess.run([self._bash(), "-c", script], capture_output=True, timeout=60)
         calls = Path(log).read_text(encoding="utf-8").splitlines() if Path(log).exists() else []
         return result, calls
+
+    def test_failed_ci_verification_stops_before_backup_or_reset(self):
+        result, calls = self._run("complete", verifier_exit=1)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("GitHub-CI", result.stdout.decode(errors="replace") + result.stderr.decode(errors="replace"))
+        self.assertTrue(any(c.startswith("ci-verifier ") for c in calls), calls)
+        self.assertFalse([c for c in calls if c.startswith(("git reset", "docker"))], calls)
 
     def test_unmigrated_data_dir_stops_before_backup_and_reset(self):
         for state in (None, "in_progress"):
