@@ -27,8 +27,8 @@ class DeployCiWiringTests(unittest.TestCase):
         path = ROOT / "scripts" / "install_pulse_ci_gate.sh"
         script = path.read_text(encoding="utf-8")
         self.assertIn('[[ "$(id -u)" == "0" ]]', script)
-        self.assertIn('[[ "$branch" == "main" ]]', script)
-        self.assertIn('[[ "$head" == "$main_sha" ]]', script)
+        self.assertIn('if [[ "$branch" != "main" ]]; then', script)
+        self.assertIn('if [[ "$head" != "$main_sha" ]]; then', script)
         self.assertIn('python3 scripts/verify_github_ci.py --repo NicoPinguinDEV/Pulse --sha "$head"', script)
         self.assertIn('/usr/local/sbin/pulse-verify-github-ci.py', script)
         from tests.test_deploy_config import bash_syntax_check
