@@ -177,6 +177,15 @@ if uses_data_dir "$target" && ! data_dir_ready; then
     start_current_version || true
     exit 1
 fi
+
+# O-08: never install a main commit until both required GitHub CI workflows and their required jobs
+# have passed for this exact SHA. Missing, stale, skipped or unreachable results fail closed.
+if ! python3 scripts/verify_github_ci.py --repo NicoPinguinDEV/Pulse --sha "$target"; then
+    log "ABBRUCH: GitHub-CI für $target ist nicht vollständig erfolgreich – installierter Stand bleibt unverändert."
+    start_current_version || true
+    exit 1
+fi
+
 docker compose stop "$SERVICE_NAME" || true
 if ! backup_runtime_data; then
     log "ABBRUCH: Vor dem Update konnte keine vollständige Sicherung erstellt werden."
