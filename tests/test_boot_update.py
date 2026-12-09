@@ -28,7 +28,7 @@ class BootUpdateTests(unittest.TestCase):
         self.assertIn("/healthz", script)
         self.assertIn('git reset --hard "$previous"', script)
         self.assertNotIn("git reset --hard origin/main", script)
-        gate_check = script.index("python3 scripts/verify_github_ci.py")
+        gate_check = script.index('git show "$target:scripts/verify_github_ci.py" | python3 -')
         self.assertLess(gate_check, script.index('docker compose stop "$SERVICE_NAME"'))
         self.assertLess(gate_check, script.index('git merge --ff-only "$target"'))
         result = bash_syntax_check(path)  # last: a skip without real bash must not skip the guards above

@@ -180,7 +180,7 @@ fi
 
 # O-08: never install a main commit until both required GitHub CI workflows and their required jobs
 # have passed for this exact SHA. Missing, stale, skipped or unreachable results fail closed.
-if ! python3 scripts/verify_github_ci.py --repo NicoPinguinDEV/Pulse --sha "$target"; then
+if ! git show "$target:scripts/verify_github_ci.py" | python3 - --repo NicoPinguinDEV/Pulse --sha "$target"; then
     log "ABBRUCH: GitHub-CI für $target ist nicht vollständig erfolgreich – installierter Stand bleibt unverändert."
     start_current_version || true
     exit 1
