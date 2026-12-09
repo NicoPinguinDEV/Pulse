@@ -18,7 +18,7 @@ class DeployCiWiringTests(unittest.TestCase):
 
     def test_boot_update_verifies_exact_sha_before_stopping_or_merging(self):
         script = (ROOT / "scripts" / "pulse-vps-boot-update.sh").read_text(encoding="utf-8")
-        gate = script.index('python3 scripts/verify_github_ci.py --repo NicoPinguinDEV/Pulse --sha "$target"')
+        gate = script.index('git show "$target:scripts/verify_github_ci.py" | python3 -')
         self.assertLess(gate, script.index('docker compose stop "$SERVICE_NAME"'))
         self.assertLess(gate, script.index('git merge --ff-only "$target"'))
 
