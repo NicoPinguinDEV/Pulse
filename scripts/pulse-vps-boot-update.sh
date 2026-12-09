@@ -170,7 +170,12 @@ fi
 
 if [[ "$previous" == "$target" ]]; then
     log "GitHub main ist bereits aktuell ($target)."
-    install_updated_helper
+    # Never bootstrap or replace root-owned helpers from the checkout on the no-update path.
+    if [[ ! -x "$CI_VERIFIER" ]]; then
+        log "ABBRUCH: Root-eigener CI-Prüfer fehlt. Einmalig scripts/install_pulse_ci_gate.sh <verifizierte-main-SHA> als root ausführen."
+        start_current_version || true
+        exit 1
+    fi
     if start_current_version; then
         docker exec -w /app pulse-teamos python -c 'import pulse_version; print("Pulse-Version:", pulse_version.PULSE_VERSION)' || true
         exit 0
@@ -178,23 +183,23 @@ if [[ "$previous" == "$target" ]]; then
     exit 1
 fi
 
-log "Neuer GitHub-Stand erkannt: $previous -> $target"
-# Phase 13: an update to the data-directory layout needs the separate, confirmed migration first.
-if uses_data_dir "$target" && ! data_dir_ready; then
-    log "ABBRUCH: $target nutzt das Datenverzeichnis $DATA_HOST_DIR, das noch nicht migriert ist (VPS_DEPLOYMENT.md, Phase 13)."
-    start_current_version || true
-    exit 1
-fi
-
 # O-08: the verifier is installed root-owned and is deliberately NOT read from the candidate commit.
 # Missing, stale, skipped or unreachable results fail closed before the live container is stopped.
 if [[ ! -x "$CI_VERIFIER" ]]; then
-    log "ABBRUCH: Root-eigener CI-Prüfer fehlt. Einmalig scripts/install_pulse_ci_gate.sh nach erfolgreicher CI als root ausführen."
+    log "ABBRUCH: Root-eigener CI-Prüfer fehlt. Einmalig scripts/install_pulse_ci_gate.sh <verifizierte-main-SHA> als root ausführen."
     start_current_version || true
     exit 1
 fi
 if ! "$CI_VERIFIER" --repo NicoPinguinDEV/Pulse --sha "$target"; then
     log "ABBRUCH: GitHub-CI für $target ist nicht vollständig erfolgreich – installierter Stand bleibt unverändert."
+    start_current_version || true
+    exit 1
+fi
+
+log "Neuer GitHub-Stand erkannt: $previous -> $target"
+# Phase 13: an update to the data-directory layout needs the separate, confirmed migration first.
+if uses_data_dir "$target" && ! data_dir_ready; then
+    log "ABBRUCH: $target nutzt das Datenverzeichnis $DATA_HOST_DIR, das noch nicht migriert ist (VPS_DEPLOYMENT.md, Phase 13)."
     start_current_version || true
     exit 1
 fi
