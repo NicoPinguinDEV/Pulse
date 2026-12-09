@@ -11,9 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 class DeployCiWiringTests(unittest.TestCase):
     def test_remote_deploy_verifies_ci_before_backup_and_checkout_mutation(self):
         script = (ROOT / "deploy" / "remote_deploy.sh").read_text(encoding="utf-8")
-        gate = script.index('git show "$SHA:scripts/verify_github_ci.py" | python3 -')
+        gate = script.index('CI_VERIFIER="/usr/local/sbin/pulse-verify-github-ci.py"')
         self.assertLess(gate, script.index("# 1) Backup with the running version"))
         self.assertLess(gate, script.index('git reset --hard "$SHA"'))
+        self.assertIn("Never execute a verifier supplied by the candidate commit itself", script)
         self.assertIn("kein Backup, Reset oder Build ausgeführt", script)
 
     def test_boot_update_verifies_exact_sha_before_stopping_or_merging(self):
@@ -21,6 +22,18 @@ class DeployCiWiringTests(unittest.TestCase):
         gate = script.index('git show "$target:scripts/verify_github_ci.py" | python3 -')
         self.assertLess(gate, script.index('docker compose stop "$SERVICE_NAME"'))
         self.assertLess(gate, script.index('git merge --ff-only "$target"'))
+
+    def test_one_time_bootstrap_installs_only_a_ci_verified_main_commit(self):
+        path = ROOT / "scripts" / "install_pulse_ci_gate.sh"
+        script = path.read_text(encoding="utf-8")
+        self.assertIn('[[ "$(id -u)" == "0" ]]', script)
+        self.assertIn('[[ "$branch" == "main" ]]', script)
+        self.assertIn('[[ "$head" == "$main_sha" ]]', script)
+        self.assertIn('python3 scripts/verify_github_ci.py --repo NicoPinguinDEV/Pulse --sha "$head"', script)
+        self.assertIn('/usr/local/sbin/pulse-verify-github-ci.py', script)
+        from tests.test_deploy_config import bash_syntax_check
+        result = bash_syntax_check(path)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_caddy_has_least_privilege_runtime_settings(self):
         compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
