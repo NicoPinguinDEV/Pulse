@@ -529,15 +529,15 @@ class RemoteDeployDataDirRunTests(unittest.TestCase):
         # fixture, replace only its absolute path in a temporary copy and supply a deterministic fake.
         verifier = tmp / "bin" / "verify-ci"
         verifier.write_text(
-            f'#!/usr/bin/env bash\\necho "ci-verifier $*" >> "{log}"\\nexit {int(verifier_exit)}\\n',
-            encoding="utf-8", newline="\\n",
+            f'#!/usr/bin/env bash\necho "ci-verifier $*" >> "{log}"\nexit {int(verifier_exit)}\n',
+            encoding="utf-8", newline="\n",
         )
         verifier.chmod(0o755)
         deploy_script = tmp / "remote_deploy.sh"
         deploy_content = read("deploy/remote_deploy.sh").replace(
             "/usr/local/sbin/pulse-verify-github-ci.py", verifier.as_posix()
         )
-        deploy_script.write_text(deploy_content, encoding="utf-8", newline="\\n")
+        deploy_script.write_text(deploy_content, encoding="utf-8", newline="\n")
         deploy_script.chmod(0o755)
 
         (tmp / "bin" / "git").write_text(
