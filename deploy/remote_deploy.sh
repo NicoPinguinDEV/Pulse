@@ -63,6 +63,15 @@ if [ "$MAIN_SHA" != "$SHA" ]; then
   exit 0
 fi
 git merge-base --is-ancestor "$PREV" "$SHA" || { echo "Abbruch: würde den VPS auf einen älteren Commit zurücksetzen."; exit 1; }
+
+# O-08: independently verify this exact commit on the VPS. The normal workflow gate is not the only
+# protection: direct/host-agent calls to this script must also fail closed. Read the verifier from the
+# requested commit so the first rollout does not depend on the previously installed checkout version.
+if ! git show "$SHA:scripts/verify_github_ci.py" | python3 - --repo NicoPinguinDEV/Pulse --sha "$SHA"; then
+  echo "Abbruch: GitHub-CI für $SHA ist nicht vollständig erfolgreich; kein Backup, Reset oder Build ausgeführt." >&2
+  exit 1
+fi
+
 # Phase 13: never start the new layout on an empty or half-migrated data directory – that would look like a blank
 # server. The migration (scripts/pulse_migrate_data.py) is a separate, explicitly confirmed step.
 if uses_data_dir "$SHA" && ! data_dir_ready; then
