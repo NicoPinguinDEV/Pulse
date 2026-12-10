@@ -63,6 +63,19 @@ if [ "$MAIN_SHA" != "$SHA" ]; then
   exit 0
 fi
 git merge-base --is-ancestor "$PREV" "$SHA" || { echo "Abbruch: würde den VPS auf einen älteren Commit zurücksetzen."; exit 1; }
+
+# O-08: use the root-owned verifier installed during the one-time bootstrap or a prior
+# verified boot update. Never execute a verifier supplied by the candidate commit itself.
+CI_VERIFIER="/usr/local/sbin/pulse-verify-github-ci.py"
+if [[ ! -x "$CI_VERIFIER" ]]; then
+  echo "Abbruch: Root-eigener CI-Prüfer fehlt. Zuerst scripts/install_pulse_ci_gate.sh als root ausführen." >&2
+  exit 1
+fi
+if ! "$CI_VERIFIER" --repo NicoPinguinDEV/Pulse --sha "$SHA"; then
+  echo "Abbruch: GitHub-CI für $SHA ist nicht vollständig erfolgreich; kein Backup, Reset oder Build ausgeführt." >&2
+  exit 1
+fi
+
 # Phase 13: never start the new layout on an empty or half-migrated data directory – that would look like a blank
 # server. The migration (scripts/pulse_migrate_data.py) is a separate, explicitly confirmed step.
 if uses_data_dir "$SHA" && ! data_dir_ready; then

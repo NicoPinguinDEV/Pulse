@@ -214,13 +214,29 @@ class RemoteDeployRunTests(unittest.TestCase):
             raise unittest.SkipTest("bash nicht lauffähig (z. B. WSL ohne Distribution)")
         return bash
 
-    def _run(self, failing: str, stale: bool = False, behind_main: bool = False):
+    def _run(self, failing: str, stale: bool = False, behind_main: bool = False, verifier_exit: int = 0):
         import tempfile
         bash = self._bash()
         tmp = Path(tempfile.mkdtemp())
         (tmp / "bin").mkdir()
         (tmp / "repo").mkdir()
         log = (tmp / "calls.log").as_posix()
+
+        # The production deploy requires a root-owned verifier outside the checkout. Use a
+        # temporary copy with only that absolute path redirected to a deterministic fixture.
+        verifier = tmp / "bin" / "verify-ci"
+        verifier.write_text(
+            f'#!/usr/bin/env bash\necho "ci-verifier $*" >> "{log}"\nexit {int(verifier_exit)}\n',
+            encoding="utf-8", newline="\n",
+        )
+        verifier.chmod(0o755)
+        deploy_script = tmp / "remote_deploy.sh"
+        deploy_content = read("deploy/remote_deploy.sh").replace(
+            "/usr/local/sbin/pulse-verify-github-ci.py", verifier.as_posix()
+        )
+        deploy_script.write_text(deploy_content, encoding="utf-8", newline="\n")
+        deploy_script.chmod(0o755)
+
         (tmp / "bin" / "git").write_text(
             "#!/usr/bin/env bash\n"
             f'echo "git $*" >> "{log}"\n'
@@ -240,11 +256,19 @@ class RemoteDeployRunTests(unittest.TestCase):
             f'export PATH="$(cd "{(tmp / "bin").as_posix()}" && pwd):$PATH"; chmod +x "{(tmp / "bin").as_posix()}"/*; '
             f'export PULSE_UID="$(stat -c %u "{(tmp / "repo").as_posix()}")" PULSE_DEPLOY_HEALTH_SECONDS=5 '
             f'PULSE_DEPLOY_LOCK="{(tmp / "deploy.lock").as_posix()}"; '
-            f'bash "{(ROOT / "deploy" / "remote_deploy.sh").as_posix()}" {self.SHA} "{(tmp / "repo").as_posix()}"'
+            f'bash "{deploy_script.as_posix()}" {self.SHA} "{(tmp / "repo").as_posix()}"'
         )
         result = subprocess.run([bash, "-c", script], capture_output=True, timeout=60)
         calls = Path(log).read_text(encoding="utf-8").splitlines() if Path(log).exists() else []
         return result, calls
+
+    def test_failed_ci_verification_blocks_backup_reset_and_docker(self):
+        result, calls = self._run(failing="never-fails", verifier_exit=1)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("GitHub-CI", result.stdout.decode(errors="replace") + result.stderr.decode(errors="replace"))
+        self.assertTrue(any(c.startswith("ci-verifier ") for c in calls), calls)
+        self.assertFalse(any(c.startswith("docker ") for c in calls), calls)
+        self.assertFalse(any(c.startswith("git reset --hard") for c in calls), calls)
 
     def test_failed_image_build_puts_the_checkout_back(self):
         """Build fails after `git reset --hard SHA`: the checkout must return to the running commit, otherwise

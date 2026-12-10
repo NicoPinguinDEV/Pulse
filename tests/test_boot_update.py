@@ -20,6 +20,8 @@ class BootUpdateTests(unittest.TestCase):
         path = ROOT / "scripts" / "pulse-vps-boot-update.sh"
         script = path.read_text(encoding="utf-8")
         self.assertIn("git fetch origin main", script)
+        self.assertIn('CI_VERIFIER="/usr/local/sbin/pulse-verify-github-ci.py"', script)
+        self.assertIn('install -o root -g root -m 755 scripts/verify_github_ci.py "$CI_VERIFIER"', script)
         self.assertIn('git merge --ff-only "$target"', script)
         self.assertIn("git merge-base --is-ancestor HEAD", script)
         self.assertIn("BACKUP_ROOT=", script)
@@ -28,6 +30,12 @@ class BootUpdateTests(unittest.TestCase):
         self.assertIn("/healthz", script)
         self.assertIn('git reset --hard "$previous"', script)
         self.assertNotIn("git reset --hard origin/main", script)
+        same_commit_branch = script.split('if [[ "$previous" == "$target" ]]; then', 1)[1].split('log "Neuer GitHub-Stand erkannt:', 1)[0]
+        self.assertIn('if [[ ! -x "$CI_VERIFIER" ]]; then', same_commit_branch)
+        self.assertNotIn("install_updated_helper", same_commit_branch)
+        gate_check = script.index('if ! "$CI_VERIFIER" --repo NicoPinguinDEV/Pulse --sha "$target"; then')
+        self.assertLess(gate_check, script.index('docker compose stop "$SERVICE_NAME"'))
+        self.assertLess(gate_check, script.index('git merge --ff-only "$target"'))
         result = bash_syntax_check(path)  # last: a skip without real bash must not skip the guards above
         self.assertEqual(result.returncode, 0, result.stderr)
 
