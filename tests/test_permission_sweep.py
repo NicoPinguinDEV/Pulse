@@ -38,6 +38,7 @@ ALLOWED = {
     "/ultimate/ideas/create", "/ultimate/ideas/{idea_id}/vote",
     "/ultimate/copilot", "/ultimate/feedback/create",
     "/me/month/optin",
+    "/api/tutorials/{tutorial_id}/complete",  # only stores the authenticated user's own tutorial completion
 }
 # Routes that refuse the dummy request with a validation answer (unknown id, invalid value) instead of 403 – their
 # permission check sits after the lookup or they are personal actions. They still must never *succeed* here.
