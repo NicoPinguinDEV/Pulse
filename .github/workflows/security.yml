@@ -62,7 +62,7 @@ jobs:
     steps:
       - name: Security-Pflichtjob bewerten
         env:
-          LOCK_AUDIT_RESULT: \${{ needs.lock-audit.result }}
+          LOCK_AUDIT_RESULT: ${{ needs.lock-audit.result }}
         run: |
           if [[ "$LOCK_AUDIT_RESULT" != "success" ]]; then
             echo "::error::Required security gate fehlgeschlagen: lock-audit=$LOCK_AUDIT_RESULT"
