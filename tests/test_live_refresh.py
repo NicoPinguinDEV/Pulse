@@ -71,9 +71,10 @@ class ScriptTests(unittest.TestCase):
         from pathlib import Path
 
         source = (Path(__file__).resolve().parents[1] / "pulse_home.py").read_text(encoding="utf-8")
-        for region in ("me-stats", "me-week", "me-tickets", "me-status", "me-inbox"):
+        self.assertIn('data-pulse-live-region="me-stats"', source)
+        for region in ("me-week", "me-tickets", "me-status", "me-inbox"):
             with self.subTest(region=region):
-                self.assertIn(f'data-pulse-live-region="{region}"', source)
+                self.assertIn(f'live_region("{region}"', source)
 
     def test_leadership_dashboard_marks_read_only_live_regions(self):
         from pathlib import Path
