@@ -22,10 +22,12 @@ class ScheduledAnnouncementStore:
         connect: Callable[[], Any],
         make_id: Callable[[str], str],
         utcnow: Callable[[], datetime],
+        now_iso: Callable[[], str],
     ) -> None:
         self._connect = connect
         self._make_id = make_id
         self._utcnow = utcnow
+        self._now_iso = now_iso
 
     def create(
         self,
@@ -74,7 +76,7 @@ class ScheduledAnnouncementStore:
                     author,
                     str(author_name or author)[:100],
                     scheduled_utc,
-                    self._utcnow().isoformat(timespec="seconds"),
+                    self._now_iso(),
                 ),
             )
             row = db.execute(
@@ -232,7 +234,7 @@ class ScheduledAnnouncementStore:
                 return None
 
             history_id = self._make_id("announcement")
-            published_at = self._utcnow().isoformat(timespec="seconds")
+            published_at = self._now_iso()
             db.execute(
                 "INSERT INTO announcements VALUES (?,?,?,?,?,?,?,?)",
                 (
