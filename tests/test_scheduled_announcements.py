@@ -110,6 +110,24 @@ class ScheduledAnnouncementStorageTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in claimed], [publishing["id"]])
         self.assertFalse(pulse_db.cancel_scheduled_announcement(publishing["id"], "123"))
 
+    def test_create_and_complete_keep_the_shared_pulse_clock_hook(self):
+        created_at = "2030-01-01T10:00:00+00:00"
+        published_at = "2030-01-01T12:00:00+00:00"
+        row = None
+        with patch.object(pulse_db, "_now", return_value=created_at):
+            row = self.create(when=datetime(2030, 1, 1, 14, 0, tzinfo=timezone(timedelta(hours=2))))
+        self.assertEqual(row["created_at"], created_at)
+
+        pulse_db.approve_scheduled_announcement(row["id"], "123", "789", "Leitung")
+        due_at = datetime.fromisoformat(row["scheduled_at"]) + timedelta(minutes=1)
+        self.assertEqual(len(pulse_db.claim_due_scheduled_announcements(now=due_at)), 1)
+
+        with patch.object(pulse_db, "_now", return_value=published_at):
+            history_id = pulse_db.complete_scheduled_announcement(row["id"], "987654321")
+        history = pulse_db.announcements(limit=5)
+        self.assertEqual(history[0]["id"], history_id)
+        self.assertEqual(history[0]["created_at"], published_at)
+
     def test_scheduled_timestamp_with_offset_is_normalized_to_utc(self):
         offset = timezone(timedelta(hours=2))
         when = datetime(2030, 1, 1, 13, 30, tzinfo=offset)
