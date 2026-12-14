@@ -47,7 +47,8 @@ Der Betreiber möchte ein professionelles System, das der Führungsebene gezeigt
 - `pulse_features.py`, `pulse_next.py`, `pulse_pro.py`, `pulse_ultimate.py`, `pulse_intelligence.py`: Kernfunktionen, Pro-/Suite-/Automation-/Intelligence-Logik. Erst Aufrufer und Überschneidungen untersuchen, bevor Logik dupliziert wird.
 - `pulse_safety.py`: kleine dependency-freie Sicherheitsregeln, unter anderem RAM-Hysterese, Ersetzen von Team-Rangrollen und Unterscheidung `team-exit` vs. `server-exit`.
 - `pulse_ai_resilience.py`: Verhalten bei KI-API-Ausfällen und Rate-Limits.
-- `pulse_support_rules.py`, `pulse_voice_support_utils.py`, `pulse_shift_utils.py`, `pulse_activity_utils.py`, `pulse_nickname_utils.py`, `pulse_announcement_utils.py`: kleine gemeinsame Fach-/Hilfslogik. Vor paralleler Neuentwicklung prüfen.
+- `pulse_shared/utils/`: kanonischer Ablageort gemeinsamer Hilfslogik. Die bisherigen Root-Modulnamen sind kompatible Aliase; bestehende Imports bitte nicht entfernen, bevor alle Aufrufer ausdrücklich migriert und getestet sind.
+- `pulse_support_rules.py`, `pulse_announcement_utils.py`: weitere gemeinsame Fach-/Hilfslogik. Vor paralleler Neuentwicklung prüfen.
 - `career_applications.py`: Bewerbungslogik.
 - `cogs/voice_support.py`: Sprach-Support; wichtige Regressionen sind Musik/Ansage, Wartebereich, Berechtigungen, Fallübernahme und Abschluss.
 - `cogs/tickets.py`: Discord-Ticket-Funktionen und Panel-Einrichtung.
@@ -66,7 +67,7 @@ Der Betreiber möchte ein professionelles System, das der Führungsebene gezeigt
 - `cogs/social_promo.py`: Social-Media-Promo und Feeds.
 - `cogs/rp_verwaltung.py`: RP-Verwaltung.
 - `pulse_melonly.py` und Melonly-Routen in `webserver.py`: Roblox-Spielerverlaufssuche.
-- `support_knowledge.md`, `team_ki_vorlagen.md`, `SUPPORT_ASSISTANT_SETUP.md`: Serverwissen, Vorlagen und KI-Konfiguration. Regeln niemals dazuerfinden.
+- `support_knowledge.md`, `team_ki_vorlagen.md`, `docs/guides/SUPPORT_ASSISTANT_SETUP.md`: Serverwissen, Vorlagen und KI-Konfiguration. Regeln niemals dazuerfinden.
 - `tests/`: Smoke-, Fach- und Regressionstests. Testnamen vor dem Ausführen ansehen; vorhandene Tests sind die Leitplanken für bereits behobene Fehler.
 
 ## 4. Datenhaltung und Sicherheit

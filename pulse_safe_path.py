@@ -1,17 +1,6 @@
-"""Path containment for file names that come from a request (downloads, restores, uploads)."""
-from __future__ import annotations
+"""Compatibility import; canonical implementation lives in pulse_shared.utils.safe_path."""
+from importlib import import_module as _import_module
+import sys as _sys
 
-import os
-
-
-def contained_file(base, name) -> str | None:
-    """Real path of the plain file name *name* inside *base*, or None if it would leave *base*.
-
-    Directory parts, "..", absolute paths and symlinks pointing outside are all rejected, because the
-    resolved path has to start with the resolved base directory.
-    """
-    root = os.path.realpath(base)
-    candidate = os.path.realpath(os.path.join(root, os.path.basename(str(name or ""))))
-    if not candidate.startswith(root + os.sep):
-        return None
-    return candidate
+_module = _import_module("pulse_shared.utils.safe_path")
+_sys.modules[__name__] = _module
