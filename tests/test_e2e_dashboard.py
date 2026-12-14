@@ -140,7 +140,9 @@ class _PreviewE2EBase(unittest.TestCase):
                 """document.addEventListener('DOMContentLoaded', () => {
                   const account = document.getElementById('pulseTutorialAccount');
                   if (!account) return;
-                  try { localStorage.setItem('pulse.team-intro.v1:' + (account.dataset.pulseUser || 'browser'), '1'); } catch (_) {}
+                  // Suppress onboarding in unrelated E2E cases without triggering the
+                  // legacy localStorage-to-server migration request.
+                  account.dataset.pulseTutorialCompleted = '1';
                 }, {once: true});"""
             )
         page.set_default_timeout(15_000)
