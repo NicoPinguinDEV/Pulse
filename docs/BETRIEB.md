@@ -75,7 +75,7 @@ Eine nicht beendete Schicht wird nach 24 h automatisch geschlossen und mit einer
 - **RAM:** Compose begrenzt Pulse auf 768 MiB RAM und 1.024 MiB Gesamtbudget aus RAM + Swap (also höchstens 256 MiB zusätzliches Swap). Das Panel meldete am 14.12.2026 1.024 MiB physischen Host-RAM und 731 MB Host-Belegung. Diese Host-Zahl ist **nicht** identisch mit dem Docker-Verbrauch von `pulse-teamos`; vor jeder Änderung am Limit zuerst **Pulse VPS Ressourcendiagnose** ausführen und `docker stats`, `free -h`, Swap sowie OOM-Ereignisse vergleichen. Bis dahin Limits nicht blind verkleinern oder erhöhen. Der RAM-Schutz meldet innerhalb der Anwendung ab 500 MB (Warnung), 620 MB (kritisch), 700 MB (Notfall), optional im `PULSE_SYSTEM_ALERT_CHANNEL_ID`; die Schwellen haben Hysterese.
 
 
-## 9. GitHub-Merge-Schutz (Ruleset `Pulse – main absichern`)
+## 8. GitHub-Merge-Schutz (Ruleset `Pulse – main absichern`)
 
 Das Ruleset ist aktiv, aber bei der Prüfung am 14.12.2026 waren keine Required Status Checks eingetragen und die Auflösung von Review-Threads war nicht verpflichtend. Nach Merge der Gate-Workflows müssen in den Required Status Checks exakt diese beiden stabilen Sammelprüfungen eingetragen werden:
 
@@ -84,7 +84,7 @@ Das Ruleset ist aktiv, aber bei der Prüfung am 14.12.2026 waren keine Required 
 
 Die Sammelprüfungen bewerten die einzelnen Jobs selbst. Der optionale E2E-Job darf nur übersprungen werden, wenn der Pfadfilter ihn ausdrücklich nicht benötigt; der Schichthistorie-Benchmark darf nur in den vorgesehenen Ereignissen übersprungen werden. Zusätzlich `Require all conversations to be resolved` aktivieren. Erst danach verhindert GitHub zuverlässig, dass `main` ohne bestandene Qualitäts- und Sicherheitsprüfungen aktualisiert wird.
 
-## 8. Freigabegrenzen
+## 9. Freigabegrenzen
 
 - Kein Merge nach `main` und damit kein Deploy ohne ausdrückliche Freigabe des Betreibers.
 - KI liefert nur Verdachtsfälle; Sanktionen bestätigt immer ein Mensch. Team-Kick entfernt nur Teamrollen, ein Server-Kick ist eine eigene, bestätigte Aktion.
