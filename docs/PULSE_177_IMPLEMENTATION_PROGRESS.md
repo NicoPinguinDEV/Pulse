@@ -50,7 +50,7 @@ Diese Zahlen sind historische Zwischenstände der damaligen Merge-Welle und nich
 ## Verbleibende Arbeit nach dem Re-Audit
 
 1. **#4 Autovervollständigung:** restliche passende Teammitglied-, Ticket- und Kategorieparameter in den relevanten Befehlen ergänzen.
-2. **#10 Mehrsprachigkeit:** weitere Bot-Antworten, Modals, Buttons und Dashboard-Texte vollständig über den Locale-Katalog führen.
+2. **#10 Mehrsprachigkeit:** weitere Bot-Antworten, Buttons und Dashboard-Texte über den Locale-Katalog führen. Bekannte statische Modal-Titel, Beschriftungen und Platzhalter werden bereits lokalisiert; freie Eingaben und konfigurierbare Formulartitel bleiben bewusst unangetastet.
 3. **#70/#117 Live-Synchronisierung:** Der globale Änderungshinweis ist ergänzt; als nächster Schritt müssen ausgewählte Datenansichten gezielt und konfliktfrei aktualisiert werden. Formulare mit ungespeicherten Eingaben dürfen dabei nicht überschrieben werden.
 4. **#123 Vorlagen:** Bewerber-DM-, Moderationsgrund- und Willkommens-/Abschied-Aufrufpfade schrittweise auf die gemeinsame Vorlagenbibliothek umstellen. Dabei Legacy-Fallback und Versionshistorie erhalten.
 
@@ -266,3 +266,11 @@ Interviews sind echte Objekte im bestehenden Team-Kalender `/calendar` (`pulse_d
 - **Erinnerungen:** vorhandene Schleife (`send_interview_reminders`), je Termin einmal Team-Hinweis (24 h) und einmal Erinnerung (1 h); vor dem Senden reserviert, Zustellergebnis in `interview_delivery`, kein Retry. #101 bleibt ein eigener Block.
 - **Tests:** `tests/test_interview_calendar.py` (54 Tests: Zeit/DST, Teilnehmer, Konflikte inkl. Nebenläufigkeit, Verschieben/Absagen/Fehlerpfade, Erinnerungen, Kalenderprivatsphäre, Routen, Rechte), Browser-E2E `InterviewCalendarAdminE2ETests`, `…RecruiterE2ETests`, `…TeamE2ETests` (`tools/preview_server.py --seed-interviews`).
 - **Fortsetzung:** Erinnerungen für alle übrigen Recruitingfälle (#101), Kommunikationsjournal (#100) und Statistik (#102) bauen auf `interview_delivery`/`interview_state` auf.
+
+
+## Nachtrag 2026-12-14 – statische Modal-Texte lokalisieren
+
+- `install_response_translation()` übersetzt jetzt zusätzlich bekannte statische Modal-Titel, TextInput-Beschriftungen und Platzhalter, sobald das Modal über `InteractionResponse.send_modal()` gesendet wird.
+- Die Übersetzung verwendet nur exakte Einträge aus `COMMON_EN`; unbekannte oder administrativ konfigurierte Texte und freie Nutzereingaben bleiben unverändert.
+- Tests decken englische und deutsche Nutzerpräferenzen sowie die unveränderte Behandlung freier Texte ab.
+- #10 bleibt teilweise: weitere Antworten, Buttons und Dashboard-Texte müssen noch über den Locale-Katalog laufen.
