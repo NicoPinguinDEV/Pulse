@@ -60,3 +60,18 @@ Diese Werte sind Obergrenzen gegen weiteres Anwachsen, keine gewünschte Modulgr
 ## Sicherheits- und Betriebsgrenzen
 
 Es wurden keine Laufzeitdaten, keine Produktivdatenbanken, keine JSON-Dateien, keine Anwendungen in applications.json und keine Secrets verändert. Das Architekturpaket änderte keine Produktivkonfiguration, führte keine echte Discord-Aktion oder Rollenänderung aus und griff nicht auf den VPS zu. PR #315 wurde separat gemergt; die Produktionsbereitstellung bleibt ein eigener kontrollierter Vorgang.
+
+
+## ARCH-03 – Geplante Ankündigungen aus pulse_db.py extrahieren
+
+**Arbeitsbranch:** `refactor/scheduled-announcement-storage`  
+**Status:** Implementiert, PR-CI ausstehend.
+
+- Die Lifecycle-Logik für geplante Ankündigungen liegt in `pulse_scheduled_announcements.py`: Entwurf, Zwei-Personen-Freigabe, Fälligkeitsübernahme, Abbruch, Fehlerstatus und atomarer Abschluss mit Historieneintrag.
+- `ScheduledAnnouncementStore` erhält Datenbank-Kontextmanager, ID-Generator und UTC-Uhr als Abhängigkeiten. Das Fachmodul importiert weder `pulse_db`, FastAPI noch Discord.
+- `pulse_db.py` behält alle bisherigen öffentlichen Funktionsnamen und Signaturen als dünne Kompatibilitätsfassade. Die globale DB-Verbindung und das Schema bleiben in `pulse_db.py`.
+- Die bestehende Datenbanktabelle, Spalten, Statuswerte und SQL-Übergänge werden nicht geändert.
+- `pulse_db.py` sinkt von 2.999 auf 2.862 Zeilen (137 Zeilen weniger). Das temporäre Größenbudget wird von 3.148 auf 3.000 gesenkt; für das neue Fachmodul gilt eine Grenze von 300 Zeilen.
+- Der bestehende End-to-End-Speichertest wird um die UTC-Normalisierung von Zeitstempeln mit Offset ergänzt.
+
+**Freigabe:** Kein Merge nach `main` und kein VPS-Deployment vor vollständig grüner CI und Prüfung des Diffs.
