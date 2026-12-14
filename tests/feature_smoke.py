@@ -53,7 +53,7 @@ def assert_function_is_async(name: str, function_name: str) -> None:
 
 
 def main() -> None:
-    for name in ("main.py", "webserver.py", "pulse_web/__init__.py", "pulse_web/_compat.py", "pulse_web/ui.py", "pulse_web/dashboard.py", "pulse_web/tickets.py", "pulse_web/team.py", "pulse_web/applications.py", "pulse_web/backups.py", "pulse_web/administration.py", "pulse_db.py", "pulse_pro.py", "pulse_version.py", "pulse_nickname_utils.py", "cogs/role_nickname_prefixes.py", "cogs/honeypot.py", "cogs/server_stats.py", "cogs/voice_support.py", "pulse_voice_support_utils.py", "cogs/pulse_pro.py", "pulse_ultimate.py", "pulse_ai_resilience.py", "pulse_safety.py", "pulse_melonly.py", "pulse_shift_utils.py", "pulse_activity_utils.py", "cogs/activity_check.py", "cogs/abmeldung.py", "pulse_intelligence.py", "pulse_team_protection.py"):
+    for name in ("main.py", "webserver.py", "pulse_web/__init__.py", "pulse_web/_compat.py", "pulse_web/ui.py", "pulse_web/dashboard.py", "pulse_web/tickets.py", "pulse_web/team.py", "pulse_web/applications.py", "pulse_web/backups.py", "pulse_web/administration.py", "pulse_db.py", "pulse_pro.py", "pulse_version.py", "pulse_nickname_utils.py", "cogs/role_nickname_prefixes.py", "cogs/honeypot.py", "cogs/server_stats.py", "cogs/voice_support.py", "pulse_voice_support_utils.py", "cogs/pulse_pro.py", "pulse_ultimate.py", "pulse_ai_resilience.py", "pulse_safety.py", "pulse_melonly.py", "pulse_shift_utils.py", "pulse_activity_utils.py", "cogs/activity_check.py", "cogs/abmeldung.py", "pulse_intelligence.py", "pulse_team_protection.py", "pulse_shared/__init__.py", "pulse_shared/utils/__init__.py", "pulse_shared/utils/activity.py", "pulse_shared/utils/cockpit.py", "pulse_shared/utils/home.py", "pulse_shared/utils/nickname.py", "pulse_shared/utils/roles.py", "pulse_shared/utils/social.py", "pulse_shared/utils/shifts.py", "pulse_shared/utils/voice_support.py", "pulse_shared/utils/channel_rename.py", "pulse_shared/utils/time.py", "pulse_shared/utils/safe_path.py"):
         parse(name)
 
     web_domain_paths = (
@@ -68,10 +68,10 @@ def main() -> None:
     web = read("webserver.py") + "\n" + "\n".join(read(path) for path in web_domain_paths)
     pro = read("pulse_pro.py")
     main = read("main.py")
-    shift_utils = read("pulse_shift_utils.py")
+    shift_utils = read("pulse_shared/utils/shifts.py")
     # Activity Check: use the same absolute database files in the bot and web app,
     # preserve empty-vs-legacy snapshots, and issue idempotent 20:00 warnings.
-    activity_utils = read("pulse_activity_utils.py")
+    activity_utils = read("pulse_shared/utils/activity.py")
     activity_cog = read("cogs/activity_check.py")
     activity_pro = read("pulse_pro.py")
     assert "DB_NAME = str(BASE_DIR / \"activity_check.db\")" in activity_cog
@@ -165,7 +165,7 @@ def main() -> None:
 
     # Voice support: dashboard route, shift-synchronised duty role, cases and settings.
     voice_support = read("cogs/voice_support.py")
-    voice_support_utils = read("pulse_voice_support_utils.py")
+    voice_support_utils = read("pulse_shared/utils/voice_support.py")
     assert "CONFIG_KEY = " in voice_support
     assert "support_open_now" in voice_support
     assert "async def duty_status_loop(self)" in voice_support
@@ -233,10 +233,10 @@ def main() -> None:
     # Discord allows two renames per channel per ten minutes; throttle instead of 429.
     assert "from pulse_channel_rename_utils import rename_wait_seconds" in server_stats
     assert "self._schedule_deferred_refresh(next_rename_wait)" in server_stats
-    assert "CHANNEL_RENAME_MIN_INTERVAL_SECONDS = 300.0" in read("pulse_channel_rename_utils.py")
+    assert "CHANNEL_RENAME_MIN_INTERVAL_SECONDS = 300.0" in read("pulse_shared/utils/channel_rename.py")
 
     # Role nickname prefixes validate, format and restore Discord-sized names.
-    nickname_utils = read("pulse_nickname_utils.py")
+    nickname_utils = read("pulse_shared/utils/nickname.py")
     assert "MAX_DISCORD_NICKNAME_LENGTH = 32" in nickname_utils
     assert "MAX_ROLE_PREFIX_LENGTH = 24" in nickname_utils
     nickname_cog = read("cogs/role_nickname_prefixes.py")
