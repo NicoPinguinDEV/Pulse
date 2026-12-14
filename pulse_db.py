@@ -9,6 +9,7 @@ from typing import Any
 
 import pulse_paths
 import pulse_sqlite
+from pulse_scheduled_announcements import ScheduledAnnouncementStore
 
 DB_PATH = os.getenv("PULSE_DB_PATH") or pulse_paths.data_file("pulse.db")  # Phase 13: data directory
 _LOCK = threading.RLock()
@@ -871,6 +872,15 @@ def _seed(db):
 
 def make_id(prefix):
     return f"{prefix}_{uuid.uuid4().hex[:10]}"
+
+
+# Domain-specific persistence is kept outside this module; the global DB lifecycle stays here.
+_scheduled_announcements = ScheduledAnnouncementStore(
+    connect=connect,
+    make_id=make_id,
+    utcnow=lambda: datetime.now(timezone.utc),
+    now_iso=lambda: _now(),
+)
 
 
 def notify(user_id, title, body, kind="info", url="/pulse-inbox", dedupe_key=None, dedupe_window_seconds=21600, category=None):
@@ -2410,187 +2420,37 @@ def announcements(limit=100):
 def create_scheduled_announcement(
     guild_id, title, content, author_id, author_name, kind, scheduled_at,
 ):
-    guild = str(guild_id or "").strip()
-    author = str(author_id or "").strip()
-    title = str(title or "").strip()[:160]
-    content = str(content or "").strip()[:4000]
-    kind = str(kind or "info").strip().lower()
-    scheduled = str(scheduled_at or "").strip()
-    if not guild.isdigit() or not author.isdigit() or not title or not content:
-        raise ValueError("Server, Verfasser, Titel und Inhalt müssen gültig sein.")
-    if kind not in {"info", "warning", "urgent"}:
-        raise ValueError("Unbekannte Ankündigungspriorität.")
-    try:
-        parsed = datetime.fromisoformat(scheduled.replace("Z", "+00:00"))
-    except ValueError as exc:
-        raise ValueError("Der Veröffentlichungszeitpunkt ist ungültig.") from exc
-    if parsed.tzinfo is None:
-        raise ValueError("Der Veröffentlichungszeitpunkt muss eine Zeitzone enthalten.")
-    scheduled = parsed.astimezone(timezone.utc).isoformat(timespec="seconds")
-    announcement_id = make_id("scheduled_announcement")
-    with connect() as db:
-        db.execute(
-            """INSERT INTO scheduled_announcements(
-                id,guild_id,title,content,kind,author_id,author_name,status,
-                scheduled_at,created_at,approved_by_id,approved_by_name,approved_at,
-                publishing_at,published_at,discord_message_id,last_error
-            ) VALUES (?,?,?,?,?,?,?,'draft',?,?,NULL,NULL,NULL,NULL,NULL,NULL,'')""",
-            (
-                announcement_id, guild, title, content, kind, author,
-                str(author_name or author)[:100], scheduled, _now(),
-            ),
-        )
-        row = db.execute(
-            "SELECT * FROM scheduled_announcements WHERE id=?",
-            (announcement_id,),
-        ).fetchone()
-    return dict(row)
+    """Create a scheduled announcement draft (compatibility facade for existing callers)."""
+    return _scheduled_announcements.create(
+        guild_id, title, content, author_id, author_name, kind, scheduled_at,
+    )
 
 
 def approve_scheduled_announcement(announcement_id, guild_id, reviewer_id, reviewer_name):
-    announcement_id = str(announcement_id or "").strip()
-    guild = str(guild_id or "").strip()
-    reviewer = str(reviewer_id or "").strip()
-    if not announcement_id or not guild.isdigit() or not reviewer.isdigit():
-        raise ValueError("Ankündigungs-ID, Server und Freigebender müssen gültig sein.")
-    with connect() as db:
-        row = db.execute(
-            "SELECT * FROM scheduled_announcements WHERE id=? AND guild_id=?",
-            (announcement_id, guild),
-        ).fetchone()
-        if row is None:
-            raise ValueError("Geplante Ankündigung wurde nicht gefunden.")
-        if row["status"] != "draft":
-            raise ValueError("Diese Ankündigung ist kein offener Entwurf mehr.")
-        if str(row["author_id"]) == reviewer:
-            raise ValueError("Der Verfasser darf seinen eigenen Entwurf nicht freigeben.")
-        now = datetime.now(timezone.utc)
-        scheduled = datetime.fromisoformat(str(row["scheduled_at"]).replace("Z", "+00:00"))
-        if scheduled <= now:
-            raise ValueError("Der geplante Zeitpunkt liegt bereits in der Vergangenheit. Bitte neuen Entwurf erstellen.")
-        cursor = db.execute(
-            """UPDATE scheduled_announcements
-               SET status='approved', approved_by_id=?, approved_by_name=?, approved_at=?, last_error=''
-               WHERE id=? AND guild_id=? AND status='draft'""",
-            (
-                reviewer, str(reviewer_name or reviewer)[:100],
-                now.isoformat(timespec="seconds"), announcement_id, guild,
-            ),
-        )
-        if cursor.rowcount != 1:
-            raise ValueError("Der Entwurf wurde zwischenzeitlich geändert.")
-        updated = db.execute(
-            "SELECT * FROM scheduled_announcements WHERE id=?",
-            (announcement_id,),
-        ).fetchone()
-    return dict(updated)
+    """Approve a draft through a reviewer other than its author."""
+    return _scheduled_announcements.approve(
+        announcement_id, guild_id, reviewer_id, reviewer_name,
+    )
 
 
 def list_scheduled_announcements(guild_id, limit=25):
-    guild = str(guild_id or "").strip()
-    if not guild.isdigit():
-        return []
-    try:
-        safe_limit = max(1, min(int(limit), 100))
-    except (TypeError, ValueError):
-        safe_limit = 25
-    with connect() as db:
-        rows = db.execute(
-            """SELECT * FROM scheduled_announcements
-               WHERE guild_id=?
-               ORDER BY CASE status
-                   WHEN 'draft' THEN 0 WHEN 'approved' THEN 1 WHEN 'publishing' THEN 2
-                   WHEN 'failed' THEN 3 WHEN 'published' THEN 4 ELSE 5 END,
-                   scheduled_at ASC
-               LIMIT ?""",
-            (guild, safe_limit),
-        ).fetchall()
-    return [dict(row) for row in rows]
+    return _scheduled_announcements.list_for_guild(guild_id, limit)
 
 
 def cancel_scheduled_announcement(announcement_id, guild_id):
-    with connect() as db:
-        cursor = db.execute(
-            """UPDATE scheduled_announcements
-               SET status='cancelled'
-               WHERE id=? AND guild_id=? AND status IN ('draft','approved')""",
-            (str(announcement_id or "").strip(), str(guild_id or "").strip()),
-        )
-        return cursor.rowcount == 1
+    return _scheduled_announcements.cancel(announcement_id, guild_id)
 
 
 def claim_due_scheduled_announcements(now=None, limit=25):
-    current = now or datetime.now(timezone.utc)
-    if current.tzinfo is None:
-        current = current.replace(tzinfo=timezone.utc)
-    current_iso = current.astimezone(timezone.utc).isoformat(timespec="seconds")
-    try:
-        safe_limit = max(1, min(int(limit), 100))
-    except (TypeError, ValueError):
-        safe_limit = 25
-    claimed = []
-    with connect() as db:
-        rows = db.execute(
-            """SELECT id FROM scheduled_announcements
-               WHERE status='approved' AND scheduled_at<=?
-               ORDER BY scheduled_at ASC LIMIT ?""",
-            (current_iso, safe_limit),
-        ).fetchall()
-        for row in rows:
-            cursor = db.execute(
-                """UPDATE scheduled_announcements
-                   SET status='publishing', publishing_at=?, last_error=''
-                   WHERE id=? AND status='approved'""",
-                (current_iso, row["id"]),
-            )
-            if cursor.rowcount == 1:
-                claimed_row = db.execute(
-                    "SELECT * FROM scheduled_announcements WHERE id=?",
-                    (row["id"],),
-                ).fetchone()
-                claimed.append(dict(claimed_row))
-    return claimed
+    return _scheduled_announcements.claim_due(now=now, limit=limit)
 
 
 def fail_scheduled_announcement(announcement_id, error):
-    """Move an undelivered item to a visible failed state; never retry an ambiguous Discord send."""
-    with connect() as db:
-        cursor = db.execute(
-            """UPDATE scheduled_announcements
-               SET status='failed', last_error=?
-               WHERE id=? AND status='publishing'""",
-            (str(error or "Veröffentlichung fehlgeschlagen")[:500], str(announcement_id)),
-        )
-        return cursor.rowcount == 1
+    return _scheduled_announcements.fail(announcement_id, error)
 
 
 def complete_scheduled_announcement(announcement_id, discord_message_id):
-    """Atomically mark published and add the item to the regular announcement history."""
-    with connect() as db:
-        row = db.execute(
-            "SELECT * FROM scheduled_announcements WHERE id=? AND status='publishing'",
-            (str(announcement_id),),
-        ).fetchone()
-        if row is None:
-            return None
-        history_id = make_id("announcement")
-        published_at = _now()
-        db.execute(
-            "INSERT INTO announcements VALUES (?,?,?,?,?,?,?,?)",
-            (
-                history_id, row["title"], row["content"], row["author_id"],
-                row["author_name"], row["kind"], str(discord_message_id), published_at,
-            ),
-        )
-        cursor = db.execute(
-            """UPDATE scheduled_announcements
-               SET status='published', published_at=?, discord_message_id=?, last_error=''
-               WHERE id=? AND status='publishing'""",
-            (published_at, str(discord_message_id), str(announcement_id)),
-        )
-        if cursor.rowcount != 1:
-            raise RuntimeError("Geplante Ankündigung konnte nicht finalisiert werden.")
-    return history_id
+    return _scheduled_announcements.complete(announcement_id, discord_message_id)
 
 
 def create_promotion_request(target_user_id, target_user_name, current_role, requested_role, reason, created_by_id, created_by_name, requested_role_id=None, current_role_id=None):
