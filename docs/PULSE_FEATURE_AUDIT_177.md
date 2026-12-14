@@ -58,7 +58,7 @@ Ein ähnlicher Funktionsname reicht nicht für **Fertig**. Beispielsweise ist ei
 | 7 | Persönliche Befehlsfavoriten | **Fertig** | Persistente Slash-Command-Favoriten je Nutzer (PR #194); `pulse_command_favorites.py`, `tests/test_pulse_command_favorites.py`. |
 | 8 | Persönliche Benachrichtigungseinstellungen | **Fertig** | Kategorien, Opt-in-DMs, Inbox-Gruppierung und Einstellungen sind in `pulse_notify_prefs.py`; `tests/test_notify_prefs.py`. |
 | 9 | Persönliche und serverweite Ruhezeiten | **Fertig** | Persönliche und globale Quiet Hours inklusive Mitternachtswechsel, Zurückhalten und Bündeln; `tests/test_notify_prefs.py`. |
-| 10 | Mehrsprachige Bot-Antworten | **Teilweise** | Nutzerbezogene Sprache Deutsch/Englisch/Auto, `/pulse-sprache`, `/profil`, `/pulse-hilfe` sowie häufige Standardantworten und Fehlertexte sind übersetzt. Weitere Bot-Befehle, Modals/Buttons und Dashboard-Texte verwenden noch nicht durchgängig den Locale-Katalog; Deutsch/Englisch sind die einzigen verfügbaren Sprachen. `pulse_i18n.py`, `tests/test_i18n_common.py`. |
+| 10 | Mehrsprachige Bot-Antworten | **Teilweise** | Nutzerbezogene Sprache Deutsch/Englisch/Auto, `/pulse-sprache`, `/profil`, `/pulse-hilfe`, häufige Standardantworten/Fehlertexte sowie bekannte statische Modal-Titel, Beschriftungen und Platzhalter sind übersetzt. Freie Nutzereingaben und administrativ konfigurierte Formulartitel bleiben unverändert. Weitere Bot-Antworten, Buttons und Dashboard-Texte sind noch nicht durchgängig lokalisiert; Deutsch/Englisch sind die einzigen verfügbaren Sprachen. `pulse_i18n.py`, `tests/test_i18n_common.py`. |
 
 ### 2. Discord-Bot – Moderation und Sicherheit (11–25)
 
