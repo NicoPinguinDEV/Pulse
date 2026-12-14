@@ -110,6 +110,13 @@ class ScheduledAnnouncementStorageTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in claimed], [publishing["id"]])
         self.assertFalse(pulse_db.cancel_scheduled_announcement(publishing["id"], "123"))
 
+    def test_scheduled_timestamp_with_offset_is_normalized_to_utc(self):
+        offset = timezone(timedelta(hours=2))
+        when = datetime(2030, 1, 1, 13, 30, tzinfo=offset)
+        row = self.create(when=when)
+
+        self.assertEqual(row["scheduled_at"], "2030-01-01T11:30:00+00:00")
+
     def test_invalid_identity_payload_and_kind_are_rejected(self):
         scheduled = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
         with self.assertRaises(ValueError):
