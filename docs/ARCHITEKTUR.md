@@ -1,6 +1,6 @@
 # Pulse TeamOS – Architekturübersicht
 
-**Geprüfter Stand:** 28.11.2026 · Branch `main` · Commit `0cd7edabf3435396eb3c4b971feff462f77c798b` · Produktversion `7.17.0`
+**Geprüfter Stand:** 14.12.2026 · Branch `main` · Commit `71f55101e2c76b86e2a8d4d312d2be02fdb8bc0e` · Produktversion `7.17.0`
 
 Dieses Dokument beschreibt die tatsächlich vorhandene Architektur des geprüften Commits. Es ist keine Behauptung, dass alle Bereiche bereits vollständig entkoppelt oder auf dem Live-Discord manuell abgenommen sind. Die Web-Aufteilung ist zusätzlich in [WEB_ARCHITECTURE.md](WEB_ARCHITECTURE.md), die Laufzeitdaten in [DATENLANDKARTE.md](DATENLANDKARTE.md) und die aktiven HTTP-Routen in [ROUTEN.md](ROUTEN.md) dokumentiert.
 
