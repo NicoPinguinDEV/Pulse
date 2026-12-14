@@ -54,10 +54,12 @@ def register(app, ws) -> None:
         request: Request,
         user_session: str = Cookie(default=None),
     ):
-        if tutorial_id not in TUTORIAL_VERSIONS:
-            raise HTTPException(status_code=404, detail="Dieses Tutorial ist nicht vorhanden.")
+        # Authenticate before validating the tutorial ID so anonymous requests never
+        # learn which tutorial identifiers are registered.
         context = ws.auth(request, user_session)
         user = getattr(context, "user", None)
+        if tutorial_id not in TUTORIAL_VERSIONS:
+            raise HTTPException(status_code=404, detail="Dieses Tutorial ist nicht vorhanden.")
         user_id = user.get("id") if isinstance(user, dict) else getattr(user, "id", None)
         if not user_id:
             raise HTTPException(status_code=401, detail="Anmeldung erforderlich.")
