@@ -119,6 +119,10 @@ Laufzeitdaten werden lokal in SQLite-Datenbanken und JSON-Dateien gespeichert. D
 
 Die Docker-Konfiguration und sichere Umzugs-Checkliste liegen in [`VPS_DEPLOYMENT.md`](VPS_DEPLOYMENT.md). Der VPS nutzt weiterhin dieses GitHub-Repository als Codequelle; GitHub Actions kann exakt den Commit ausrollen, für den die Sicherheits- und Qualitätstests auf `main` erfolgreich waren. Manuelle Deployments prüfen ebenfalls den erfolgreichen CI-Lauf. Deployments laufen nacheinander, brechen bei lokalen versionierten VPS-Änderungen ab, verhindern automatische Rücksetzungen auf ältere Commits und stellen nach einem fehlgeschlagenen Gesundheitscheck den vorherigen Stand wieder her. Docker zeigt den Zustand über `/healthz` an; die Prüfung bestätigt Dashboard, Datenbank, Discord-Bot und Serververbindung. Runtime-Konfiguration, Mitglieder-/Teamdaten, Datenbanken, Backups und Transkripte müssen separat übertragen und gesichert werden.
 
+## Projektstruktur
+
+Die Ordner- und Modulübersicht steht in [`docs/REPOSITORY_STRUKTUR.md`](docs/REPOSITORY_STRUKTUR.md). Gemeinsam genutzte Hilfsfunktionen liegen im Paket `pulse_shared/utils/`; bisherige `pulse_*.py`-Importnamen bleiben als kompatible Zugänge erhalten. Laufzeit-Wissensdateien und VPS-Betriebsdateien behalten ihre benötigten Root-Pfade.
+
 ## Entwicklung
 
 Vor dem Deploy:
