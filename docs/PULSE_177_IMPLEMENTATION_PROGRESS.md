@@ -3,9 +3,9 @@
 Re-Audit der 177 Funktionsanforderungen. Maßgeblich ist der Einzelstatus in `docs/PULSE_FEATURE_AUDIT_177.md`.
 Regeln: kleine Blöcke, je Block ein Feature-Branch ab `main`, Verhaltenstests, Rechte-/Datenschutzprüfung, PR und CI. Keine Produktivdaten, Discord-Server oder VPS-Aktionen im Rahmen dieser Arbeit.
 
-## Stand 2026-11-16: 172 fertig / 5 teilweise / 0 offen
+## Stand 2026-12-14 (Feature-Branch): 173 fertig / 4 teilweise / 0 offen
 
-Die 177 Funktionen sind im Repository vorhanden; bei genauer Prüfung erfüllen **172** die beschriebene Kernanforderung, **5** bleiben teilweise (#4, #10, #70, #117, #123). Der Zähler wird aus den Einzelzeilen mit `python tools/audit_counts.py` berechnet und durch `tests/test_feature_audit_counts.py` geprüft. Dieser Arbeitsbranch ergänzt den globalen Live-Listener mit SSE-/Polling-Rückfall (#70/#117): unveränderte Ansichten aktualisieren sich nach Ereignissen automatisch, geänderte Formulare werden geschützt und erhalten den bewussten Refresh-Hinweis. Ein echtes In-place-Update einzelner Widgets fehlt noch. Die Trainingskomponente (#94) und Bewerber-DM-Aufrufpfade (#123) wurden ebenfalls ergänzt. Die Änderungen liegen im offenen PR; eine Produktivabnahme auf dem VPS steht aus. Keine Live-Discord-Aktion, Produktivdatenänderung oder VPS-Änderung wurde vorgenommen.
+Die 177 Funktionen sind im Repository vorhanden; auf dem aktuellen Arbeitsbranch erfüllen **173** die beschriebene Kernanforderung, **4** bleiben teilweise (#10, #70, #117, #123). Issue #4 ist durch dynamische Vorschläge für Tickets, Kategorien/Prioritäten, Fälle und Aufgaben sowie native Discord-Mitgliederauswahl abgedeckt; die Command-Verdrahtung wird in `tests/test_bot_menu_autocomplete.py` geprüft. Der Zähler wird aus den Einzelzeilen mit `python tools/audit_counts.py` berechnet und durch `tests/test_feature_audit_counts.py` geprüft. Dieser Arbeitsbranch ergänzt den globalen Live-Listener mit SSE-/Polling-Rückfall (#70/#117): unveränderte Ansichten aktualisieren sich nach Ereignissen automatisch, geänderte Formulare werden geschützt und erhalten den bewussten Refresh-Hinweis. Ein echtes In-place-Update einzelner Widgets fehlt noch. Die Trainingskomponente (#94) und Bewerber-DM-Aufrufpfade (#123) wurden ebenfalls ergänzt. Die Änderungen liegen im offenen PR; eine Produktivabnahme auf dem VPS steht aus. Keine Live-Discord-Aktion, Produktivdatenänderung oder VPS-Änderung wurde vorgenommen.
 
 ## Block F – Zentrale Integration (Re-Audit)
 
@@ -22,12 +22,12 @@ Die Grundbausteine sind vorhanden und teilweise integriert. Ein Modul oder eine 
 
 ## Stand auf main
 
-Baseline ist `main` @ `1fd65fc` vom 16.11.2026. Die folgende Statussumme beschreibt die Bewertung auf diesem Arbeitsbranch; die Codekorrekturen liegen zur Prüfung im offenen PR. Einzelstatus und Belege stehen in `docs/PULSE_FEATURE_AUDIT_177.md`; `tools/audit_counts.py` zählt die 177 Zeilen und `tests/test_feature_audit_counts.py` prüft die Konsistenz.
+Baseline ist `main` @ `47e08485` vom 14.12.2026. Die folgende Statussumme trennt den unveränderten Main-Stand von diesem Issue-Branch; die zusätzliche #4-Abdeckung liegt zur Prüfung im offenen PR. Einzelstatus und Belege stehen in `docs/PULSE_FEATURE_AUDIT_177.md`; `tools/audit_counts.py` zählt die 177 Zeilen und `tests/test_feature_audit_counts.py` prüft die Konsistenz.
 
 | Status | Anzahl |
 |---|---:|
-| Fertig | 172 (172 mit #99-Branch) |
-| Teilweise | 5 (5 mit #99-Branch) |
+| Fertig | 172 (173 mit aktuellem Feature-Branch) |
+| Teilweise | 5 (4 mit aktuellem Feature-Branch) |
 | Offen | 0 |
 
 ### Historischer Verlauf der Umsetzungswellen vom 13.11.2026
@@ -49,8 +49,7 @@ Diese Zahlen sind historische Zwischenstände der damaligen Merge-Welle und nich
 
 ## Verbleibende Arbeit nach dem Re-Audit
 
-1. **#4 Autovervollständigung:** restliche passende Teammitglied-, Ticket- und Kategorieparameter in den relevanten Befehlen ergänzen.
-2. **#10 Mehrsprachigkeit:** weitere Bot-Antworten, Modals, Buttons und Dashboard-Texte vollständig über den Locale-Katalog führen.
+1. **#10 Mehrsprachigkeit:** weitere Bot-Antworten, Modals, Buttons und Dashboard-Texte vollständig über den Locale-Katalog führen.
 3. **#70/#117 Live-Synchronisierung:** Der globale Änderungshinweis ist ergänzt; als nächster Schritt müssen ausgewählte Datenansichten gezielt und konfliktfrei aktualisiert werden. Formulare mit ungespeicherten Eingaben dürfen dabei nicht überschrieben werden.
 4. **#123 Vorlagen:** Bewerber-DM-, Moderationsgrund- und Willkommens-/Abschied-Aufrufpfade schrittweise auf die gemeinsame Vorlagenbibliothek umstellen. Dabei Legacy-Fallback und Versionshistorie erhalten.
 
@@ -229,13 +228,13 @@ Alle sechs zuvor offenen Funktionen wurden in einzelnen Branches umgesetzt, mit 
 - PR #214, #215, #216, #217, #218 und #219 sind geschlossen und gemergt.
 - Die Auditdatei wurde gegen diesen Main-Stand aktualisiert: 78 fertig / 99 teilweise / 0 offen.
 - #10 bleibt teilweise: Locale-Grundlage vorhanden, noch nicht alle Antworttexte lokalisiert.
-- #4 bleibt teilweise: Ticketreferenz-, Kategorie- und Prioritäts-Autocomplete ergänzt; weitere passende Befehle müssen folgen.
+- Historischer Zwischenstand vom 11.11.2026: #4 war teilweise. Die abschließende Verdrahtungsprüfung vom 14.12.2026 deckt alle geprüften Teammitglied-, Ticket-, Fall-, Aufgaben- und Kategorieparameter ab.
 - #25, #45, #46 und #49 sind durch die gemergten Implementierungen und Tests fertig.
 - Keine Änderungen an VPS, Live-Discord oder Produktivdaten.
 
 ## Nächste Arbeitspakete
 
-1. **#10 und #4 vervollständigen:** weitere häufig verwendete Bot-Antworten und Modals lokalisieren; Autocomplete für die restlichen passenden Team-, Ticket-, Fall- und Kategorieparameter ergänzen.
+1. **#10 Mehrsprachigkeit vervollständigen:** weitere häufig verwendete Bot-Antworten, Modals, Buttons und Dashboard-Texte lokalisieren.
 2. **Moderation #11, #12, #14, #16, #20, #21:** gemeinsame Fall-IDs/-Timeline über alle Fachakten, einheitliche Beweismittel, Wiederholungshinweise, Lockdown mit Ablaufzeit/Freigabe und Übungsmodus.
 3. **Community #41–#55 (offen: 8):** native Discord-Events, Discord-Umfragen, zitierter Regelwerk-Assistent, IC/OOC-Datentrennung, Meetings, Lesebestätigungen, Social-Filter und Selbstservice-Aktionen (#55).
 4. **Dashboard/Team/Recruiting/Academy #56–#115:** Live-Feed und Suche, volle Widgetanordnung, 360°-Akte, Kompetenz-/Entwicklungsprozesse, Schichtabdeckung, Recruiting-Prüferpipeline, Lernpfade und versioniertes Wiki.
@@ -266,3 +265,11 @@ Interviews sind echte Objekte im bestehenden Team-Kalender `/calendar` (`pulse_d
 - **Erinnerungen:** vorhandene Schleife (`send_interview_reminders`), je Termin einmal Team-Hinweis (24 h) und einmal Erinnerung (1 h); vor dem Senden reserviert, Zustellergebnis in `interview_delivery`, kein Retry. #101 bleibt ein eigener Block.
 - **Tests:** `tests/test_interview_calendar.py` (54 Tests: Zeit/DST, Teilnehmer, Konflikte inkl. Nebenläufigkeit, Verschieben/Absagen/Fehlerpfade, Erinnerungen, Kalenderprivatsphäre, Routen, Rechte), Browser-E2E `InterviewCalendarAdminE2ETests`, `…RecruiterE2ETests`, `…TeamE2ETests` (`tools/preview_server.py --seed-interviews`).
 - **Fortsetzung:** Erinnerungen für alle übrigen Recruitingfälle (#101), Kommunikationsjournal (#100) und Statistik (#102) bauen auf `interview_delivery`/`interview_state` auf.
+
+
+## Nachtrag 2026-12-14 – Issue #4 Autovervollständigung
+
+- Alle dynamischen Ticket-, Fall-, Aufgaben-, Vorlagen- und Kategorieparameter der geprüften relevanten Slash-Commands sind mit Autocomplete verbunden.
+- Teammitglied-Parameter verwenden native `discord.Member`-Optionen von Discord; sie benötigen kein zusätzliches benutzerdefiniertes Autocomplete.
+- Der neue Verdrahtungstest prüft die dynamischen Felder und die nativen Mitgliederauswahlen. Bestehende Rechte-, Guild- und Verhaltenstests bleiben aktiv.
+- `docs/PULSE_FEATURE_AUDIT_177.md` zählt diesen Arbeitsbranch mit **173 fertig / 4 teilweise / 0 offen**. Die Main-Baseline bleibt bis zum Merge bei 172 / 5 / 0.
