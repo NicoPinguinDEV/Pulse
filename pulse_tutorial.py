@@ -118,7 +118,7 @@ def assets() -> str:
 </style>
 """
     markup = r"""
-<button id="pulseTutorialLauncher" type="button" aria-haspopup="dialog" aria-controls="pulseTutorialCard" aria-expanded="false">
+<button id="pulseTutorialLauncher" type="button" hidden aria-haspopup="dialog" aria-controls="pulseTutorialCard" aria-expanded="false">
   <span class="pulse-tour-launch-icon" aria-hidden="true">?</span><span>Einführung</span>
 </button>
 <section id="pulseTutorialCard" role="dialog" aria-modal="false" aria-labelledby="pulseTutorialTitle"
