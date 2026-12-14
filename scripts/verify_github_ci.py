@@ -28,6 +28,7 @@ WORKFLOWS = (
             "Docker-Image bauen (wie auf dem VPS, ohne Push)",
             "E2E nötig? (Pfadfilter)",
             "Repository auf offengelegte Geheimnisse prüfen",
+            "Required CI gate (merge + deploy)",
         ),
         "allowed_skipped_jobs": (
             "Dashboard-E2E (Playwright, lokal mit Fake-Login)",
@@ -37,7 +38,7 @@ WORKFLOWS = (
     {
         "file": "security.yml",
         "label": "Pulse Sicherheit & Abdeckung",
-        "required_jobs": ("Lock-Datei (Hashes) + pip-audit",),
+        "required_jobs": ("Lock-Datei (Hashes) + pip-audit", "Required security gate (merge + deploy)"),
         "allowed_skipped_jobs": (),
     },
 )

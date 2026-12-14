@@ -1,17 +1,16 @@
 # Pulse – Architektur-Refaktor-Fortschritt
 
-**Ausgangsbasis:** main @ d3af5f61028e17411ab23daa3d124bca23907584 (29.11.2026)  
-**Produktversion:** 7.17.0  
-**Arbeitsbranch:** architecture/phase-0-audit-and-budgets
+**Statusstand:** 14.12.2026 · main @ 71f55101e2c76b86e2a8d4d312d2be02fdb8bc0e  
+**Produktversion:** 7.17.0
 
 ## Statusübersicht
 
 | Paket | Status | Nachweis |
 |---|---|---|
 | Phase 0 – Ist-Aufnahme und Priorisierung | dokumentiert | docs/ARCHITEKTUR_REFAKTOR_AUDIT.md |
-| ARCH-01 – Schulungszuweisungslogik als gemeinsamer Dienst | implementiert, Tests noch nicht ausgeführt | pulse_training_assignments.py, cogs/pulse_suite.py, pulse_features.py |
-| ARCH-02 – engere Wachstumsbudgets für Kernmodule | implementiert, Tests noch nicht ausgeführt | tests/test_architecture_budget.py |
-| CI-/Regressionsergebnis | ausstehend | Pull-Request-Prüfungen nach Erstellung |
+| ARCH-01 – Schulungszuweisungslogik als gemeinsamer Dienst | gemergt | PR #315; pulse_training_assignments.py |
+| ARCH-02 – engere Wachstumsbudgets für Kernmodule | gemergt | PR #315; tests/test_architecture_budget.py |
+| CI-/Regressionsergebnis | erfolgreich | Main-Merge-Commit 2db69c6007ff1ba73686cbc52adc12869ecdca14; beide zentralen CI-Workflows grün |
 | Weitere Modularisierung | offen | priorisierte Schritte im Architektur-Audit |
 
 ## ARCH-01 – Gemeinsamer Schulungszuweisungsdienst
@@ -26,7 +25,7 @@
 
 **Kompatibilität und Daten:** Die bestehende Tabelle, SQL-Spalten, Statuswerte und die Datei pulse_suite.db bleiben unverändert. Fehlversuche sind weiterhin No-op; nur Zeilen mit Status assigned werden bei bestandenem Versuch auf passed gesetzt. Bereits bestandene Zuweisungen werden nicht verändert.
 
-**Teststatus:** Nicht lokal ausgeführt. Die Testfälle sind im Repository ergänzt; tatsächliches Bestehen wird erst durch den CI-Lauf bestätigt.
+**Teststatus:** In der damaligen Arbeitsumgebung nicht lokal ausgeführt. Nach dem Merge von PR #315 liefen `Pulse Quality and Security Checks` (Run 46281581868) und `Pulse Sicherheit & Abdeckung` (Run 46281581932) für den Merge-Commit erfolgreich.
 
 ## ARCH-02 – Anti-Wachstumsbudgets
 
@@ -42,23 +41,22 @@ Die bestehende globale Grenze bleibt unverändert (4.500 Zeilen pro Produktionsm
 
 Diese Werte sind Obergrenzen gegen weiteres Anwachsen, keine gewünschte Modulgröße. Bei einer bewussten Extraktion muss die Inventur im selben Refaktorpaket aktualisiert werden.
 
-**Teststatus:** Nicht lokal ausgeführt. Der bestehende Architektur-Budget-Test wurde um eine gezielte Prüfung dieser fünf Dateien erweitert.
+**Teststatus:** In der damaligen Arbeitsumgebung nicht lokal ausgeführt. Der Architektur-Budget-Test wurde um die fünf gezielten Grenzen erweitert; die Quality-/Security-CI des Merge-Commits (Run 46281581868) war erfolgreich.
 
 ## Noch nicht durchgeführt
 
-- Keine weitere Aufteilung von pulse_pro.py, pulse_ultimate.py, webserver.py, pulse_db.py oder Cogs.
+- Keine weitere fachliche Aufteilung von pulse_pro.py, pulse_ultimate.py, pulse_db.py oder Cogs seit diesem Refaktor-Paket.
 - Keine vollständige dynamische Importgraph-/Zyklusanalyse.
 - Keine Live-Route-Abnahme außerhalb der vorhandenen Snapshot-Tests.
 - Kein lokaler vollständiger Testlauf in dieser Umgebung.
-- Kein Merge nach main und kein Deployment.
+- Das vorliegende Fortschrittsdokument selbst nimmt keine Live-Änderungen oder Deployments vor.
 
 ## Nächste Schritte
 
-1. PR-CI für ARCH-01/ARCH-02 abwarten und jeden fehlgeschlagenen Test anhand des tatsächlichen Logs beheben.
-2. Danach eine einzelne, klar abgegrenzte Funktionsgruppe in pulse_pro.py wählen. Vor der Extraktion aktive Routen, Aufrufer, Rechte, globale Abhängigkeiten und Regressionstests inventarisieren.
-3. Die pulse_web._compat-Abhängigkeiten separat und schrittweise reduzieren; die Brücke bleibt bestehen, solange alte Handler sie benötigen.
-4. Die gleiche Vorgehensweise anschließend auf pulse_ultimate.py, pulse_db.py und cogs/pulse_suite.py anwenden.
+1. Eine einzelne, klar abgegrenzte Funktionsgruppe in pulse_pro.py wählen. Vor der Extraktion aktive Routen, Aufrufer, Rechte, globale Abhängigkeiten und Regressionstests inventarisieren.
+2. Die pulse_web._compat-Abhängigkeiten separat und schrittweise reduzieren; die Brücke bleibt bestehen, solange alte Handler sie benötigen.
+3. Die gleiche Vorgehensweise anschließend auf pulse_ultimate.py, pulse_db.py und cogs/pulse_suite.py anwenden.
 
 ## Sicherheits- und Betriebsgrenzen
 
-Es wurden keine Laufzeitdaten, keine Produktivdatenbanken, keine JSON-Dateien, keine Anwendungen in applications.json und keine Secrets verändert. Es gab keine Produktivkonfiguration, keine echte Discord-Aktion, keine Rollenänderung, keinen VPS-Zugriff und kein Deployment. Der Branch bleibt getrennt von main.
+Es wurden keine Laufzeitdaten, keine Produktivdatenbanken, keine JSON-Dateien, keine Anwendungen in applications.json und keine Secrets verändert. Das Architekturpaket änderte keine Produktivkonfiguration, führte keine echte Discord-Aktion oder Rollenänderung aus und griff nicht auf den VPS zu. PR #315 wurde separat gemergt; die Produktionsbereitstellung bleibt ein eigener kontrollierter Vorgang.
