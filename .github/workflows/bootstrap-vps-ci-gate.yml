@@ -1,0 +1,96 @@
+name: Bootstrap Pulse VPS CI Gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: "Vollständige SHA des aktuellen main-Commits (muss exakt dem ausgewählten main entsprechen)"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: pulse-vps-ci-gate-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    name: Einmaliges VPS-CI-Gate sicher installieren
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Geprüften main-Commit auschecken
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: \${{ github.sha }}
+
+      - name: Eingabe und CI-Ergebnisse verifizieren
+        env:
+          EXPECTED_SHA: \${{ inputs.expected_sha }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Bootstrap darf ausschließlich von main gestartet werden."
+            exit 1
+          fi
+          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ || "$EXPECTED_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::Die SHA muss vollständig sein und exakt dem ausgewählten main-Commit entsprechen."
+            exit 1
+          fi
+          python3 scripts/verify_github_ci.py --repo NicoPinguinDEV/Pulse --sha "$EXPECTED_SHA"
+
+      - name: Deployment-Secrets prüfen
+        env:
+          VPS_HOST: \${{ secrets.PULSE_VPS_HOST }}
+          VPS_USER: \${{ secrets.PULSE_VPS_USER }}
+          VPS_KEY: \${{ secrets.PULSE_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: \${{ secrets.PULSE_VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ -z "$VPS_HOST" || -z "$VPS_USER" || -z "$VPS_KEY" || -z "$VPS_KNOWN_HOSTS" ]]; then
+            echo "::error::Die vier PULSE_VPS_* SSH-Secrets müssen vorhanden sein."
+            exit 1
+          fi
+
+      - name: SSH vorbereiten
+        env:
+          VPS_KEY: \${{ secrets.PULSE_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: \${{ secrets.PULSE_VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VPS_KEY" > "$HOME/.ssh/pulse_vps"
+          chmod 600 "$HOME/.ssh/pulse_vps"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: CI-Prüfer auf dem VPS installieren (ohne Container-Neustart)
+        env:
+          VPS_HOST: \${{ secrets.PULSE_VPS_HOST }}
+          VPS_USER: \${{ secrets.PULSE_VPS_USER }}
+          VPS_PORT: \${{ secrets.PULSE_VPS_SSH_PORT }}
+          EXPECTED_SHA: \${{ inputs.expected_sha }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          PORT="\${VPS_PORT:-22}"
+          if [[ ! "$PORT" =~ ^[0-9]{1,5}$ ]]; then
+            echo "::error::Ungültiger SSH-Port."
+            exit 1
+          fi
+          ssh -p "$PORT" \
+            -i "$HOME/.ssh/pulse_vps" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" \
+            "bash -s -- '$EXPECTED_SHA' /opt/pulse/Pulse" < scripts/bootstrap_vps_ci_gate_remote.sh
