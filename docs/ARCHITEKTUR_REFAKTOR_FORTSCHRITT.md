@@ -71,7 +71,7 @@ Es wurden keine Laufzeitdaten, keine Produktivdatenbanken, keine JSON-Dateien, k
 - `ScheduledAnnouncementStore` erhält Datenbank-Kontextmanager, ID-Generator und UTC-Uhr als Abhängigkeiten. Das Fachmodul importiert weder `pulse_db`, FastAPI noch Discord.
 - `pulse_db.py` behält alle bisherigen öffentlichen Funktionsnamen und Signaturen als dünne Kompatibilitätsfassade. Die globale DB-Verbindung und das Schema bleiben in `pulse_db.py`.
 - Die bestehende Datenbanktabelle, Spalten, Statuswerte und SQL-Übergänge werden nicht geändert.
-- `pulse_db.py` sinkt von 2.999 auf 2.862 Zeilen (137 Zeilen weniger). Das temporäre Größenbudget wird von 3.148 auf 3.000 gesenkt; für das neue Fachmodul gilt eine Grenze von 300 Zeilen.
+- `pulse_db.py` sinkt von 2.999 auf 2.859 Zeilen (140 Zeilen weniger). Das temporäre Größenbudget wird von 3.148 auf 3.000 gesenkt; für das neue Fachmodul gilt eine Grenze von 300 Zeilen.
 - Der bestehende End-to-End-Speichertest wird um die UTC-Normalisierung von Zeitstempeln mit Offset ergänzt.
 
 **Freigabe:** Kein Merge nach `main` und kein VPS-Deployment vor vollständig grüner CI und Prüfung des Diffs.
