@@ -1,17 +1,16 @@
 # Pulse – Architektur-Refaktor-Fortschritt
 
-**Ausgangsbasis:** main @ d3af5f61028e17411ab23daa3d124bca23907584 (29.11.2026)  
-**Produktversion:** 7.17.0  
-**Arbeitsbranch:** architecture/phase-0-audit-and-budgets
+**Statusstand:** 14.12.2026 · main @ 71f55101e2c76b86e2a8d4d312d2be02fdb8bc0e  
+**Produktversion:** 7.17.0
 
 ## Statusübersicht
 
 | Paket | Status | Nachweis |
 |---|---|---|
 | Phase 0 – Ist-Aufnahme und Priorisierung | dokumentiert | docs/ARCHITEKTUR_REFAKTOR_AUDIT.md |
-| ARCH-01 – Schulungszuweisungslogik als gemeinsamer Dienst | implementiert, Tests noch nicht ausgeführt | pulse_training_assignments.py, cogs/pulse_suite.py, pulse_features.py |
-| ARCH-02 – engere Wachstumsbudgets für Kernmodule | implementiert, Tests noch nicht ausgeführt | tests/test_architecture_budget.py |
-| CI-/Regressionsergebnis | ausstehend | Pull-Request-Prüfungen nach Erstellung |
+| ARCH-01 – Schulungszuweisungslogik als gemeinsamer Dienst | gemergt | PR #315; pulse_training_assignments.py |
+| ARCH-02 – engere Wachstumsbudgets für Kernmodule | gemergt | PR #315; tests/test_architecture_budget.py |
+| CI-/Regressionsergebnis | erfolgreich | Main-Merge-Commit 2db69c6007ff1ba73686cbc52adc12869ecdca14; beide zentralen CI-Workflows grün |
 | Weitere Modularisierung | offen | priorisierte Schritte im Architektur-Audit |
 
 ## ARCH-01 – Gemeinsamer Schulungszuweisungsdienst
@@ -46,7 +45,7 @@ Diese Werte sind Obergrenzen gegen weiteres Anwachsen, keine gewünschte Modulgr
 
 ## Noch nicht durchgeführt
 
-- Keine weitere Aufteilung von pulse_pro.py, pulse_ultimate.py, webserver.py, pulse_db.py oder Cogs.
+- Keine weitere fachliche Aufteilung von pulse_pro.py, pulse_ultimate.py, pulse_db.py oder Cogs seit diesem Refaktor-Paket.
 - Keine vollständige dynamische Importgraph-/Zyklusanalyse.
 - Keine Live-Route-Abnahme außerhalb der vorhandenen Snapshot-Tests.
 - Kein lokaler vollständiger Testlauf in dieser Umgebung.
@@ -54,8 +53,7 @@ Diese Werte sind Obergrenzen gegen weiteres Anwachsen, keine gewünschte Modulgr
 
 ## Nächste Schritte
 
-1. PR-CI für ARCH-01/ARCH-02 abwarten und jeden fehlgeschlagenen Test anhand des tatsächlichen Logs beheben.
-2. Danach eine einzelne, klar abgegrenzte Funktionsgruppe in pulse_pro.py wählen. Vor der Extraktion aktive Routen, Aufrufer, Rechte, globale Abhängigkeiten und Regressionstests inventarisieren.
+1. Eine einzelne, klar abgegrenzte Funktionsgruppe in pulse_pro.py wählen. Vor der Extraktion aktive Routen, Aufrufer, Rechte, globale Abhängigkeiten und Regressionstests inventarisieren.
 3. Die pulse_web._compat-Abhängigkeiten separat und schrittweise reduzieren; die Brücke bleibt bestehen, solange alte Handler sie benötigen.
 4. Die gleiche Vorgehensweise anschließend auf pulse_ultimate.py, pulse_db.py und cogs/pulse_suite.py anwenden.
 
