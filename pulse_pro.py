@@ -32,6 +32,7 @@ from pulse_nickname_utils import normalize_role_prefix
 from pulse_team_roles import canonical_team_role_name, team_role_group
 from pulse_version import PULSE_VERSION
 from pulse_shift_utils import credited_shift_seconds, needs_duration_confirmation
+from pulse_voice_support_utils import DAYS, DAY_NAMES, DEFAULT_HOURS
 
 VERSION = PULSE_VERSION
 RECENT_EVENT_LABELS = {
@@ -2341,7 +2342,6 @@ def register(app):
             raise HTTPException(403, "Dafür fehlt dir die Berechtigung.")
         cfg = db.get_setting("voice_support_config", {})
         cfg = cfg if isinstance(cfg, dict) else {}
-        from cogs.voice_support import DEFAULT_HOURS, DAYS, DAY_NAMES
         hours = cfg.get("hours", {})
         if not isinstance(hours, dict):
             hours = {}
@@ -2513,7 +2513,6 @@ def register(app):
             return ws.back("/voice-support", "Für den Bereitschaftsmodus bitte Bereitschafts-Rolle und Check-in-Kanal auswählen.", False)
         room_name = str(form.get("room_name") or "Support").strip()[:60] or "Support"
         hours = {}
-        from cogs.voice_support import DAYS, DEFAULT_HOURS
         for day in DAYS:
             start = str(form.get(f"hours_{day}_start") or DEFAULT_HOURS[day]["start"])
             end = str(form.get(f"hours_{day}_end") or DEFAULT_HOURS[day]["end"])
