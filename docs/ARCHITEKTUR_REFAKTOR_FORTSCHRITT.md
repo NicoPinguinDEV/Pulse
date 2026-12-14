@@ -55,7 +55,7 @@ Diese Werte sind Obergrenzen gegen weiteres Anwachsen, keine gewünschte Modulgr
 
 1. Eine einzelne, klar abgegrenzte Funktionsgruppe in pulse_pro.py wählen. Vor der Extraktion aktive Routen, Aufrufer, Rechte, globale Abhängigkeiten und Regressionstests inventarisieren.
 3. Die pulse_web._compat-Abhängigkeiten separat und schrittweise reduzieren; die Brücke bleibt bestehen, solange alte Handler sie benötigen.
-4. Die gleiche Vorgehensweise anschließend auf pulse_ultimate.py, pulse_db.py und cogs/pulse_suite.py anwenden.
+3. Die gleiche Vorgehensweise anschließend auf pulse_ultimate.py, pulse_db.py und cogs/pulse_suite.py anwenden.
 
 ## Sicherheits- und Betriebsgrenzen
 
