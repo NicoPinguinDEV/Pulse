@@ -18,6 +18,7 @@ class TutorialAssetTests(unittest.TestCase):
     def test_launcher_and_dialog_are_keyboard_accessible(self):
         for marker in (
             'id="pulseTutorialLauncher"',
+            'id="pulseTutorialLauncher" type="button" hidden',
             'aria-haspopup="dialog"',
             'id="pulseTutorialCard"',
             'role="dialog"',
