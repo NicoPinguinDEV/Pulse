@@ -279,8 +279,14 @@ def register(app) -> None:
   <div><button class="pulse-btn primary" type="submit">💾 Log-Kategorien speichern</button></div>
  </div></section></form>'''
 
-    def discord_page(ctx, settings: dict, brand: dict, errors: list[str] | None = None) -> HTMLResponse:
+    def discord_page(ctx, settings: dict, brand: dict, errors: list[str] | None = None, *, use_library: bool = True) -> HTMLResponse:
         guild = ctx.guild
+        try:
+            if use_library:
+                import pulse_welcome
+                settings = pulse_welcome.apply_library_templates(settings, guild.id)
+        except Exception as exc:  # noqa: BLE001 - never break the legacy Discord appearance editor
+            print(f"⚠️ Discord-Auftritt: zentrale Willkommensvorlagen nicht verfügbar ({type(exc).__name__}).")
         alert = ""
         if errors:
             alert = ('<div class="pulse-alert" style="border-color:rgba(240,68,56,.35)"><strong>Nicht gespeichert:</strong><ul class="mt-1 list-disc pl-5">'
@@ -435,7 +441,7 @@ def register(app) -> None:
             for upload in uploads.values():
                 if upload is not None and hasattr(upload, "close"):
                     await upload.close()
-            return discord_page(ctx, candidate, branding(), errors)
+            return discord_page(ctx, candidate, branding(), errors, use_library=False)
         replaced = []
         for kind in KINDS:
             upload = uploads[kind]
@@ -445,11 +451,22 @@ def register(app) -> None:
             if upload is not None and getattr(upload, "filename", ""):
                 stored, error = await store_banner(upload, kind)
                 if error:
-                    return discord_page(ctx, candidate, branding(), [error])
+                    return discord_page(ctx, candidate, branding(), [error], use_library=False)
                 if candidate[kind]["banner_file"]:
                     replaced.append(candidate[kind]["banner_file"])
                 candidate[kind]["banner_file"] = stored
         pulse_db.set_setting(SETTING_KEY, candidate)
+        try:
+            import pulse_welcome
+            pulse_welcome.sync_library(
+                ctx.guild.id,
+                ctx.perms,
+                ctx.user["id"],
+                ctx.user.get("global_name") or ctx.user.get("username") or "Administrator",
+                candidate,
+            )
+        except Exception as exc:  # noqa: BLE001 - the legacy settings save remains authoritative on sync failure
+            print(f"⚠️ Discord-Auftritt: zentrale Willkommensvorlagen konnten nicht synchronisiert werden ({type(exc).__name__}).")
         for name in replaced:
             remove_banner(name)
         ws.log_audit(ctx.user.get("global_name") or ctx.user.get("username"), ctx.user["id"], "Discord-Auftritt geändert",

@@ -109,6 +109,23 @@ def create_template(guild_id, action: str, title: str, body: str, actor_id, acto
 def update_template(guild_id, template_id: str, title: str, body: str, actor_id, actor_name: str) -> dict:
     guild = str(guild_id or "").strip()
     template_id = str(template_id or "").strip().upper()
+    if template_id.startswith("TPL-"):
+        import pulse_templates
+
+        current = get_template(guild, template_id)
+        if current is None or current.get("archived_at"):
+            raise ValueError("Diese Moderationsvorlage wurde nicht gefunden oder ist archiviert.")
+        updated = pulse_templates.update(
+            {"is_admin": True},
+            guild,
+            template_id,
+            title,
+            body,
+            actor_id,
+            actor_name,
+            expected_version=current["current_version"],
+        )
+        return get_template(guild, template_id, updated["version"])
     actor = str(actor_id or "").strip()
     title, body = _clean_content(title, body)
     if not _TEMPLATE_ID_RE.fullmatch(template_id):
@@ -145,6 +162,10 @@ def update_template(guild_id, template_id: str, title: str, body: str, actor_id,
 def archive_template(guild_id, template_id: str, actor_id, actor_name: str) -> bool:
     guild = str(guild_id or "").strip()
     template_id = str(template_id or "").strip().upper()
+    if template_id.startswith("TPL-"):
+        import pulse_templates
+
+        return pulse_templates.archive({"is_admin": True}, guild, template_id, actor_id, actor_name)
     if not _TEMPLATE_ID_RE.fullmatch(template_id):
         raise ValueError("Ungültige Vorlagen-ID.")
     with pulse_db.connect() as db:
@@ -163,6 +184,31 @@ def archive_template(guild_id, template_id: str, actor_id, actor_name: str) -> b
 def get_template(guild_id, template_id: str, version: int | None = None) -> dict | None:
     guild = str(guild_id or "").strip()
     template_id = str(template_id or "").strip().upper()
+    if template_id.startswith("TPL-"):
+        import pulse_templates
+
+        item = pulse_templates.get({"is_admin": True}, guild, template_id, version)
+        if item is None or item.get("kind") != "moderation_reason":
+            return None
+        return {
+            "id": item["id"],
+            "guild_id": item["guild_id"],
+            "action": item["scope"],
+            "current_version": item["current_version"],
+            "version": item["version"],
+            "created_by_id": item["created_by_id"],
+            "created_by_name": item["created_by_name"],
+            "created_at": item["created_at"],
+            "archived_at": item.get("archived_at"),
+            "archived_by_id": item.get("archived_by_id"),
+            "archived_by_name": item.get("archived_by_name"),
+            "title": item["title"],
+            "body": item["body"],
+            "version_created_by_id": item.get("edited_by_id") or item["created_by_id"],
+            "version_created_by_name": item.get("edited_by_name") or item["created_by_name"],
+            "version_created_at": item.get("edited_at") or item["created_at"],
+            "central_library": True,
+        }
     with pulse_db.connect() as db:
         _ensure_tables(db)
         row = db.execute(
@@ -186,7 +232,14 @@ def get_template(guild_id, template_id: str, version: int | None = None) -> dict
     return result
 
 
-def list_templates(guild_id, action: str | None = None, *, include_archived: bool = False, limit: int = 100) -> list[dict]:
+def list_templates(
+    guild_id,
+    action: str | None = None,
+    *,
+    include_archived: bool = False,
+    include_central: bool = True,
+    limit: int = 100,
+) -> list[dict]:
     guild = str(guild_id or "").strip()
     if not guild:
         return []
@@ -213,12 +266,82 @@ def list_templates(guild_id, action: str | None = None, *, include_archived: boo
     with pulse_db.connect() as db:
         _ensure_tables(db)
         rows = db.execute(query, params).fetchall()
-    return [dict(row) for row in rows]
+    legacy = [dict(row) for row in rows]
+    if not include_central:
+        return legacy[:page_size]
+    try:
+        # The central library is an additional reader. Moderation permission is checked
+        # by the calling command first; the service reader is restricted to this guild.
+        import pulse_templates
+
+        central_all = pulse_templates.lookup(
+            {"is_admin": True},
+            guild,
+            "moderation_reason",
+            scopes=(ACTIONS if action is None else (action,)),
+            include_archived=True,
+        )
+    except Exception as exc:  # noqa: BLE001 - the established MRT store remains a safe fallback
+        print(f"⚠️ Moderationsvorlagen: zentrale Bibliothek nicht verfügbar ({type(exc).__name__}).")
+        central_all = []
+    central_names = {
+        (item["scope"], item["title"].casefold())
+        for item in central_all
+    }
+    central = central_all if include_archived else [
+        item for item in central_all if not item.get("archived_at")
+    ]
+    central_rows = []
+    for item in central:
+        mapped = {
+            "id": item["id"],
+            "guild_id": item["guild_id"],
+            "action": item["scope"],
+            "current_version": item["current_version"],
+            "created_by_id": item["created_by_id"],
+            "created_by_name": item["created_by_name"],
+            "created_at": item["created_at"],
+            "archived_at": item.get("archived_at"),
+            "archived_by_id": item.get("archived_by_id"),
+            "archived_by_name": item.get("archived_by_name"),
+            "title": item["title"],
+            "body": item["body"],
+            "version_created_by_id": item.get("edited_by_id") or item["created_by_id"],
+            "version_created_by_name": item.get("edited_by_name") or item["created_by_name"],
+            "version_created_at": item.get("edited_at") or item["created_at"],
+            "central_library": True,
+        }
+        central_rows.append(mapped)
+    # An imported mirror replaces the corresponding legacy entry in autocomplete,
+    # but the MRT record and old case references remain addressable by ID.
+    legacy = [
+        item for item in legacy
+        if (item["action"], item["title"].casefold()) not in central_names
+    ]
+    combined = legacy + central_rows
+    combined.sort(key=lambda item: (item["action"], item["title"].casefold(), item["id"]))
+    return combined[:page_size]
 
 
 def list_versions(guild_id, template_id: str, limit: int = 50) -> list[dict]:
     guild = str(guild_id or "").strip()
     template_id = str(template_id or "").strip().upper()
+    if template_id.startswith("TPL-"):
+        import pulse_templates
+
+        rows = pulse_templates.versions({"is_admin": True}, guild, template_id, limit=limit)
+        return [
+            {
+                "template_id": row["template_id"],
+                "version": row["version"],
+                "title": row["title"],
+                "body": row["body"],
+                "created_by_id": row["created_by_id"],
+                "created_by_name": row["created_by_name"],
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
     try:
         page_size = max(1, min(int(limit), 50))
     except (TypeError, ValueError):
@@ -243,15 +366,37 @@ def selection_token(template_id: str, version: int) -> str:
     return f"{TEMPLATE_TOKEN_PREFIX}{str(template_id).upper()}:{int(version)}"
 
 
-def resolve_reason(guild_id, action: str, value: str) -> tuple[str, str | None, int | None]:
-    """Resolve an autocomplete token to an immutable version; plain text stays plain text."""
+def resolve_reason(
+    guild_id,
+    action: str,
+    value: str,
+    *,
+    values: dict | None = None,
+) -> tuple[str, str | None, int | None]:
+    """Resolve an immutable MRT or central-library version; plain text stays plain text."""
     text = str(value or "").strip()
     if not text.startswith(TEMPLATE_TOKEN_PREFIX):
         return text, None, None
-    match = re.fullmatch(r"@modtpl:(MRT-[A-F0-9]{8}):(\d{1,6})", text)
+    match = re.fullmatch(r"@modtpl:((?:MRT|TPL)-[A-F0-9]{8}):(\d{1,6})", text)
     if not match:
         raise ValueError("Ungültige Moderationsvorlagen-Auswahl. Bitte erneut aus der Liste auswählen.")
-    template = get_template(guild_id, match.group(1), int(match.group(2)))
-    if template is None or template["action"] != _clean_action(action) or template.get("archived_at"):
+    template_id, version = match.group(1), int(match.group(2))
+    clean_action = _clean_action(action)
+    if template_id.startswith("TPL-"):
+        import pulse_templates
+
+        perms = {"is_admin": True}
+        template = pulse_templates.get(perms, guild_id, template_id, version)
+        if (
+            template is None
+            or template.get("kind") != "moderation_reason"
+            or template.get("scope") != clean_action
+            or template.get("archived_at")
+        ):
+            raise ValueError("Diese Vorlagenversion ist nicht mehr verfügbar. Bitte eine aktuelle Vorlage auswählen.")
+        rendered = pulse_templates.render(perms, guild_id, template_id, values or {}, version=version)
+        return rendered["text"], rendered["template_id"], int(rendered["version"])
+    template = get_template(guild_id, template_id, version)
+    if template is None or template["action"] != clean_action or template.get("archived_at"):
         raise ValueError("Diese Vorlagenversion ist nicht mehr verfügbar. Bitte eine aktuelle Vorlage auswählen.")
     return template["body"], template["id"], int(template["version"])
