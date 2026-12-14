@@ -1,0 +1,115 @@
+name: Pulse VPS Ressourcendiagnose
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pulse-vps-readonly-diagnostics
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    name: Read-only RAM-, CPU-, Docker- und Healthcheck-Prüfung
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: SSH-Secrets prüfen
+        env:
+          VPS_HOST: \${{ secrets.PULSE_VPS_HOST }}
+          VPS_USER: \${{ secrets.PULSE_VPS_USER }}
+          VPS_KEY: \${{ secrets.PULSE_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: \${{ secrets.PULSE_VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ -z "$VPS_HOST" || -z "$VPS_USER" || -z "$VPS_KEY" || -z "$VPS_KNOWN_HOSTS" ]]; then
+            echo "::error::Die vier PULSE_VPS_* SSH-Secrets müssen vorhanden sein."
+            exit 1
+          fi
+
+      - name: SSH vorbereiten
+        env:
+          VPS_KEY: \${{ secrets.PULSE_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: \${{ secrets.PULSE_VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VPS_KEY" > "$HOME/.ssh/pulse_vps"
+          chmod 600 "$HOME/.ssh/pulse_vps"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Host und Container ausschließlich lesen
+        env:
+          VPS_HOST: \${{ secrets.PULSE_VPS_HOST }}
+          VPS_USER: \${{ secrets.PULSE_VPS_USER }}
+          VPS_PORT: \${{ secrets.PULSE_VPS_SSH_PORT }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          PORT="\${VPS_PORT:-22}"
+          if [[ ! "$PORT" =~ ^[0-9]{1,5}$ ]]; then
+            echo "::error::Ungültiger SSH-Port."
+            exit 1
+          fi
+          ssh -p "$PORT" \
+            -i "$HOME/.ssh/pulse_vps" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -Eeuo pipefail
+          echo "===== HOST / ZEIT ====="
+          date -Is
+          hostname
+          uname -r
+
+          echo "===== ARBEITSSPEICHER ====="
+          free -h
+          awk '/MemTotal:|MemAvailable:|SwapTotal:|SwapFree:/ {print}' /proc/meminfo
+          echo "-- Swap-Geräte --"
+          swapon --show || true
+          echo "-- Memory Pressure --"
+          cat /proc/pressure/memory 2>/dev/null || true
+
+          echo "===== CPU / LOAD ====="
+          uptime
+          nproc
+          echo "-- Größte Prozesse nach RSS (keine Kommandozeilen/Secrets) --"
+          ps -eo pid,rss,comm --sort=-rss | head -n 12
+
+          echo "===== FESTPLATTE ====="
+          df -h / /opt/pulse /opt/pulse/data 2>/dev/null || df -h
+
+          echo "===== DOCKER CONTAINER UND ECHTER VERBRAUCH ====="
+          docker compose -f /opt/pulse/Pulse/compose.yaml -p pulse ps 2>/dev/null || true
+          docker stats --no-stream --format 'container={{.Name}} cpu={{.CPUPerc}} memory={{.MemUsage}} memory_pct={{.MemPerc}} pids={{.PIDs}}' || true
+          if docker inspect pulse-teamos >/dev/null 2>&1; then
+            docker inspect --format 'pulse_state={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}} oom_killed={{.State.OOMKilled}} restarts={{.RestartCount}} memory_limit_bytes={{.HostConfig.Memory}} memory_swap_limit_bytes={{.HostConfig.MemorySwap}}' pulse-teamos
+          else
+            echo "pulse-teamos: nicht vorhanden"
+          fi
+
+          echo "===== PULSE HEALTHCHECK (ausgewählte Felder) ====="
+          curl -fsS --max-time 8 http://127.0.0.1:25095/healthz 2>/dev/null \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); keys=("ok","bot_ready","guild_ready","database_ok","version","memory_mb","gateway_latency_ms"); print(json.dumps({k:d.get(k) for k in keys}, ensure_ascii=False))' \
+            || echo "Healthcheck nicht erfolgreich oder nicht erreichbar."
+
+          echo "===== PRODUKTIV-CHECKOUT ====="
+          if [[ -d /opt/pulse/Pulse/.git ]]; then
+            git -C /opt/pulse/Pulse rev-parse --short HEAD
+            git -C /opt/pulse/Pulse status --short
+            git -C /opt/pulse/Pulse rev-parse --short origin/main 2>/dev/null || true
+          fi
+
+          echo "===== OOM-EREIGNISSE DER LETZTEN 7 TAGE ====="
+          journalctl -k --since "7 days ago" --no-pager 2>/dev/null \
+            | grep -Ei 'out of memory|oom-kill|killed process' \
+            | tail -n 20 || true
+          REMOTE
