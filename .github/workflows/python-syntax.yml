@@ -308,8 +308,8 @@ jobs:
     steps:
       - name: Alle Pflichtjobs bewerten (nur ausdrücklich erlaubte Skips akzeptieren)
         env:
-          NEEDS_JSON: \${{ toJSON(needs) }}
-          E2E_REQUIRED: \${{ needs.e2e-scope.outputs.e2e }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          E2E_REQUIRED: ${{ needs.e2e-scope.outputs.e2e }}
         run: |
           python3 - <<'PY'
           import json
