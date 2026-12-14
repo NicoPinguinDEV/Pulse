@@ -288,3 +288,62 @@ jobs:
           name: shift-history-phase-14-8-benchmark
           path: shift-history-benchmark.json
           retention-days: 14
+
+
+  required-ci-gate:
+    name: Required CI gate (merge + deploy)
+    if: always()
+    needs:
+      - secret-scan
+      - dependency-audit
+      - syntax
+      - syntax-image-python
+      - e2e-scope
+      - e2e
+      - image
+      - compose-integration
+      - shift-history-benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Alle Pflichtjobs bewerten (nur ausdrücklich erlaubte Skips akzeptieren)
+        env:
+          NEEDS_JSON: \${{ toJSON(needs) }}
+          E2E_REQUIRED: \${{ needs.e2e-scope.outputs.e2e }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          jobs = json.loads(os.environ["NEEDS_JSON"])
+          mandatory = (
+              "secret-scan",
+              "dependency-audit",
+              "syntax",
+              "syntax-image-python",
+              "e2e-scope",
+              "image",
+              "compose-integration",
+          )
+          failures = [
+              f"{name}={jobs.get(name, {}).get('result', 'missing')}"
+              for name in mandatory
+              if jobs.get(name, {}).get("result") != "success"
+          ]
+
+          e2e = jobs.get("e2e", {}).get("result")
+          if e2e != "success" and not (
+              e2e == "skipped" and os.environ.get("E2E_REQUIRED") == "false"
+          ):
+              failures.append(f"e2e={e2e or 'missing'}")
+
+          benchmark = jobs.get("shift-history-benchmark", {}).get("result")
+          if benchmark not in ("success", "skipped"):
+              failures.append(f"shift-history-benchmark={benchmark or 'missing'}")
+
+          if failures:
+              print("Required CI gate fehlgeschlagen: " + ", ".join(failures), file=sys.stderr)
+              sys.exit(1)
+          print("Required CI gate erfolgreich: alle Pflichtjobs erfolgreich; nur erlaubte bedingte Skips.")
+          PY
