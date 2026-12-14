@@ -20,10 +20,10 @@ jobs:
     steps:
       - name: SSH-Secrets prüfen
         env:
-          VPS_HOST: \${{ secrets.PULSE_VPS_HOST }}
-          VPS_USER: \${{ secrets.PULSE_VPS_USER }}
-          VPS_KEY: \${{ secrets.PULSE_VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: \${{ secrets.PULSE_VPS_KNOWN_HOSTS }}
+          VPS_HOST: ${{ secrets.PULSE_VPS_HOST }}
+          VPS_USER: ${{ secrets.PULSE_VPS_USER }}
+          VPS_KEY: ${{ secrets.PULSE_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.PULSE_VPS_KNOWN_HOSTS }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -34,8 +34,8 @@ jobs:
 
       - name: SSH vorbereiten
         env:
-          VPS_KEY: \${{ secrets.PULSE_VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: \${{ secrets.PULSE_VPS_KNOWN_HOSTS }}
+          VPS_KEY: ${{ secrets.PULSE_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.PULSE_VPS_KNOWN_HOSTS }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -47,13 +47,13 @@ jobs:
 
       - name: Host und Container ausschließlich lesen
         env:
-          VPS_HOST: \${{ secrets.PULSE_VPS_HOST }}
-          VPS_USER: \${{ secrets.PULSE_VPS_USER }}
-          VPS_PORT: \${{ secrets.PULSE_VPS_SSH_PORT }}
+          VPS_HOST: ${{ secrets.PULSE_VPS_HOST }}
+          VPS_USER: ${{ secrets.PULSE_VPS_USER }}
+          VPS_PORT: ${{ secrets.PULSE_VPS_SSH_PORT }}
         shell: bash
         run: |
           set -Eeuo pipefail
-          PORT="\${VPS_PORT:-22}"
+          PORT="${VPS_PORT:-22}"
           if [[ ! "$PORT" =~ ^[0-9]{1,5}$ ]]; then
             echo "::error::Ungültiger SSH-Port."
             exit 1
