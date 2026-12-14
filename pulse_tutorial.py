@@ -1,9 +1,68 @@
-"""Interaktive, überspringbare Ersteinführung für das Pulse-Team-Dashboard.
+"""Versioned, account-scoped onboarding for the Pulse team dashboard.
 
-The tour is entirely client-side: it stores only the completion flag in the current browser,
-scoped by the authenticated Discord user id rendered by the shared shell. It never sends or
-changes team data.
+Completion is stored in the existing settings key-value store, keyed by Discord user,
+tutorial ID and version. Closing a tour only snoozes it for the current browser session.
 """
+
+
+# Keep feature tutorials independent: add a new ID/version for a genuinely new feature
+# instead of bumping the completed general introduction on every routine UI change.
+TUTORIAL_VERSIONS = {"team-intro": 1}
+DEFAULT_TUTORIAL_ID = "team-intro"
+
+
+def completion_setting_key(user_id: str, tutorial_id: str, version: int) -> str:
+    return f"pulse.tutorial.completed:{tutorial_id}:v{version}:{user_id}"
+
+
+def is_completed(user_id, tutorial_id: str = DEFAULT_TUTORIAL_ID) -> bool:
+    version = TUTORIAL_VERSIONS.get(tutorial_id)
+    if not user_id or version is None:
+        return False
+    try:
+        import pulse_db
+        return bool(pulse_db.get_setting(completion_setting_key(str(user_id), tutorial_id, version), False))
+    except Exception:
+        # A temporary read error must not take down dashboard rendering.
+        return False
+
+
+def mark_completed(user_id, tutorial_id: str = DEFAULT_TUTORIAL_ID) -> bool:
+    version = TUTORIAL_VERSIONS.get(tutorial_id)
+    if not user_id or version is None:
+        return False
+    import pulse_db
+    pulse_db.set_setting(completion_setting_key(str(user_id), tutorial_id, version), True)
+    return True
+
+
+def register(app, ws) -> None:
+    """Register the same-origin, authenticated completion endpoint once."""
+    from fastapi import Cookie, HTTPException, Request
+
+    route_path = "/api/tutorials/{tutorial_id}/complete"
+    if any(
+        getattr(route, "path", None) == route_path
+        and "POST" in (getattr(route, "methods", None) or set())
+        for route in app.routes
+    ):
+        return
+
+    @app.post(route_path)
+    async def complete_tutorial(
+        tutorial_id: str,
+        request: Request,
+        user_session: str = Cookie(default=None),
+    ):
+        if tutorial_id not in TUTORIAL_VERSIONS:
+            raise HTTPException(status_code=404, detail="Dieses Tutorial ist nicht vorhanden.")
+        context = ws.auth(request, user_session)
+        user = getattr(context, "user", None)
+        user_id = user.get("id") if isinstance(user, dict) else getattr(user, "id", None)
+        if not user_id:
+            raise HTTPException(status_code=401, detail="Anmeldung erforderlich.")
+        mark_completed(user_id, tutorial_id)
+        return {"ok": True, "tutorial_id": tutorial_id, "version": TUTORIAL_VERSIONS[tutorial_id]}
 
 
 def assets() -> str:
@@ -95,9 +154,12 @@ def assets() -> str:
   const launcher=document.getElementById('pulseTutorialLauncher');
   if(!card||!launcher)return;
 
+  const TUTORIAL_ID='team-intro';
+  const TUTORIAL_VERSION=1;
   let userId='browser';
-  let storageKey='pulse.team-intro.v1:'+userId;
-  let snoozeKey='pulse.team-intro.snoozed.v1:'+userId;
+  let storageKey='pulse.'+TUTORIAL_ID+'.v'+TUTORIAL_VERSION+':'+userId;
+  let snoozeKey='pulse.'+TUTORIAL_ID+'.snoozed.v'+TUTORIAL_VERSION+':'+userId;
+  let completed=false;
   const title=document.getElementById('pulseTutorialTitle');
   const copy=document.getElementById('pulseTutorialCopy');
   const count=document.getElementById('pulseTutorialCount');
@@ -113,7 +175,7 @@ def assets() -> str:
   const steps=[
     {
       title:'Willkommen bei Pulse TeamOS!',
-      text:'Diese kurze Tour zeigt dir die wichtigsten Bereiche deiner Teamverwaltung. Du kannst jederzeit weiterspringen, die Einführung überspringen oder später erneut über den Knopf „Einführung“ starten.',
+      text:'Diese kurze Tour zeigt dir die wichtigsten Bereiche deiner Teamverwaltung. Du kannst jederzeit weiterspringen oder die Einführung überspringen. Nach dem Abschluss wird sie für dein Konto dauerhaft ausgeblendet.',
       note:'Die Tour ist auf deine sichtbaren Berechtigungen abgestimmt. Sie führt dich nur zu Menüpunkten, die dein Konto auch sehen darf.',
       open:'/me'
     },
@@ -202,7 +264,7 @@ def assets() -> str:
     },
     {
       title:'Fertig – du kannst loslegen!',
-      text:'Das waren die wichtigsten Grundlagen. Du kannst die Einführung jederzeit über den Knopf unten rechts erneut öffnen. Viel Erfolg bei deiner Arbeit im Team!',
+      text:'Das waren die wichtigsten Grundlagen. Die Einführung ist abgeschlossen und wird dir nicht mehr automatisch vorgeschlagen. Viel Erfolg bei deiner Arbeit im Team!',
       note:'Tipp: Wenn du etwas nicht sehen oder öffnen kannst, fehlt dir möglicherweise die passende Berechtigung. Wende dich dann an die zuständige Führungskraft.'
     }
   ];
@@ -221,6 +283,20 @@ def assets() -> str:
   }
   function writeSessionFlag(key){
     try{sessionStorage.setItem(key,'1')}catch(_){}
+  }
+  function persistCompletion(){
+    return fetch('/api/tutorials/'+encodeURIComponent(TUTORIAL_ID)+'/complete',{
+      method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},keepalive:true
+    }).then(response=>{
+      if(!response.ok)throw new Error('Tutorial-Abschluss konnte nicht gespeichert werden.');
+      return response.json();
+    });
+  }
+  function hideCompletedTour(){
+    completed=true;
+    card.hidden=true;
+    launcher.hidden=true;
+    setLauncher(false);
   }
   function openAncestors(element){
     let details=element&&element.closest('details');
@@ -255,9 +331,13 @@ def assets() -> str:
     restoreFocus=null;
   }
   function completeTour(){
+    if(completed)return;
+    // Keep a local fallback for the current browser and migrate it to the account store.
     writeFlag(storageKey,true);
     writeSessionFlag(snoozeKey);
     closeTour(false);
+    hideCompletedTour();
+    persistCompletion().catch(()=>{});
   }
   function findOpenLink(step,target){
     if(target){
@@ -309,6 +389,7 @@ def assets() -> str:
     }
   }
   function start(){
+    if(completed)return;
     restoreFocus=document.activeElement;
     index=0;
     card.hidden=false;
@@ -354,7 +435,7 @@ def assets() -> str:
   window.PulseTeamTutorial={
     start:start,
     skip:completeTour,
-    isCompleted:()=>readFlag(storageKey),
+    isCompleted:()=>completed||readFlag(storageKey),
     steps:()=>available.length,
     titles:()=>available.map(step=>step.title)
   };
@@ -364,10 +445,19 @@ def assets() -> str:
     // authenticated account only after the shell's account marker has been parsed.
     const account=document.getElementById('pulseTutorialAccount');
     userId=account&&account.dataset.pulseUser?account.dataset.pulseUser:'browser';
-    storageKey='pulse.team-intro.v1:'+userId;
-    snoozeKey='pulse.team-intro.snoozed.v1:'+userId;
+    storageKey='pulse.'+TUTORIAL_ID+'.v'+TUTORIAL_VERSION+':'+userId;
+    snoozeKey='pulse.'+TUTORIAL_ID+'.snoozed.v'+TUTORIAL_VERSION+':'+userId;
+    const completedOnServer=!!(account&&account.dataset.pulseTutorialCompleted==='1');
+    const completedInBrowser=readFlag(storageKey);
+    if(completedOnServer||completedInBrowser){
+      hideCompletedTour();
+      writeFlag(storageKey,true);
+      // Upgrade existing localStorage completions to the account-wide server record.
+      if(!completedOnServer)persistCompletion().catch(()=>{});
+      return;
+    }
     launcher.hidden=false;
-    if(!readFlag(storageKey)&&!readSessionFlag(snoozeKey)){
+    if(!readSessionFlag(snoozeKey)){
       window.setTimeout(start,450);
     }
   }
