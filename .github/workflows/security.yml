@@ -1,5 +1,5 @@
-# O-04: supply chain (hash-checked lock) and coverage. Deliberately a separate workflow: a finding here never
-# blocks the deploy (that only follows "Pulse Quality and Security Checks"), it shows up as a red check to look at.
+# O-04: supply chain (hash-checked lock) and coverage. Production deployment requires this workflow
+# as well as "Pulse Quality and Security Checks"; the required-security-gate below is the stable merge/deploy check.
 # The gitleaks secret scan runs once, in python-syntax.yml (job secret-scan, same triggers, full history) – it was
 # duplicated here before and ran twice per push/PR.
 name: Pulse Sicherheit & Abdeckung
@@ -50,3 +50,22 @@ jobs:
           name: coverage
           path: coverage.xml
           retention-days: 14
+
+
+  required-security-gate:
+    name: Required security gate (merge + deploy)
+    if: always()
+    needs:
+      - lock-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Security-Pflichtjob bewerten
+        env:
+          LOCK_AUDIT_RESULT: \${{ needs.lock-audit.result }}
+        run: |
+          if [[ "$LOCK_AUDIT_RESULT" != "success" ]]; then
+            echo "::error::Required security gate fehlgeschlagen: lock-audit=$LOCK_AUDIT_RESULT"
+            exit 1
+          fi
+          echo "Required security gate erfolgreich."
