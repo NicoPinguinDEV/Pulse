@@ -12,13 +12,13 @@ services:
     # Avoid racing ahead with an old checkout while the update service runs.
     restart: "no"
     init: true
-    # VPS has 2 GiB RAM: reserve room for Ubuntu, Docker, Caddy and other host services.
+    # PPH VPS has 1 GiB physical RAM. The container ceiling is not a target; validate real host/container use before changing it.
     # Pulse may use up to 768 MiB RAM and 256 MiB additional swap (1,024 MiB combined).
     mem_limit: 768m
     memswap_limit: 1024m
     # Container hardening: Pulse runs as UID 1000, binds an unprivileged port and needs no Linux capability.
     # no-new-privileges blocks setuid binaries of the base image (su, mount); pids_limit stops a fork bomb from
-    # taking down the 2-GiB host (Python threads + ffmpeg stay far below).
+    # exhausting the 1-GiB host (Python threads + ffmpeg stay far below).
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
