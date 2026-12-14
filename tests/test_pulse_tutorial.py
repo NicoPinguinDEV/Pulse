@@ -35,8 +35,10 @@ class TutorialAssetTests(unittest.TestCase):
 
     def test_first_run_auto_opens_but_skip_and_completion_are_persisted(self):
         for marker in (
-            "pulse.team-intro.v1:",
-            "pulse.team-intro.snoozed.v1:",
+            "const TUTORIAL_ID='team-intro'",
+            "const TUTORIAL_VERSION=1",
+            "storageKey='pulse.'+TUTORIAL_ID+'.v'+TUTORIAL_VERSION+':'+userId",
+            "snoozeKey='pulse.'+TUTORIAL_ID+'.snoozed.v'+TUTORIAL_VERSION+':'+userId",
             "localStorage.setItem(key,'1')",
             "sessionStorage.setItem(key,'1')",
             "persistCompletion()",
@@ -88,7 +90,8 @@ class TutorialAssetTests(unittest.TestCase):
             rendered = pulse_pro.render_pro_page(ws, "Test", ctx, "me", "<p>Body</p>")
         self.assertIn('<span id="pulseTutorialAccount" data-pulse-user="42&quot; onmouseover=&quot;alert(1)" data-pulse-tutorial-completed="0" hidden></span>', rendered)
         self.assertIn("data-pulse-user", rendered)
-        self.assertIn("pulse.team-intro.v1:", self.assets)
+        self.assertIn("const TUTORIAL_ID='team-intro'", self.assets)
+        self.assertIn("const TUTORIAL_VERSION=1", self.assets)
 
     def test_completion_is_persisted_by_account_and_tutorial_version(self):
         expected_key = "pulse.tutorial.completed:team-intro:v1:4242"
