@@ -1,6 +1,6 @@
 # Pulse TeamOS – Betriebshandbuch
 
-Stand: 30.10.2026 · 7.17.0 (`main`). Grundlage: DOC-03, zuletzt an Backup-/Restore-Test, Container-Grenzen, Crash-Neustart und Job-Überwachung angepasst. Einrichtung eines neuen Servers: `VPS_DEPLOYMENT.md` (§0 Vionity-Schnellstart).
+Stand: 14.12.2026 · 7.17.0 (`main`). Grundlage: DOC-03, zuletzt an Backup-/Restore-Test, Container-Grenzen, Crash-Neustart und Job-Überwachung angepasst. Einrichtung eines neuen Servers: `VPS_DEPLOYMENT.md` (§0 Vionity-Schnellstart).
 
 ## 1. Vor dem Start
 
@@ -29,6 +29,19 @@ Stand: 30.10.2026 · 7.17.0 (`main`). Grundlage: DOC-03, zuletzt an Backup-/Rest
 Transkripte und Anhänge bis 8 MB werden unbegrenzt aufbewahrt (E-7). Datenschutz-Fristen (E-9) sind standardmäßig aus und laufen nur mit frischem Backup.
 
 ## 4. Deployment und Rollback
+
+
+### Einmalige Installation des root-eigenen CI-Prüfers
+
+Nach PR #319 blockiert Pulse Deployments absichtlich, solange der unabhängige, root-eigene CI-Prüfer auf dem VPS fehlt. Die Meldung „Root-eigener CI-Prüfer fehlt“ ist deshalb ein sicherer Abbruch – sie darf nicht durch Entfernen der Prüfung umgangen werden.
+
+1. Den aktuellen `main`-Stand mit erfolgreichen `Pulse Quality and Security Checks` und `Pulse Sicherheit & Abdeckung` bestätigen.
+2. GitHub → Actions → **Bootstrap Pulse VPS CI Gate** öffnen und den Workflow von `main` manuell starten. `expected_sha` muss die vollständige SHA des ausgewählten aktuellen `main`-Commits sein.
+3. Der Bootstrap prüft die CI erneut, erlaubt nur einen Fast-Forward des sauberen `/opt/pulse/Pulse`-Checkouts und installiert `pulse-verify-github-ci.py` sowie den Boot-Updater root-eigen unter `/usr/local/sbin`.
+4. Der Bootstrap stoppt, baut oder startet **keinen** Container und verändert keine Laufzeitdaten.
+5. Erst nach erfolgreichem Bootstrap den normalen Workflow **Deploy Pulse VPS** manuell starten und dessen Backup-, Deploy- und Healthcheck-Ergebnis kontrollieren.
+
+Ein read-only Ressourcencheck ist über GitHub Actions → **Pulse VPS Ressourcendiagnose** verfügbar. Er liest Host-RAM, Swap, Load, Docker-Containerverbrauch, gesetzte Limits, OOM-Ereignisse und `/healthz`; er verändert nichts.
 
 **Nur von Hand:** GitHub → Actions → „Deploy Pulse VPS“ → Run workflow (`.github/workflows/deploy-vps.yml` → `deploy/remote_deploy.sh`), nur wenn die `PULSE_VPS_*`-Secrets gesetzt sind. Nach grüner CI wird nur automatisch deployt, wenn die Repository-Variable `PULSE_AUTO_DEPLOY` ausdrücklich `true` ist (Standard: nicht gesetzt). Der **erste** Deploy von Phase 13.1 setzt die Datenmigration voraus: `VPS_DEPLOYMENT.md` → „Phase 13.1: einmalige Datenmigration“.
 
@@ -59,7 +72,17 @@ Eine nicht beendete Schicht wird nach 24 h automatisch geschlossen und mit einer
 - **Beschädigte JSON-Datei:** Pulse sichert sie als `*.corrupt-*` und zeigt einen 503-Hinweis; die Sicherung bis zur Klärung behalten, aus dem letzten Backup wiederherstellen.
 - **Datenbankprobleme:** Bot stoppen, Dateikopie anlegen, Komplett-Backup/Restore-Vorschau nutzen – nie DB-Dateien löschen, um einen Start zu erzwingen.
 - **Konsistenz:** Der Systemstatus meldet verwaiste Schichten, Tickets ohne Kanal, abweichende Warnrollen und Ähnliches (D-10) – nur Bericht, keine automatische Korrektur.
-- **RAM:** Containerlimit 768 MiB (+256 MiB Swap); RAM-Schutz meldet ab 500 MB (Warnung), 620 MB (kritisch), 700 MB (Notfall), optional im `PULSE_SYSTEM_ALERT_CHANNEL_ID`. Die Schwellen haben Hysterese; keine zusätzlichen Dauerschleifen oder unbegrenzten Caches einbauen.
+- **RAM:** Compose begrenzt Pulse auf 768 MiB RAM und 1.024 MiB Gesamtbudget aus RAM + Swap (also höchstens 256 MiB zusätzliches Swap). Das Panel meldete am 14.12.2026 1.024 MiB physischen Host-RAM und 731 MB Host-Belegung. Diese Host-Zahl ist **nicht** identisch mit dem Docker-Verbrauch von `pulse-teamos`; vor jeder Änderung am Limit zuerst **Pulse VPS Ressourcendiagnose** ausführen und `docker stats`, `free -h`, Swap sowie OOM-Ereignisse vergleichen. Bis dahin Limits nicht blind verkleinern oder erhöhen. Der RAM-Schutz meldet innerhalb der Anwendung ab 500 MB (Warnung), 620 MB (kritisch), 700 MB (Notfall), optional im `PULSE_SYSTEM_ALERT_CHANNEL_ID`; die Schwellen haben Hysterese.
+
+
+## 9. GitHub-Merge-Schutz (Ruleset `Pulse – main absichern`)
+
+Das Ruleset ist aktiv, aber bei der Prüfung am 14.12.2026 waren keine Required Status Checks eingetragen und die Auflösung von Review-Threads war nicht verpflichtend. Nach Merge der Gate-Workflows müssen in den Required Status Checks exakt diese beiden stabilen Sammelprüfungen eingetragen werden:
+
+- `Required CI gate (merge + deploy)`
+- `Required security gate (merge + deploy)`
+
+Die Sammelprüfungen bewerten die einzelnen Jobs selbst. Der optionale E2E-Job darf nur übersprungen werden, wenn der Pfadfilter ihn ausdrücklich nicht benötigt; der Schichthistorie-Benchmark darf nur in den vorgesehenen Ereignissen übersprungen werden. Zusätzlich `Require all conversations to be resolved` aktivieren. Erst danach verhindert GitHub zuverlässig, dass `main` ohne bestandene Qualitäts- und Sicherheitsprüfungen aktualisiert wird.
 
 ## 8. Freigabegrenzen
 
