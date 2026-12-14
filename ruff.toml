@@ -68,6 +68,7 @@ include = [
     "tests/test_shift_reminders.py",
     "pulse_schedule_rules.py",
     "tests/test_schedule_rules.py",
+    "tests/test_voice_support_utils.py",
     "pulse_lockdown_policy.py",
     "pulse_security_drills.py",
     "tests/test_lockdown_drills.py",
