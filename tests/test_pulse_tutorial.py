@@ -42,7 +42,7 @@ class TutorialAssetTests(unittest.TestCase):
             "localStorage.setItem(key,'1')",
             "sessionStorage.setItem(key,'1')",
             "persistCompletion()",
-            "data-pulse-tutorial-completed",
+            "account.dataset.pulseTutorialCompleted==='1'",
             "launcher.hidden=true",
             "if(!readSessionFlag(snoozeKey))",
             "writeFlag(storageKey,true)",
