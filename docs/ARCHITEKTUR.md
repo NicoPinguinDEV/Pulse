@@ -1,6 +1,6 @@
 # Pulse TeamOS – Architekturübersicht
 
-**Geprüfter Stand:** 14.12.2026 · Branch `main` · Commit `71f55101e2c76b86e2a8d4d312d2be02fdb8bc0e` · Produktversion `7.17.0`
+**Geprüfter Stand:** 14.12.2026 · Branch `main` · Commit `ce021d488274c06b90a15196935515a08bee7c2f` · Produktversion `7.17.0`
 
 Dieses Dokument beschreibt die tatsächlich vorhandene Architektur des geprüften Commits. Es ist keine Behauptung, dass alle Bereiche bereits vollständig entkoppelt oder auf dem Live-Discord manuell abgenommen sind. Die Web-Aufteilung ist zusätzlich in [WEB_ARCHITECTURE.md](WEB_ARCHITECTURE.md), die Laufzeitdaten in [DATENLANDKARTE.md](DATENLANDKARTE.md) und die aktiven HTTP-Routen in [ROUTEN.md](ROUTEN.md) dokumentiert.
 
@@ -61,6 +61,7 @@ Die Reihenfolge der Domain-Module ist relevant: FastAPI kann bei überlappenden 
 - **`cogs/`:** Discord-nahe Integrationen, Events, Slash-Commands, Views und Hintergrundschleifen, zum Beispiel Tickets, Voice-Support, Moderation, AutoMod, Anti-Nuke und Dienst.
 - **`pulse_*.py`:** Wiederverwendbare Fachlogik für Berechtigungen, Sitzungen, Sicherheit, Tickets, Schichten, Bewerbungen, Workflows, Datenhaltung, Benachrichtigungen und Systembetrieb.
 - **`pulse_training_assignments.py`:** Gemeinsamer Persistenzdienst für Schulungszuweisungen; Web-Routen und Discord-Cog verwenden dieselbe Logik. Der Cog behält seine bisherige Funktion als Kompatibilitätsfassade.
+- **`pulse_scheduled_announcements.py`:** Eigenständiger Persistenzdienst für geplante Ankündigungen. `pulse_db.py` stellt die bisherigen Funktionssignaturen als Kompatibilitätsfassade bereit und injiziert Datenbankverbindung, ID-Generator und UTC-Uhr.
 - **Funktionsschichten:** `pulse_features.py`, `pulse_pro.py`, `pulse_ultimate.py`, `pulse_next.py` und die TeamOS-Suite ergänzen bzw. ersetzen Teile der Dashboard-Routen. Die tatsächliche aktive Route ist maßgeblich, nicht allein der Dateiname oder die erste gefundene Funktionsdefinition.
 - **`pulse_command_*.py`:** Aufbau, Hilfe, Sichtbarkeit, Fehlerbehandlung und Synchronisierung des Discord-Command-Baums.
 
@@ -68,7 +69,7 @@ Die Funktionsschichten sind historisch gewachsen. Besonders `pulse_pro.py`, `pul
 
 ## 4. Persistenz und Laufzeitdaten
 
-- `pulse_db.py` kapselt die zentrale SQLite-Datenbank und enthält derzeit mehrere fachliche Bereiche, unter anderem Aufgaben, Tickets, Voice-Support, Wiki, Schulungen, Teamstatus, Übergaben und Ankündigungen.
+- `pulse_db.py` kapselt die zentrale SQLite-Datenbank und enthält mehrere fachliche Bereiche, unter anderem Aufgaben, Tickets, Voice-Support, Wiki, Schulungen, Teamstatus und Übergaben. Die geplante Ankündigungsfreigabe und -veröffentlichung liegt im separaten `pulse_scheduled_announcements.py`.
 - Ältere Cogs besitzen teilweise weiterhin eigene SQLite-Dateien. Diese Datenbestände werden nicht allein durch eine Code-Aufteilung automatisch zusammengeführt.
 - Zusätzlich bestehen JSON-basierte Laufzeitdaten und dateibasierte Inhalte wie Uploads, Anhänge, Transkripte, Backups und Logs.
 - `pulse_paths.py` stellt den konfigurierten Datenpfad bereit. In Produktion liegen Laufzeitdaten unter `PULSE_DATA_DIR=/data`; der Anwendungscode liegt schreibgeschützt unter `/app`.
