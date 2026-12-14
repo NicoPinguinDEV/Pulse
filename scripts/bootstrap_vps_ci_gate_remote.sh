@@ -4,8 +4,8 @@
 # It deliberately does not stop, build, start, restart, or otherwise touch containers.
 set -Eeuo pipefail
 
-EXPECTED_SHA="\${1:-}"
-REPO_DIR="\${2:-/opt/pulse/Pulse}"
+EXPECTED_SHA="${1:-}"
+REPO_DIR="${2:-/opt/pulse/Pulse}"
 
 log() { printf '[pulse-ci-gate-remote-bootstrap] %s\n' "$*"; }
 
@@ -29,7 +29,7 @@ export GIT_CONFIG_VALUE_0="$(pwd -P)"
 
 branch="$(git branch --show-current)"
 if [[ "$branch" != "main" ]]; then
-    log "ABBRUCH: Erwartet wird Branch main, gefunden: \${branch:-detached HEAD}."
+    log "ABBRUCH: Erwartet wird Branch main, gefunden: ${branch:-detached HEAD}."
     exit 1
 fi
 
