@@ -1,5 +1,7 @@
 """Regression tests for the Pulse voice support scheduling helpers."""
+import ast
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 import unittest
 
@@ -35,6 +37,30 @@ class VoiceSupportDutyTests(unittest.TestCase):
         self.assertFalse(shift_is_online(shifts, 11))
         self.assertFalse(shift_is_online(shifts, 12))
         self.assertFalse(shift_is_online(shifts, 13))
+
+
+class VoiceSupportDependencyTests(unittest.TestCase):
+    def test_dashboard_uses_neutral_schedule_module_not_discord_cog(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "pulse_pro.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+
+        imports = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+        ]
+        self.assertNotIn("cogs.voice_support", {node.module for node in imports})
+        schedule_imports = [
+            node for node in imports
+            if node.module == "pulse_voice_support_utils"
+        ]
+        imported_names = {
+            alias.name
+            for node in schedule_imports
+            for alias in node.names
+        }
+        self.assertTrue({"DAYS", "DAY_NAMES", "DEFAULT_HOURS"} <= imported_names)
 
 
 if __name__ == "__main__":
