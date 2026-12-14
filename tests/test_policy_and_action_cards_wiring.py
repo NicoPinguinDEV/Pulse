@@ -73,6 +73,51 @@ class AnnounceBase(unittest.TestCase):
 
 
 class TeamAnnounceTests(AnnounceBase):
+    def test_slash_command_uses_the_central_announcement_template_and_renders_context(self):
+        import pulse_templates
+        from cogs.pulse_pro import PulsePro, _announcement_template_autocomplete
+
+        self.guild.name = "BOCHUM RP"
+        template = pulse_templates.create(
+            {"can_manage_announcements": True},
+            self.guild.id,
+            "announcement",
+            "*",
+            "Wichtige Information",
+            "{server}: Hallo {name}, Stand {datum}.",
+            self.user.id,
+            self.user.display_name,
+        )
+        token = pulse_templates.selection_token(template["id"], template["current_version"])
+        published = []
+
+        async def publish(*args):
+            published.append(args)
+            return "✅ Test"
+
+        cog = SimpleNamespace(team_members=lambda guild: [], _publish_announcement=publish)
+        inter = SimpleNamespace(
+            guild=self.guild,
+            user=self.user,
+            response=SimpleNamespace(send_message=AsyncMock()),
+        )
+        with patch.object(webserver, "compute_perms", side_effect=lambda *a: ({"can_manage_announcements": True, "can_promote": True}, object())), \
+                patch.object(webserver, "load_config", return_value={}):
+            choices = asyncio.run(_announcement_template_autocomplete(inter, ""))
+            self.assertEqual(len(choices), 1)
+            self.assertEqual(choices[0].value, token)
+            asyncio.run(
+                PulsePro.teamannounce.callback(
+                    cog, inter, "", "", None, False, False, token
+                )
+            )
+
+        self.assertEqual(len(published), 1)
+        self.assertEqual(published[0][2], "Wichtige Information")
+        self.assertIn(self.guild.name, published[0][3])
+        self.assertIn(self.user.display_name, published[0][3])
+        self.assertNotIn("{datum}", published[0][3])
+
     def test_without_preview_the_behaviour_is_unchanged(self):
         inter, _ = self.start(False)
         self.assertIn("Ankündigung veröffentlicht", inter.response.send_message.await_args.args[0])

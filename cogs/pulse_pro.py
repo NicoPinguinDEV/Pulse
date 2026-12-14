@@ -206,6 +206,32 @@ class PollVoteButton(discord.ui.DynamicItem[discord.ui.Button], template=r"pulse
         await interaction.response.edit_message(embed=_poll_card_embed(poll))
 
 
+async def _announcement_template_autocomplete(interaction: discord.Interaction, current: str):
+    """Offer only central announcement templates the caller may use in this guild."""
+    if interaction.guild is None:
+        return []
+    try:
+        import webserver
+        import pulse_templates
+
+        cfg = webserver.load_config()
+        perms, member = webserver.compute_perms(interaction.guild, interaction.user.id, cfg)
+        if not member or not pulse_templates.can_use(perms, "announcement"):
+            return []
+        rows = pulse_templates.lookup(perms, interaction.guild.id, "announcement")
+        needle = str(current or "").casefold()
+        return [
+            app_commands.Choice(
+                name=f"{row['title']} · v{row['current_version']}"[:100],
+                value=pulse_templates.selection_token(row["id"], row["current_version"]),
+            )
+            for row in rows
+            if needle in f"{row['title']} {row['scope']} {row['id']}".casefold()
+        ][:25]
+    except Exception:
+        return []
+
+
 class PulsePro(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -943,9 +969,26 @@ class PulsePro(commands.Cog):
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @app_commands.command(name="teamannounce", description="Sendet eine Team-Ankündigung und speichert sie in Pulse.")
-    @app_commands.describe(title="Kurzer Titel", message="Inhalt der Ankündigung", importance="Priorität", bestaetigung="Lesebestätigung verlangen", vorschau="Erst eine Vorschau mit Bestätigung zeigen")
+    @app_commands.describe(
+        title="Kurzer Titel (bei Vorlagenauswahl automatisch ausgefüllt)",
+        message="Inhalt der Ankündigung (bei Vorlagenauswahl automatisch ausgefüllt)",
+        importance="Priorität",
+        bestaetigung="Lesebestätigung verlangen",
+        vorschau="Erst eine Vorschau mit Bestätigung zeigen",
+        vorlage="Optionale zentrale Ankündigungsvorlage",
+    )
     @app_commands.choices(importance=[app_commands.Choice(name="Info", value="info"),app_commands.Choice(name="Wichtig", value="warning"),app_commands.Choice(name="Dringend", value="urgent")])
-    async def teamannounce(self, interaction: discord.Interaction, title: str, message: str, importance: app_commands.Choice[str] = None, bestaetigung: bool = False, vorschau: bool = False):
+    @app_commands.autocomplete(vorlage=_announcement_template_autocomplete)
+    async def teamannounce(
+        self,
+        interaction: discord.Interaction,
+        title: str = "",
+        message: str = "",
+        importance: app_commands.Choice[str] = None,
+        bestaetigung: bool = False,
+        vorschau: bool = False,
+        vorlage: str = "",
+    ):
         if not interaction.guild:
             await interaction.response.send_message("Nur auf dem Server verfügbar.", ephemeral=True); return
         import webserver
@@ -953,10 +996,39 @@ class PulsePro(commands.Cog):
         import pulse_policy
         if not member or not pulse_policy.can(perms, "announcement.publish"):
             await interaction.response.send_message("❌ Dafür fehlt dir die Berechtigung.", ephemeral=True); return
-        kind=(importance.value if importance else "info")
-        title=title.strip()[:160]; message=message.strip()[:4000]
+        kind = importance.value if importance else "info"
+        title = str(title or "").strip()[:160]
+        message = str(message or "").strip()[:4000]
+        if vorlage:
+            try:
+                import pulse_templates
+
+                parsed = pulse_templates.parse_selection_token(vorlage)
+                if parsed is None:
+                    raise ValueError("Bitte eine Vorlage aus der Autovervollständigung auswählen.")
+                template_id, template_version = parsed
+                template = pulse_templates.get(perms, interaction.guild.id, template_id, template_version)
+                if template is None or template.get("kind") != "announcement" or template.get("archived_at"):
+                    raise ValueError("Diese Ankündigungsvorlage ist nicht mehr verfügbar.")
+                values = {
+                    "server": interaction.guild.name,
+                    "name": interaction.user.display_name,
+                    "datum": datetime.now(getattr(webserver, "TZ", timezone.utc)).strftime("%d.%m.%Y"),
+                }
+                rendered = pulse_templates.render(
+                    perms, interaction.guild.id, template_id, values, version=template_version
+                )
+                title = str(template["title"]).strip()[:160]
+                message = rendered["text"][:4000]
+            except (ValueError, PermissionError) as exc:
+                await interaction.response.send_message("❌ " + str(exc), ephemeral=True)
+                return
         if not title or not message:
-            await interaction.response.send_message("Titel und Nachricht dürfen nicht leer sein.", ephemeral=True); return
+            await interaction.response.send_message(
+                "Titel und Nachricht dürfen nicht leer sein. Gib beide Werte ein oder wähle eine zentrale Vorlage.",
+                ephemeral=True,
+            )
+            return
         if vorschau:  # #121: Vorschau als Aktionskarte - nur die startende Person bestätigt, einmalig, mit erneuter Rechteprüfung
             import pulse_action_cards as action_cards
             guild_ref, user_ref = interaction.guild, interaction.user

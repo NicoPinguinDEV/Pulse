@@ -112,7 +112,8 @@ class IntegrationTests(PageBase):
             self.assertEqual(self.post("/vorlagen/import").status_code, 303)
             self.assertEqual(self.post("/vorlagen/import").status_code, 303)       # idempotent
         kinds = {t["kind"] for t in templates.list_templates(ADMIN, self.guild_id)}
-        self.assertTrue(kinds <= {"application_dm", "ticket_reply"})
+        self.assertTrue(kinds <= {"application_dm", "ticket_reply", "moderation_reason", "welcome", "leave"})
+        self.assertTrue({"application_dm", "ticket_reply", "moderation_reason", "welcome", "leave"} <= kinds)
 
     def test_backup_tables_and_help(self):
         import pulse_help

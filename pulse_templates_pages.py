@@ -62,9 +62,14 @@ def register(app) -> None:
                 f'<div class="pulse-row"><div class="pulse-row-main"><a class="pulse-row-title" href="/vorlagen/{e(t["id"])}">{e(t["title"])}</a>'
                 f'<div class="pulse-row-meta">{e(t["scope"])} · Version {int(t["current_version"])} · {e(t["edited_by_name"])}'
                 f'{" · <b>archiviert</b>" if t.get("archived_at") else ""}</div></div></div>' for t in items) or '<div class="pulse-empty">Noch keine Vorlage.</div>'
+            scope_hint = {
+                "moderation_reason": "Aktion: warn, timeout, kick oder ban",
+                "welcome": "Fester Bereich: title oder message",
+                "leave": "Fester Bereich: title oder message",
+            }.get(kind, "Bereich (z. B. Ticket-Kategorie, leer = alle)")
             form = (f'<form method="post" action="/vorlagen/neu" class="space-y-2 mt-3"><input type="hidden" name="kind" value="{e(kind)}">'
                     f'<input class="{ws.INPUT} w-full" name="title" required maxlength="{templates.MAX_TITLE}" placeholder="Titel">'
-                    f'<input class="{ws.INPUT} w-full" name="scope" maxlength="{templates.MAX_SCOPE}" placeholder="Bereich (z. B. Ticket-Kategorie, leer = alle)">'
+                    f'<input class="{ws.INPUT} w-full" name="scope" maxlength="{templates.MAX_SCOPE}" placeholder="{e(scope_hint)}">'
                     f'<textarea class="{ws.INPUT} w-full" name="body" required rows="4" maxlength="{spec["max_body"]}" placeholder="Text – Platzhalter: {e(placeholders(kind))}"></textarea>'
                     f'<button class="{ws.BTN} py-1.5 px-3">Vorlage anlegen</button></form>')
             sections += f'<section class="pulse-card mb-4"><div class="pulse-card-b"><h2 class="text-sm font-bold mb-2">{e(spec["label"])}</h2>{listing}{form}</div></section>'
@@ -73,8 +78,8 @@ def register(app) -> None:
         toggle = (f'<a class="text-[11px] underline" href="/vorlagen{"" if archived else "?archiv=1"}">{"Archivierte ausblenden" if archived else "Archivierte anzeigen"}</a>')
         legacy = ""
         if ctx.perms.get("is_admin"):
-            legacy = ('<form method="post" action="/vorlagen/import" class="mt-2"><button class="pulse-btn ghost">Bestehende Texte übernehmen (Bewerber-Nachrichten, Ticket-Antworten)</button></form>'
-                      '<p class="text-[11px] text-slate-400">Kopiert die alten Texte in die Bibliothek; die alten Speicher bleiben unverändert, doppelte Importe werden übersprungen.</p>')
+            legacy = ('<form method="post" action="/vorlagen/import" class="mt-2"><button class="pulse-btn ghost">Bestehende Texte übernehmen (Bewerber, Tickets, Moderation, Willkommen/Abschied)</button></form>'
+                      '<p class="text-[11px] text-slate-400">Kopiert aktuelle Alttexte als erste Versionen in die zentrale Bibliothek; bestehende Speicher und bereits verwendete Vorlagen-IDs bleiben erhalten. Doppelte Importe werden übersprungen.</p>')
         body = (f'<div class="pulse-crumb"><a href="/me">Mein Pulse</a> › Vorlagen</div><h1 class="text-lg font-bold mb-1">Vorlagenbibliothek{__import__("pulse_help").tip("templates")}</h1>'
                 f'<p class="mb-3">{toggle}</p>{sections}{legacy}')
         return HTMLResponse(render_pro_page(ws, "Vorlagen", ctx, "settings", body))
@@ -169,7 +174,13 @@ def register(app) -> None:
         ctx = ws.auth(request, user_session, perm=None, admin=True)
         uid, name = actor(ctx)
         try:
-            result = templates.import_legacy(ctx.perms, ctx.guild.id, uid, name)
+            result = templates.import_legacy(
+            ctx.perms,
+            ctx.guild.id,
+            uid,
+            name,
+            kinds=("application_dm", "ticket_reply", "moderation_reason", "welcome", "leave"),
+        )
         except PermissionError:
             raise HTTPException(status_code=403, detail="Dafür fehlt dir die Berechtigung.")
         ws.log_audit(name, uid, "Vorlagen übernommen", str(result)[:200])

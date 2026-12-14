@@ -3,9 +3,9 @@
 Re-Audit der 177 Funktionsanforderungen. Maßgeblich ist der Einzelstatus in `docs/PULSE_FEATURE_AUDIT_177.md`.
 Regeln: kleine Blöcke, je Block ein Feature-Branch ab `main`, Verhaltenstests, Rechte-/Datenschutzprüfung, PR und CI. Keine Produktivdaten, Discord-Server oder VPS-Aktionen im Rahmen dieser Arbeit.
 
-## Stand 2026-11-16: 172 fertig / 5 teilweise / 0 offen
+## Stand 2026-12-14 (Feature-Branch): 173 fertig / 4 teilweise / 0 offen
 
-Die 177 Funktionen sind im Repository vorhanden; bei genauer Prüfung erfüllen **172** die beschriebene Kernanforderung, **5** bleiben teilweise (#4, #10, #70, #117, #123). Der Zähler wird aus den Einzelzeilen mit `python tools/audit_counts.py` berechnet und durch `tests/test_feature_audit_counts.py` geprüft. Dieser Arbeitsbranch ergänzt den globalen Live-Listener mit SSE-/Polling-Rückfall (#70/#117): unveränderte Ansichten aktualisieren sich nach Ereignissen automatisch, geänderte Formulare werden geschützt und erhalten den bewussten Refresh-Hinweis. Ein echtes In-place-Update einzelner Widgets fehlt noch. Die Trainingskomponente (#94) und Bewerber-DM-Aufrufpfade (#123) wurden ebenfalls ergänzt. Die Änderungen liegen im offenen PR; eine Produktivabnahme auf dem VPS steht aus. Keine Live-Discord-Aktion, Produktivdatenänderung oder VPS-Änderung wurde vorgenommen.
+Die 177 Funktionen sind im Repository vorhanden; auf diesem Feature-Branch erfüllen **173** die beschriebene Kernanforderung, **4** bleiben teilweise (#4, #10, #70, #117). #123 ist durch die Verbindung der zentralen Vorlagenbibliothek mit Ticket-, Bewerber-, Ankündigungs-, Moderations- und Welcome/Leave-Aufrufpfaden abgeschlossen. Der Zähler wird aus den Einzelzeilen mit `python tools/audit_counts.py` berechnet und durch `tests/test_feature_audit_counts.py` geprüft. Der Main-Stand bleibt bis zum Merge bei 172 fertig / 5 teilweise. Keine Live-Discord-Aktion, Produktivdatenänderung oder VPS-Änderung wurde vorgenommen.
 
 ## Block F – Zentrale Integration (Re-Audit)
 
@@ -18,16 +18,16 @@ Die Grundbausteine sind vorhanden und teilweise integriert. Ein Modul oder eine 
 | F3 | `pulse_policy` zentralisiert die Zuordnung von Aktionen zu Rechten für neue und ausgewählte bestehende Aktionen; ältere Inline-Prüfungen bleiben bestehen. | #120 |
 | F4 | SSE und Cursor-Polling sind erreichbar. Der rechtegefilterte Listener läuft auf allen Seiten der gemeinsamen Dashboard-Shell. Unveränderte Ansichten aktualisieren sich nach einem Ereignis automatisch; bei geänderten Formularen wird das Neuladen blockiert und ein bewusster Refresh angeboten. Daten werden noch nicht per In-place-Widget-Update aktualisiert. | #70, #117 |
 | F5 | Aktionskarten haben Besitzer-, Einmaligkeits-, Ablauf- und erneute Rechteprüfung; sie werden für bestimmte Ankündigungs-/Termin-/Umfrageabläufe genutzt. Ältere Bestätigungsansichten sind nicht alle ersetzt. | #121 |
-| F6–F8 | Zentrale Vorlagenverwaltung; Ticket-Schnellantworten, Ankündigungsformular und Bewerber-DM-Versand nutzen aktive Bibliotheksversionen. Bewerber-Editor synchronisiert neue Versionen; Legacy-Fallback bleibt. Moderationsgründe und Willkommens-/Abschiedstexte sind noch nicht durchgängig angebunden. | #123 |
+| F6–F8 | Zentrale Vorlagenverwaltung ist an alle vorhandenen Verbraucher angebunden: Ticketantworten, Bewerber-DMs, Dashboard-Ankündigungen, `/teamannounce`, Moderationsgründe und Welcome/Leave. Legacy-Speicher, MRT-Fallreferenzen, bestehende Editoren, Guild-Isolation und sichere Fallbacks bleiben erhalten; keine Daten-/ID-Migration. | #123 |
 
 ## Stand auf main
 
-Baseline ist `main` @ `1fd65fc` vom 16.11.2026. Die folgende Statussumme beschreibt die Bewertung auf diesem Arbeitsbranch; die Codekorrekturen liegen zur Prüfung im offenen PR. Einzelstatus und Belege stehen in `docs/PULSE_FEATURE_AUDIT_177.md`; `tools/audit_counts.py` zählt die 177 Zeilen und `tests/test_feature_audit_counts.py` prüft die Konsistenz.
+Baseline ist `main` @ `47e08485` vom 14.12.2026. Die folgende Statussumme beschreibt die Bewertung auf diesem Arbeitsbranch; die Codekorrekturen liegen zur Prüfung im offenen PR. Einzelstatus und Belege stehen in `docs/PULSE_FEATURE_AUDIT_177.md`; `tools/audit_counts.py` zählt die 177 Zeilen und `tests/test_feature_audit_counts.py` prüft die Konsistenz.
 
 | Status | Anzahl |
 |---|---:|
-| Fertig | 172 (172 mit #99-Branch) |
-| Teilweise | 5 (5 mit #99-Branch) |
+| Fertig | 172 (173 mit issues/central-template-library-consumers-Branch) |
+| Teilweise | 5 (4 mit issues/central-template-library-consumers-Branch) |
 | Offen | 0 |
 
 ### Historischer Verlauf der Umsetzungswellen vom 13.11.2026
@@ -49,10 +49,11 @@ Diese Zahlen sind historische Zwischenstände der damaligen Merge-Welle und nich
 
 ## Verbleibende Arbeit nach dem Re-Audit
 
-1. **#4 Autovervollständigung:** restliche passende Teammitglied-, Ticket- und Kategorieparameter in den relevanten Befehlen ergänzen.
-2. **#10 Mehrsprachigkeit:** weitere Bot-Antworten, Modals, Buttons und Dashboard-Texte vollständig über den Locale-Katalog führen.
-3. **#70/#117 Live-Synchronisierung:** Der globale Änderungshinweis ist ergänzt; als nächster Schritt müssen ausgewählte Datenansichten gezielt und konfliktfrei aktualisiert werden. Formulare mit ungespeicherten Eingaben dürfen dabei nicht überschrieben werden.
-4. **#123 Vorlagen:** Bewerber-DM-, Moderationsgrund- und Willkommens-/Abschied-Aufrufpfade schrittweise auf die gemeinsame Vorlagenbibliothek umstellen. Dabei Legacy-Fallback und Versionshistorie erhalten.
+1. **#4 Autovervollständigung:** die ergänzten Command-Wiring-Regressionen prüfen und PR mergen.
+2. **#10 Mehrsprachigkeit:** weitere Bot-Antworten, Buttons und Dashboard-Texte vollständig über den Locale-Katalog führen.
+3. **#70/#117 Live-Synchronisierung:** die gezielte In-place-Aktualisierung auf weitere sichere Nur-Lese-Bereiche ausweiten; Formulare mit ungespeicherten Eingaben und Navigationswechsel weiter schützen.
+
+#123 ist auf diesem Branch implementiert und durch Tests abgesichert; nach erfolgreicher CI und Merge wird der Main-Audit aktualisiert.
 
 ## Hinweise für die Weiterarbeit (Technik)
 
@@ -266,3 +267,13 @@ Interviews sind echte Objekte im bestehenden Team-Kalender `/calendar` (`pulse_d
 - **Erinnerungen:** vorhandene Schleife (`send_interview_reminders`), je Termin einmal Team-Hinweis (24 h) und einmal Erinnerung (1 h); vor dem Senden reserviert, Zustellergebnis in `interview_delivery`, kein Retry. #101 bleibt ein eigener Block.
 - **Tests:** `tests/test_interview_calendar.py` (54 Tests: Zeit/DST, Teilnehmer, Konflikte inkl. Nebenläufigkeit, Verschieben/Absagen/Fehlerpfade, Erinnerungen, Kalenderprivatsphäre, Routen, Rechte), Browser-E2E `InterviewCalendarAdminE2ETests`, `…RecruiterE2ETests`, `…TeamE2ETests` (`tools/preview_server.py --seed-interviews`).
 - **Fortsetzung:** Erinnerungen für alle übrigen Recruitingfälle (#101), Kommunikationsjournal (#100) und Statistik (#102) bauen auf `interview_delivery`/`interview_state` auf.
+
+
+## Nachtrag 2026-12-14 – Issue #123: zentrale Vorlagenbibliothek vollständig angebunden
+
+- `/vorlagen` verwaltet zusätzlich Moderationsgründe (`warn`, `timeout`, `kick`, `ban`) sowie `welcome` und `leave` mit getrennten Bereichen `title`/`message`.
+- Moderationsauswahl kombiniert vorhandene MRT-Legacy-Einträge mit zentralen TPL-Versionen. Alte MRT-IDs und gespeicherte Fallakten bleiben unverändert; die bestehenden doppelten Pulse-/Discord-Rechteprüfungen bleiben vor der Auswahl maßgeblich.
+- Die bestehende Welcome/Leave-Adminseite synchronisiert beim Speichern neue zentrale Versionen. Join-/Leave-Events verwenden den aktiven zentralen Text; bei Bibliotheksfehlern greift der Legacy-Fallback. Manuell archivierte Bibliothekseinträge werden nicht aus alten Settings reaktiviert.
+- `/teamannounce` hat eine optionale, versionsgebundene zentrale Vorlagenauswahl mit `{server}`, `{name}` und `{datum}`. Freitext, Vorschau, Bestätigung und Veröffentlichung laufen weiterhin über denselben bestehenden Codepfad.
+- Import, Version, Archiv, Rechte, Guild-Grenzen, Legacy-ID-Erhalt und Fallbacks sind durch Regressionstests abgedeckt. Keine Legacy-Datenbank oder Produktionsdaten wurden migriert oder gelöscht.
+- Der Einzelstatus #123 ist im Feature-Audit auf **Fertig** gesetzt. Der Main-Stand bleibt bis zum Merge unverändert.
