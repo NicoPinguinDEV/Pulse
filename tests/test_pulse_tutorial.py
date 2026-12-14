@@ -100,7 +100,8 @@ class TutorialAssetTests(unittest.TestCase):
             self.assertTrue(pulse_tutorial.mark_completed("4242"))
         write.assert_called_once_with(expected_key, True)
 
-        self.assertFalse(pulse_tutorial.is_completed("9999"))
+        with patch("pulse_db.get_setting", return_value=False):
+            self.assertFalse(pulse_tutorial.is_completed("9999"))
         self.assertFalse(pulse_tutorial.is_completed("4242", "unknown-feature"))
 
     def test_completion_endpoint_uses_authenticated_user_and_rejects_unknown_tours(self):
