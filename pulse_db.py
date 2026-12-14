@@ -15,12 +15,8 @@ DB_PATH = os.getenv("PULSE_DB_PATH") or pulse_paths.data_file("pulse.db")  # Pha
 _LOCK = threading.RLock()
 
 
-def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 def _now():
-    return _utcnow().isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 # Phase 9 (A-04): the tables are created on the first connection to a database file, not on import or route
@@ -882,7 +878,8 @@ def make_id(prefix):
 _scheduled_announcements = ScheduledAnnouncementStore(
     connect=connect,
     make_id=make_id,
-    utcnow=_utcnow,
+    utcnow=lambda: datetime.now(timezone.utc),
+    now_iso=lambda: _now(),
 )
 
 
