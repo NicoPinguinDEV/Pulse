@@ -294,6 +294,7 @@
  "POST /admin/website/team/{profile_id}/delete -> pulse_public_site.register.<locals>.website_team_delete",
  "POST /admin/website/team/{profile_id}/publish -> pulse_public_site.register.<locals>.website_team_publish",
  "POST /announcements/create -> pulse_pro.register.<locals>.create_announcement",
+ "POST /api/tutorials/{tutorial_id}/complete -> pulse_tutorial.register.<locals>.complete_tutorial",
  "POST /applications/assign -> pulse_web.applications.assign_application_reviewers",
  "POST /applications/board/deadlines -> pulse_phase7.register.<locals>.board_deadlines",
  "POST /applications/config -> pulse_web.applications.save_application_modules_config",

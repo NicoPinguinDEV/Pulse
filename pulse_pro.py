@@ -1010,8 +1010,13 @@ def render_pro_page(ws, title, ctx, page, body, extra=""):
     import pulse_keys
     user = getattr(ctx, "user", None) or {}
     user_id = user.get("id", "") if isinstance(user, dict) else getattr(user, "id", "")
+    tutorial_completed = __import__("pulse_tutorial").is_completed(user_id)
+    account_marker = (
+        '<span id="pulseTutorialAccount" data-pulse-user="' + ws.esc(user_id)
+        + '" data-pulse-tutorial-completed="' + ("1" if tutorial_completed else "0") + '" hidden></span>'
+    )
     body = (
-        '<div class="pulse-shell"><span id="pulseTutorialAccount" data-pulse-user="' + ws.esc(user_id) + '" hidden></span>'
+        '<div class="pulse-shell">' + account_marker
         + __import__("pulse_testmode").banner_html(ws.esc)
         + pulse_flags.banner_html(ws.esc)
         + body
@@ -1025,6 +1030,7 @@ def render_pro_page(ws, title, ctx, page, body, extra=""):
 def register(app):
     import webserver as ws
     # Phase 9 (A-04): tables are created by webserver.init_runtime / pulse_db.connect, not while registering routes.
+    __import__("pulse_tutorial").register(app, ws)
     make_shell_helpers(ws)
 
     # U-13: security headers and the same-origin guard live in one middleware (webserver.security_headers,
