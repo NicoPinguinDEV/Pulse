@@ -424,7 +424,7 @@ async def applications_page(request: Request, user_session: str = Cookie(None)):
     items.reverse()  # neueste zuerst
 
     apps_html = ""
-    import pulse_application_duplicates as duplicate_detection
+    import pulse_shared.utils.application_duplicates as duplicate_detection
     duplicate_index = duplicate_detection.build_duplicate_index(apps) if can_review else {}
     import pulse_application_review as app_review
     review_leadership = bool(ctx.perms.get("can_promote") or ctx.perms.get("is_admin"))
