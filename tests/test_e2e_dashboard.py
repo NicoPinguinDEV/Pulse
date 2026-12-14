@@ -388,9 +388,9 @@ class DashboardNavigationE2ETests(_PreviewE2EBase):
 
 
 class TeamDashboardTutorialE2ETests(_PreviewE2EBase):
-    """The onboarding is shown once, can be skipped and remains available from every page."""
+    """The onboarding is dismissed account-wide after completion; later tours are versioned separately."""
 
-    def test_first_run_tour_can_be_skipped_reopened_and_open_a_section(self):
+    def test_first_run_tour_is_persisted_for_the_account_across_browser_contexts(self):
         page, errors = self._page(show_tutorial=True, viewport={"width": 1366, "height": 900})
         self.assertEqual(page.goto(self._url("/me")).status, 200)
         card = page.locator("#pulseTutorialCard")
@@ -414,23 +414,41 @@ class TeamDashboardTutorialE2ETests(_PreviewE2EBase):
         popup.wait_for_load_state("domcontentloaded")
         self.assertTrue(popup.url.endswith("/me"), popup.url)
 
-        page.locator("#pulseTutorialSkip").click()
+        with page.expect_response("**/api/tutorials/team-intro/complete") as saved_completion:
+            page.locator("#pulseTutorialSkip").click()
+        self.assertEqual(saved_completion.value.status, 200)
         self.assertTrue(card.is_hidden())
+        self.assertTrue(page.locator("#pulseTutorialLauncher").is_hidden())
         self.assertEqual(page.evaluate("(key) => localStorage.getItem(key)", storage_key), "1")
 
         page.reload()
-        self.assertTrue(page.locator("#pulseTutorialCard").is_hidden(), "Abgeschlossene Einführung darf nicht erneut automatisch starten")
-        page.locator("#pulseTutorialLauncher").click()
-        self.assertTrue(card.is_visible(), "Einführung muss manuell erneut geöffnet werden")
-        self.assertIn("Willkommen bei Pulse TeamOS", card.inner_text())
-        page.locator("#pulseTutorialClose").click()
-        self.assertTrue(card.is_hidden())
-        page.locator("#pulseTutorialLauncher").click()
-        self.assertTrue(card.is_visible(), "Später schließen darf den Abschluss nicht speichern")
+        self.assertTrue(page.locator("#pulseTutorialCard").is_hidden(), "Abgeschlossene Einführung darf nicht erneut starten")
+        self.assertTrue(page.locator("#pulseTutorialLauncher").is_hidden(), "Der Einführungsknopf muss für das Konto verschwinden")
+
+        # A fresh browser context has no localStorage; the server-side account record must still hide the tour.
+        fresh_page, fresh_errors = self._page(show_tutorial=True, viewport={"width": 1366, "height": 900})
+        self.assertEqual(fresh_page.goto(self._url("/me")).status, 200)
+        self.assertEqual(
+            fresh_page.locator("#pulseTutorialAccount").get_attribute("data-pulse-tutorial-completed"),
+            "1",
+        )
+        self.assertTrue(fresh_page.locator("#pulseTutorialCard").is_hidden())
+        self.assertTrue(fresh_page.locator("#pulseTutorialLauncher").is_hidden())
         self.assertEqual(errors, [], f"JavaScript-Fehler: {errors}")
+        self.assertEqual(fresh_errors, [], f"JavaScript-Fehler im neuen Browser: {fresh_errors}")
 
     def test_permission_gated_steps_follow_the_rendered_sidebar(self):
         page, errors = self._page(show_tutorial=True, viewport={"width": 1366, "height": 900})
+        # Use a unique synthetic marker so this test stays independent of the completed admin account.
+        page.add_init_script("""
+          document.addEventListener('DOMContentLoaded', () => {
+            const account = document.getElementById('pulseTutorialAccount');
+            if (account) {
+              account.dataset.pulseUser = 'tutorial-permission-test';
+              account.dataset.pulseTutorialCompleted = '0';
+            }
+          }, {once: true});
+        """)
         self.assertEqual(page.goto(self._url("/me")).status, 200)
         page.locator("#pulseTutorialCard").wait_for(state="visible")
         selectors = page.evaluate("""() => ({
