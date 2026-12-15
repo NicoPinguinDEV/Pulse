@@ -1,7 +1,7 @@
 # Pulse – Statusaudit der 177 Funktionsideen
 
 **Ursprünglicher Auditstand:** `main` bei `c564dc448e647b48a649659da8c2c8b0a834301d` (Kurz-SHA `c564dc4`)  
-**Aktueller Abgleich (2026-12-15):** Konsolidierter Feature-Branch nach #330, #331 und #332; Stand: **174 fertig / 3 teilweise / 0 offen**. #4 ist auf dem aktuellen `main` vollständig abgedeckt, #123 ist durch die zentrale Vorlagenbibliothek-Integration vollständig. Teilweise bleiben #10, #70 und #117. Die 177 Einzelzeilen werden mit `python tools/audit_counts.py` gezählt und durch `tests/test_feature_audit_counts.py` gegen Kopf- und Bereichstabellen geprüft. Dieses Audit bewertet Repository-Code und Verhaltenstests, nicht die manuelle Abnahme auf dem Live-Discord-Server oder optionale VPS-Diensteinrichtungen.
+**Aktueller Abgleich (2026-12-15):** Baseline `main` @ `13cb34a8`; konsolidierter Feature-Branch. Branch-Stand: **174 fertig / 3 teilweise / 0 offen**. #4 ist auf dem aktuellen `main` vollständig abgedeckt, #123 ist durch die zentrale Vorlagenbibliothek-Integration vollständig. Teilweise bleiben #10, #70 und #117. Die 177 Einzelzeilen werden mit `python tools/audit_counts.py` gezählt und durch `tests/test_feature_audit_counts.py` gegen Kopf- und Bereichstabellen geprüft. Dieses Audit bewertet Repository-Code und Verhaltenstests, nicht die manuelle Abnahme auf dem Live-Discord-Server oder optionale VPS-Diensteinrichtungen.
 **Produktversion:** `pulse_version.py` / README führen Pulse 7.17.0  
 **Umfang:** Die 177 nummerierten Ideen aus der Gesprächsliste – Discord-Bot, Dashboard, gemeinsame Plattform, Intelligence, Workflows, Betrieb und BOCHUM-RP-Leitstelle.
 
