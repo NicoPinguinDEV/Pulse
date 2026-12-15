@@ -59,11 +59,35 @@ def _backup(db_path: str, backup_dir: str, name: str) -> str:
     return target
 
 
+def _validate_migrations(migrations: list[Migration]) -> str:
+    """Reject ambiguous registries before opening a database or creating a backup."""
+    seen: set[str] = set()
+    for index, entry in enumerate(migrations):
+        if not isinstance(entry, tuple) or len(entry) != 2:
+            return f"Migrationseintrag {index + 1}: erwartet ein Paar aus Name und Funktion."
+        name, callback = entry
+        if not isinstance(name, str) or not name or name != name.strip():
+            return f"Migrationseintrag {index + 1}: Name muss eine nicht-leere, getrimmte Zeichenkette sein."
+        if name in seen:
+            return f"Doppelter Migrationsname: {name}"
+        if not callable(callback):
+            return f"Migration {name}: Ausführung muss aufrufbar sein."
+        seen.add(name)
+    return ""
+
+
 def run(db_path: str, backup_dir: str, migrations: list[Migration] | None = None) -> dict:
     """Apply pending migrations. Returns {"applied": [...], "backup": path or "", "failed": name or ""}."""
     migrations = MIGRATIONS if migrations is None else migrations
     report = {"applied": [], "backup": "", "failed": ""}
     if not migrations:
+        return report
+    if not isinstance(migrations, (list, tuple)):
+        report["failed"] = "Migrationsregister muss eine Liste oder ein Tupel sein."
+        return report
+    validation_error = _validate_migrations(migrations)
+    if validation_error:
+        report["failed"] = validation_error
         return report
     # Explicit transactions: in its default mode sqlite3 does not wrap CREATE/ALTER in a transaction,
     # so a failed migration would leave half a schema behind. SQLite itself can roll DDL back.

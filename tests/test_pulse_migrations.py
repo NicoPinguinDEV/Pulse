@@ -17,6 +17,35 @@ class PulseMigrationFrameworkTests(unittest.TestCase):
             con.execute("CREATE TABLE existing_data (value TEXT)")
             con.execute("INSERT INTO existing_data VALUES ('before')")
 
+    def test_invalid_migration_registry_is_rejected_before_backup_or_database_writes(self):
+        invalid_registries = (
+            [("duplicate", lambda _db: None), ("duplicate", lambda _db: None)],
+            [("", lambda _db: None)],
+            [("   ", lambda _db: None)],
+            [("not_callable", None)],
+            [("malformed",)],
+        )
+        for migrations in invalid_registries:
+            with self.subTest(migrations=migrations):
+                report = pulse_migrations.run(str(self.database), str(self.backups), migrations)
+                self.assertEqual(report["applied"], [])
+                self.assertEqual(report["backup"], "")
+                self.assertTrue(report["failed"])
+                self.assertFalse(self.backups.exists())
+                with sqlite3.connect(self.database) as connection:
+                    self.assertIsNone(
+                        connection.execute(
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'"
+                        ).fetchone()
+                    )
+
+    def test_non_sequence_migration_registry_is_rejected_without_database_access(self):
+        report = pulse_migrations.run(str(self.database), str(self.backups), "not-a-registry")
+        self.assertEqual(report["applied"], [])
+        self.assertEqual(report["backup"], "")
+        self.assertEqual(report["failed"], "Migrationsregister muss eine Liste oder ein Tupel sein.")
+        self.assertFalse(self.backups.exists())
+
     def test_database_backup_precedes_even_creation_of_migration_ledger(self):
         def migration(con):
             con.execute("CREATE TABLE added_by_migration (value TEXT)")

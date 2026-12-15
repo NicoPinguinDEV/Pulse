@@ -18,6 +18,7 @@ include = [
     "pulse_lists.py",
     "pulse_logcfg.py",
     "pulse_migrations.py",
+    "tests/test_pulse_migrations.py",
     "pulse_logging.py",
     "pulse_mod_cases.py",
     "pulse_mod_stats.py",
