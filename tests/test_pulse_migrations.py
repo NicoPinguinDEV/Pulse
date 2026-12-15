@@ -43,7 +43,7 @@ class PulseMigrationFrameworkTests(unittest.TestCase):
         report = pulse_migrations.run(str(self.database), str(self.backups), "not-a-registry")
         self.assertEqual(report["applied"], [])
         self.assertEqual(report["backup"], "")
-        self.assertIn("Liste oder Tupel", report["failed"])
+        self.assertEqual(report["failed"], "Migrationsregister muss eine Liste oder ein Tupel sein.")
         self.assertFalse(self.backups.exists())
 
     def test_database_backup_precedes_even_creation_of_migration_ledger(self):
