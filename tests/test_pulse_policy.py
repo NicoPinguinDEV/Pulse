@@ -92,6 +92,28 @@ class ParityWithExistingChecksTests(unittest.TestCase):
             inline = bool(perms.get("is_admin") or perms.get("can_moderate_kicks"))
             self.assertEqual(policy.can(perms, "moderation.review_automod"), inline, perms)
 
+    def test_application_actions_match_the_previous_route_checks(self):
+        keys = ("can_view_dashboard", "can_manage_applications", "can_promote")
+        for admin in (False, True):
+            for count in range(len(keys) + 1):
+                for granted in itertools.combinations(keys, count):
+                    perms = perms_with(*granted, admin=admin)
+                    legacy_view = bool(
+                        perms.get("can_view_dashboard")
+                        or perms.get("can_manage_applications")
+                        or perms.get("can_promote")
+                        or perms.get("is_admin")
+                    )
+                    legacy_manage = bool(
+                        perms.get("can_manage_applications")
+                        or perms.get("can_promote")
+                        or perms.get("is_admin")
+                    )
+                    legacy_assign = bool(perms.get("can_promote") or perms.get("is_admin"))
+                    self.assertEqual(policy.can(perms, "application.view"), legacy_view, perms)
+                    self.assertEqual(policy.can(perms, "application.manage"), legacy_manage, perms)
+                    self.assertEqual(policy.can(perms, "application.assign_reviewers"), legacy_assign, perms)
+
     def test_computed_permissions_of_a_real_guild_member(self):
         # End to end with the real permission computation (fake guild): a leader sees TF cases, not BM cases.
         role = SimpleNamespace(id=11, name="Leitung")
