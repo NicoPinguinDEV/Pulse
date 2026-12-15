@@ -49,7 +49,7 @@ Diese Zahlen sind historische Zwischenstände der damaligen Merge-Welle und nich
 
 ## Verbleibende Arbeit nach dem Re-Audit
 
-1. **#10 Mehrsprachigkeit:** weitere Bot-Antworten, Modals, Buttons und Dashboard-Texte vollständig über den Locale-Katalog führen.
+1. **#10 Mehrsprachigkeit:** weitere Bot-Antworten, Buttons und Dashboard-Texte über den Locale-Katalog führen. Bekannte statische Modal-Titel, TextInput-Beschriftungen und Platzhalter werden bereits mit exakten Übersetzungen lokalisiert; freie Eingaben und administrativ konfigurierte Formulartitel bleiben unverändert.
 3. **#70/#117 Live-Synchronisierung:** gezielte In-place-Aktualisierung ist für ausgewählte Nur-Lese-Bereiche auf `/me` und dem zentralen Dashboard umgesetzt. Weitere relevante Datenansichten müssen schrittweise markiert werden; Formulare mit ungespeicherten Eingaben und Navigationswechsel bleiben geschützt.
 4. **#123 Vorlagen:** Bewerber-DM-, Moderationsgrund- und Willkommens-/Abschied-Aufrufpfade schrittweise auf die gemeinsame Vorlagenbibliothek umstellen. Dabei Legacy-Fallback und Versionshistorie erhalten.
 
@@ -282,3 +282,11 @@ Interviews sind echte Objekte im bestehenden Team-Kalender `/calendar` (`pulse_d
 - Zentrales Dashboard: Kennzahlen, Dienststatus, Inbox und letzte Aktivitäten.
 - Formulare werden nicht automatisch ersetzt, wenn Eingaben geändert wurden. Ein Seitenwechsel während der Anfrage verwirft die Antwort. Nicht markierte Seitenbereiche behalten den bisherigen geschützten Reload-Fallback.
 - Die Features #70/#117 bleiben bis zur Ausweitung auf alle relevanten Dashboard-Bereiche auf **Teilweise**.
+
+
+## Nachtrag 2026-12-14 – statische Modal-Texte lokalisieren
+
+- `install_response_translation()` übersetzt jetzt zusätzlich bekannte statische Modal-Titel, TextInput-Beschriftungen und Platzhalter, sobald das Modal über `InteractionResponse.send_modal()` gesendet wird.
+- Die Übersetzung verwendet nur exakte Einträge aus `COMMON_EN`; unbekannte oder administrativ konfigurierte Texte und freie Nutzereingaben bleiben unverändert.
+- Tests decken englische und deutsche Nutzerpräferenzen sowie die unveränderte Behandlung freier Texte ab.
+- #10 bleibt teilweise: weitere Antworten, Buttons und Dashboard-Texte müssen noch über den Locale-Katalog laufen.
