@@ -204,6 +204,65 @@ class RenderTests(LibraryCase):
             tpl.render(TICKET, G, "TPL-NOPE0000", {})
 
 
+class CentralConsumerKindTests(LibraryCase):
+    def test_moderation_reason_templates_are_admin_managed_action_scoped_and_rendered(self):
+        item = tpl.create(
+            ADMIN,
+            G,
+            "moderation_reason",
+            "warn",
+            "Wiederholte Beleidigung",
+            "{user}: {aktion} wegen wiederholter Beleidigungen.",
+            A1,
+            "Anna",
+        )
+        self.assertEqual(item["kind"], "moderation_reason")
+        self.assertEqual(item["scope"], "warn")
+        rendered = tpl.render(ADMIN, G, item["id"], {"user": "@everyone Max", "aktion": "Verwarnung"})
+        self.assertIn("Max", rendered["text"])
+        self.assertIn("Verwarnung", rendered["text"])
+        self.assertNotIn("@everyone", rendered["text"])
+        self.assertEqual(tpl.lookup(ADMIN, G, "moderation_reason", ["warn"])[0]["id"], item["id"])
+        self.assertEqual(tpl.lookup(ADMIN, G, "moderation_reason", ["ban"]), [])
+        with self.assertRaises(ValueError):
+            tpl.create(ADMIN, G, "moderation_reason", "unknown", "Fehler", "Ein Text.", A1, "Anna")
+        with self.assertRaises(policy.PermissionDenied):
+            tpl.create(NOBODY, G, "moderation_reason", "warn", "Verwarnung", "Ein Text.", A1, "Anna")
+
+    def test_welcome_and_leave_use_one_fixed_title_and_message_per_scope(self):
+        welcome_title = tpl.create(ADMIN, G, "welcome", "title", "Titel", "Willkommen, {display_name}!", A1, "Anna")
+        welcome_message = tpl.create(
+            ADMIN, G, "welcome", "message", "Nachricht",
+            "{user} ist Mitglied {member_count} auf {server_name}.", A1, "Anna",
+        )
+        leave_title = tpl.create(ADMIN, G, "leave", "title", "Titel", "Auf Wiedersehen, {display_name}.", A1, "Anna")
+        leave_message = tpl.create(
+            ADMIN, G, "leave", "message", "Nachricht",
+            "{display_name} hat {server_name} verlassen.", A1, "Anna",
+        )
+        self.assertEqual({row["kind"] for row in tpl.list_templates(ADMIN, G)}, {"welcome", "leave"})
+        self.assertEqual(tpl.render(ADMIN, G, welcome_title["id"], {"display_name": "Max"})["text"], "Willkommen, Max!")
+        self.assertIn("123", tpl.render(ADMIN, G, welcome_message["id"], {"user": "Max", "member_count": "123"})["text"])
+        self.assertEqual(tpl.render(ADMIN, G, leave_title["id"], {"display_name": "Max"})["text"], "Auf Wiedersehen, Max.")
+        self.assertIn("BOCHUM", tpl.render(ADMIN, G, leave_message["id"], {"display_name": "Max", "server_name": "BOCHUM"})["text"])
+        with self.assertRaises(ValueError):
+            tpl.create(ADMIN, G, "welcome", "title", "Ein zweiter Titel", "Hallo {display_name}", A1, "Anna")
+        with self.assertRaises(ValueError):
+            tpl.create(ADMIN, G, "leave", "message", "Falscher Metatitel", "Tschüss {display_name}", A1, "Anna")
+        with self.assertRaises(ValueError):
+            tpl.create(ADMIN, G, "welcome", "*", "Ungültiger Bereich", "Hallo", A1, "Anna")
+        with self.assertRaises(policy.PermissionDenied):
+            tpl.create(NOBODY, G, "welcome", "title", "Titel", "Hallo", A1, "Anna")
+
+    def test_archived_welcome_template_is_not_renderable_or_offered_as_active(self):
+        item = tpl.create(ADMIN, G, "welcome", "message", "Nachricht", "Hallo {display_name}", A1, "Anna")
+        self.assertTrue(tpl.archive(ADMIN, G, item["id"], A2, "Ben"))
+        self.assertEqual(tpl.lookup(ADMIN, G, "welcome", ["message"]), [])
+        self.assertEqual(tpl.lookup(ADMIN, G, "welcome", ["message"], include_archived=True)[0]["id"], item["id"])
+        with self.assertRaises(ValueError):
+            tpl.render(ADMIN, G, item["id"], {"display_name": "Max"})
+
+
 class LegacyImportAndBackupTests(LibraryCase):
     def test_import_copies_customised_application_texts_and_ticket_replies_once(self):
         pulse_app_comms.save({"received": "Hallo! Bewerbung {id} bei {server} ist da."})
@@ -219,6 +278,62 @@ class LegacyImportAndBackupTests(LibraryCase):
         self.assertIn("Bewerbung {id}", received["body"])
         # legacy stores untouched
         self.assertEqual(pulse_db.get_setting("ticket_quick_replies")["*"][1]["title"], "Kaputt")
+
+    def test_import_includes_moderation_and_welcome_legacy_text_without_changing_old_stores(self):
+        import pulse_mod_reason_templates
+        import pulse_welcome
+
+        legacy_moderation = pulse_mod_reason_templates.create_template(
+            G, "warn", "Legacy-Verwarnung", "Alter Begründungstext.",
+            A1, "Anna",
+        )
+        legacy_welcome = {
+            "welcome": {
+                "title": "Willkommen {display_name}",
+                "message": "Hallo {user} auf {server_name}.",
+            },
+            "leave": {
+                "title": "Auf Wiedersehen {display_name}",
+                "message": "{display_name} hat {server_name} verlassen.",
+            },
+        }
+        pulse_db.set_setting(pulse_welcome.SETTING_KEY, legacy_welcome)
+        result = tpl.import_legacy(
+            ADMIN,
+            G,
+            A1,
+            "Anna",
+            kinds=("moderation_reason", "welcome", "leave"),
+        )
+        self.assertEqual(result["created"], 5)
+        self.assertEqual(result["skipped"], [])
+        self.assertEqual(
+            len(tpl.lookup(ADMIN, G, "moderation_reason", ["warn"])),
+            1,
+        )
+        welcome_rows = tpl.lookup(ADMIN, G, "welcome", ["title", "message"])
+        self.assertEqual({row["scope"] for row in welcome_rows}, {"title", "message"})
+        self.assertEqual(tpl.lookup(ADMIN, G, "leave", ["title", "message"])[0]["body"], "{display_name} hat {server_name} verlassen.")
+        self.assertEqual(pulse_db.get_setting(pulse_welcome.SETTING_KEY), legacy_welcome)
+        central_moderation = tpl.lookup(ADMIN, G, "moderation_reason", ["warn"])[0]
+        self.assertTrue(tpl.archive(ADMIN, G, central_moderation["id"], A2, "Ben"))
+        central_welcome = next(
+            row for row in tpl.lookup(ADMIN, G, "welcome", ["message"]) if row["scope"] == "message"
+        )
+        self.assertTrue(tpl.archive(ADMIN, G, central_welcome["id"], A2, "Ben"))
+        # Re-import must not revive archived records from the unchanged legacy stores.
+        again = tpl.import_legacy(
+            ADMIN, G, A1, "Anna", kinds=("moderation_reason", "welcome", "leave")
+        )
+        self.assertEqual(again["created"], 0)
+        self.assertNotIn(
+            central_moderation["id"],
+            [row["id"] for row in tpl.lookup(ADMIN, G, "moderation_reason", ["warn"])],
+        )
+        self.assertNotIn(
+            central_welcome["id"],
+            [row["id"] for row in tpl.lookup(ADMIN, G, "welcome", ["message"])],
+        )
 
     def test_import_needs_the_right_of_every_requested_kind(self):
         with self.assertRaises(policy.PermissionDenied):

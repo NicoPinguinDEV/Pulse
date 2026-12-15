@@ -97,6 +97,68 @@ def normalize_settings(raw) -> dict:
     return result
 
 
+def apply_library_templates(settings: dict, guild_id) -> dict:
+    """Overlay active, guild-scoped welcome/leave text from the central versioned library.
+
+    The legacy setting remains the fallback when the library has never held a value or
+    when an invalid legacy value took over. A manually archived library entry returns
+    to the built-in default instead of silently reviving an old version.
+    """
+    result = normalize_settings(settings)
+    guild = str(guild_id or "").strip()
+    if not guild:
+        return result
+    try:
+        import pulse_templates
+
+        internal_reader = {"is_admin": True}
+        for kind in KINDS:
+            rows = pulse_templates.lookup(
+                internal_reader,
+                guild,
+                kind,
+                scopes=("title", "message"),
+                include_archived=True,
+            )
+            for field in ("title", "message"):
+                scoped = [row for row in rows if row.get("scope") == field]
+                active = [row for row in scoped if not row.get("archived_at")]
+                if active:
+                    latest = max(active, key=lambda row: str(row.get("edited_at") or row.get("created_at") or ""))
+                    result[kind][field] = str(latest.get("body") or result[kind][field])
+                    continue
+                archived = [row for row in scoped if row.get("archived_at")]
+                if archived:
+                    latest = max(archived, key=lambda row: str(row.get("archived_at") or ""))
+                    if str(latest.get("archived_by_id") or "") != pulse_templates.TAKEOVER_ID:
+                        result[kind][field] = DEFAULTS[kind][field]
+    except Exception as exc:  # noqa: BLE001 - library failures never disable legacy welcome messages
+        print(f"⚠️ Willkommen/Abschied: zentrale Vorlage nicht verfügbar ({type(exc).__name__}).")
+    return normalize_settings(result)
+
+
+def sync_library(guild_id, perms, actor_id, actor_name, settings: dict) -> dict:
+    """Version the welcome/leave title and body from the existing admin editor into the central library."""
+    import pulse_templates
+
+    normalized = normalize_settings(settings)
+    result = {}
+    for kind in KINDS:
+        entries = (
+            ("title", "Titel", normalized[kind]["title"]),
+            ("message", "Nachricht", normalized[kind]["message"]),
+        )
+        result[kind] = pulse_templates.sync_kind(
+            perms,
+            guild_id,
+            kind,
+            entries,
+            actor_id,
+            actor_name,
+        )
+    return result
+
+
 def validate_settings(settings: dict) -> list[str]:
     """Problems that must block saving (unknown placeholders, missing channel)."""
     problems = []

@@ -1,11 +1,12 @@
 """Audit #123: one managed template library for ticket replies, applicant messages, announcements and more.
 
-Existing, separate template systems (all left untouched here):
+Existing stores remain intact and are connected through compatibility adapters:
 
-* ``pulse_mod_reason_templates`` – versioned moderation reasons (own tables, own rules),
-* ``pulse_app_comms`` – applicant DM texts in the ``application_dm_templates`` setting, own placeholder rules,
-* ``pulse_ticket_extras`` – quick replies per category in the ``ticket_quick_replies`` setting,
-* ``pulse_welcome`` – welcome/leave texts in the embed design settings.
+* ``pulse_mod_reason_templates`` – existing ``MRT-…`` rows and case references remain addressable; the central library adds a reader for new ``TPL-…`` versions without migrating old IDs,
+* ``pulse_app_comms`` – applicant DM legacy setting remains a fallback and is mirrored into central versions,
+* ``pulse_ticket_extras`` – quick replies remain editable in their existing tools page and sync into central versions,
+* ``pulse_welcome`` – ``welcome_config`` remains the editor/fallback while the central versioned library serves active welcome/leave text,
+* ``announcement`` – both the dashboard picker and Discord ``/teamannounce`` can use a versioned central entry.
 
 They differ in storage, placeholder syntax and safety (only some neutralise ``@everyone``, none keeps a
 history except the moderation reasons). This library gives every kind the same behaviour:
@@ -19,11 +20,11 @@ history except the moderation reasons). This library gives every kind the same b
 * rights per kind through ``pulse_policy`` (fail-closed); every change is a contract event,
 * tables are part of the backup (``pulse_db.TABLES``).
 
-:func:`import_legacy` copies the existing application and ticket-reply texts into the library (idempotent, read-only
-on the old stores) so the sources can move over step by step. Existing modules still use their own stores.
+:func:`import_legacy` copies application, ticket, moderation and welcome/leave texts into the central library (idempotent and read-only on the old stores). Adapters preserve existing editing surfaces, legacy IDs, case references, guild boundaries and safe fallbacks; no legacy store or production data is migrated or deleted.
 """
 from __future__ import annotations
 
+import re
 import secrets
 import sqlite3
 from datetime import datetime, timezone
@@ -36,6 +37,7 @@ import pulse_policy as policy
 MAX_TITLE = 80
 MAX_SCOPE = 60
 MAX_LIST = 200
+_SELECTION_TOKEN_RE = re.compile(r"^@tpl:(TPL-[A-F0-9]{8}):(\d{1,6})$")
 TAKEOVER_ID = "legacy-sync"  # archived_by_id of a template archived because the legacy text took over (see sync_kind)
 
 # kind -> label, allowed placeholders, body limit, policy action that manages and uses it.
@@ -46,13 +48,43 @@ KINDS: dict[str, dict] = {
                        "max_body": 1800, "action": "application.manage"},
     "announcement": {"label": "Ankündigung", "placeholders": ("server", "name", "datum"),
                      "max_body": 1900, "action": "announcement.manage"},
-    "moderation_reason": {"label": "Moderationsgrund", "placeholders": ("user", "case", "aktion"),
-                          "max_body": 900, "action": "case.view.BM"},
+    "moderation_reason": {"label": "Moderationsbegründung", "placeholders": ("user", "aktion"),
+                          "max_body": 900, "action": "admin.area"},
+    "welcome": {"label": "Willkommensnachricht", "placeholders": (
+        "user", "display_name", "username", "user_id", "server_name", "member_count",
+        "account_created", "joined_at",
+    ), "max_body": 3500, "action": "admin.area"},
+    "leave": {"label": "Abschiedsnachricht", "placeholders": (
+        "user", "display_name", "username", "user_id", "server_name", "member_count",
+        "account_created", "joined_at",
+    ), "max_body": 3500, "action": "admin.area"},
 }
 
 
 class TemplateConflict(ValueError):
     """The template changed since the editor loaded it, or the title is already taken."""
+
+
+def selection_token(template_id, version) -> str:
+    """Stable autocomplete token for one immutable central-library version."""
+    identifier = str(template_id or "").strip().upper()
+    if not re.fullmatch(r"TPL-[A-F0-9]{8}", identifier):
+        raise ValueError("Ungültige Vorlagen-ID.")
+    number = int(version)
+    if number < 1:
+        raise ValueError("Ungültige Vorlagenversion.")
+    return f"@tpl:{identifier}:{number}"
+
+
+def parse_selection_token(value) -> tuple[str, int] | None:
+    """Return a central template ID/version, ``None`` for ordinary free text."""
+    text = str(value or "").strip()
+    if not text.startswith("@tpl:"):
+        return None
+    match = _SELECTION_TOKEN_RE.fullmatch(text)
+    if not match:
+        raise ValueError("Ungültige Vorlagenauswahl. Bitte erneut aus der Liste auswählen.")
+    return match.group(1), int(match.group(2))
 
 
 def _now() -> str:
@@ -76,7 +108,7 @@ def _kind(kind) -> dict:
     spec = KINDS.get(kind) if isinstance(kind, str) else None
     if spec is None:
         raise ValueError("Unbekannte Vorlagenart.")
-    return spec
+    return {**spec, "kind": kind}
 
 
 def can_use(perms, kind) -> bool:
@@ -94,10 +126,23 @@ def _clean(kind_spec, scope, title, body) -> tuple[str, str, str]:
     scope = str(scope or "*").strip()[:MAX_SCOPE] or "*"
     title = " ".join(str(title or "").split())
     body = str(body or "").strip()
+    scoped_values = {
+        "moderation_reason": {"warn", "timeout", "kick", "ban"},
+        "welcome": {"title", "message"},
+        "leave": {"title", "message"},
+    }
+    kind = kind_spec.get("kind")
+    allowed_scopes = scoped_values.get(kind)
+    if allowed_scopes is not None and scope not in allowed_scopes:
+        raise ValueError("Für diese Vorlagenart muss ein gültiger Bereich ausgewählt werden.")
+    fixed_title = {"title": "Titel", "message": "Nachricht"}.get(scope) if kind in ("welcome", "leave") else None
+    if fixed_title is not None and title != fixed_title:
+        raise ValueError(f"Für den Bereich {scope} ist der Vorlagentitel „{fixed_title}“ fest vorgegeben.")
+    max_body = 256 if kind in ("welcome", "leave") and scope == "title" else kind_spec["max_body"]
     if not title or len(title) > MAX_TITLE:
         raise ValueError(f"Der Titel muss 1 bis {MAX_TITLE} Zeichen lang sein.")
-    if not body or len(body) > kind_spec["max_body"]:
-        raise ValueError(f"Der Text muss 1 bis {kind_spec['max_body']} Zeichen lang sein.")
+    if not body or len(body) > max_body:
+        raise ValueError(f"Der Text muss 1 bis {max_body} Zeichen lang sein.")
     problems = design.validate_template(body, kind_spec["placeholders"])
     if problems:
         allowed = ", ".join("{" + p + "}" for p in kind_spec["placeholders"])
@@ -286,8 +331,13 @@ def lookup(perms, guild_id, kind, scopes=None, *, include_archived=False) -> lis
     legacy store). Rights are those of the kind; a person without them gets ``PermissionDenied``.
     """
     _require(perms, kind)
-    sql = ("SELECT t.*, v.title, v.body FROM message_templates t JOIN message_template_versions v "
-           "ON v.template_id=t.id AND v.version=t.current_version WHERE t.guild_id=? AND t.kind=?")
+    sql = (
+        "SELECT t.*, v.title, v.body, v.created_by_id AS edited_by_id, "
+        "v.created_by_name AS edited_by_name, v.created_at AS edited_at "
+        "FROM message_templates t JOIN message_template_versions v "
+        "ON v.template_id=t.id AND v.version=t.current_version "
+        "WHERE t.guild_id=? AND t.kind=?"
+    )
     args: list = [str(guild_id or "").strip(), kind]
     if scopes is not None:
         scopes = [str(x) for x in scopes]
@@ -378,9 +428,36 @@ def import_legacy(perms, guild_id, actor_id, actor_name, kinds=("application_dm"
         for category, items in pulse_ticket_extras.load_replies().items():
             for item in items:
                 candidates.append(("ticket_reply", category, item["title"], item["text"]))
+    if "moderation_reason" in kinds:
+        _require(perms, "moderation_reason")
+        import pulse_mod_reason_templates
+        for item in pulse_mod_reason_templates.list_templates(guild_id, include_archived=False, include_central=False, limit=100):
+            candidates.append(("moderation_reason", item["action"], item["title"], item["body"]))
+    if "welcome" in kinds or "leave" in kinds:
+        if "welcome" in kinds:
+            _require(perms, "welcome")
+        if "leave" in kinds:
+            _require(perms, "leave")
+        import pulse_db
+        import pulse_welcome
+        settings = pulse_welcome.normalize_settings(pulse_db.get_setting(pulse_welcome.SETTING_KEY, {}))
+        for kind in ("welcome", "leave"):
+            if kind not in kinds:
+                continue
+            candidates.append((kind, "title", "Titel", settings[kind]["title"]))
+            candidates.append((kind, "message", "Nachricht", settings[kind]["message"]))
+    known = set()
+    for kind in dict.fromkeys(candidate[0] for candidate in candidates):
+        for row in lookup(perms, guild_id, kind, include_archived=True):
+            known.add((kind, str(row["scope"]), str(row["title"]).casefold()))
     for kind, scope, title, body in candidates:
+        key = (kind, str(scope), str(title).casefold())
+        if key in known:
+            result["skipped"].append(f"{kind}/{scope}/{title}: bereits vorhanden oder archiviert")
+            continue
         try:
             create(perms, guild_id, kind, scope, title, body, actor_id, actor_name)
+            known.add(key)
             result["created"] += 1
         except TemplateConflict:
             result["skipped"].append(f"{kind}/{scope}/{title}: vorhanden")
