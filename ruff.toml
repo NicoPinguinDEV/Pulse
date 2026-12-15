@@ -165,6 +165,8 @@ include = [
     "pulse_shared/services/scheduled_announcements.py",
     "pulse_shared/services/training_assignments.py",
     "pulse_shared/services/wiki.py",
+    "pulse_shared/services/ultimate_calendar.py",
+    "tests/test_ultimate_calendar_store_service.py",
     "pulse_intelligence.py",
     "tests/test_pulse_intelligence.py",
     "pulse_cockpit.py",
