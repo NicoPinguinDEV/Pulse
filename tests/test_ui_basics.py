@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pulse_pro
+import pulse_pro_shell
 import webserver as ws
 from tests.runtime_isolation import setUpModule, tearDownModule  # noqa: F401  (Phase 9: no ./pulse.db)
 
@@ -60,7 +61,7 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertIn("min-height:44px", css)
 
     def test_icon_buttons_have_labels(self):
-        source = Path(pulse_pro.__file__).read_text(encoding="utf-8")
+        source = Path(pulse_pro_shell.__file__).read_text(encoding="utf-8")
         self.assertIn('aria-label="Navigation öffnen"', source)
         self.assertIn('aria-label="Schnellzugriff schließen"', source)
 

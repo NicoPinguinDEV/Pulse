@@ -177,7 +177,7 @@ def main() -> None:
     assert "await voice_support.sync_member_duty_role(guild, str(mod_id))" in web
     assert "await voice_support._refresh_duty_status(guild)" in web
     assert "await sync_duty_after_shift(" in web
-    assert '("voice-support","/voice-support","🎧","Sprach-Support"' in pro
+    assert '("voice-support","/voice-support","🎧","Sprach-Support"' in read("pulse_pro_shell.py")
     assert "voice_support_v5" in pro and "/voice-support/save" in pro
     assert "Start/Fortsetzen gibt die Bereitschaftsrolle" in pro
     assert "private_thread" in voice_support
@@ -1088,8 +1088,8 @@ def main() -> None:
     # The Verwaltung area (sidebar switch + command palette) exposes the standalone builder to admins.
     admin_area = read("pulse_admin.py")
     assert '("ticket-panels", "/tickets/panels", "🎛️", "Ticket-Panels"' in admin_area
-    assert "from pulse_admin import ADMIN_PAGE_KEYS, admin_sections" in pro_melonly
-    assert "items.extend((icon, label, href, True) for _, href, icon, label, _ in sections)" in pro_melonly
+    assert "from pulse_admin import ADMIN_PAGE_KEYS, admin_sections" in read("pulse_pro_shell.py")
+    assert "items.extend((icon, label, href, True) for _, href, icon, label, _ in sections)" in read("pulse_pro_shell.py")
     assert '@app.get("/tickets/panels", response_class=HTMLResponse)' in web
     assert 'href="/tickets/panels#panel-builder"' in web
     assert 'id="panel-builder"' in web
@@ -1274,11 +1274,12 @@ def main() -> None:
 
     # User-facing menu and palette hide the three removed workflow items.
     pulse_pro_source = read("pulse_pro.py")
-    sidebar_tree = ast.parse(pulse_pro_source)
-    sidebar_fn = next(node for node in ast.walk(sidebar_tree) if isinstance(node, ast.FunctionDef) and node.name == "pro_sidebar_html")
+    pulse_pro_shell_source = read("pulse_pro_shell.py")
+    sidebar_tree = ast.parse(pulse_pro_shell_source)
+    sidebar_fn = next(node for node in ast.walk(sidebar_tree) if isinstance(node, ast.FunctionDef) and node.name == "render_sidebar")
     palette_fn = next(node for node in ast.walk(sidebar_tree) if isinstance(node, ast.FunctionDef) and node.name == "build_command_modal")
-    sidebar_text = ast.get_source_segment(pulse_pro_source, sidebar_fn) or ""
-    palette_text = ast.get_source_segment(pulse_pro_source, palette_fn) or ""
+    sidebar_text = ast.get_source_segment(pulse_pro_shell_source, sidebar_fn) or ""
+    palette_text = ast.get_source_segment(pulse_pro_shell_source, palette_fn) or ""
     for removed_path in ("/tasks", "/approvals", "/handover"):
         assert removed_path not in sidebar_text
         assert removed_path not in palette_text
@@ -1308,7 +1309,7 @@ def main() -> None:
     assert "def legacy_page(" in design and ".pulse-legacy .card{" in design
     assert "return legacy_page(" in ultimate_security and "return legacy_page(" in suite_security
     assert 'f"u:{active}"' in ultimate_security and '"s:"+str(active)' in suite_security
-    assert "from pulse_design import SUITE_NAV, ULTIMATE_NAV, visible_nav" in pulse_pro_source
+    assert "from pulse_design import SUITE_NAV, ULTIMATE_NAV, visible_nav" in pulse_pro_shell_source
     assert ".pulse-legacy .input,.pulse-legacy .select,.pulse-legacy .ta{font-size:16px}" in design
 
     # Mein Pulse: personal start page, registered after the other modules and in all navigations.
@@ -1320,7 +1321,7 @@ def main() -> None:
     assert 'name="return_to" value="/me"' in home
     assert "from pulse_home import register as register_pulse_home" in web
     assert 'target_page = return_to if return_to in {"/dashboard", "/me"} else "/dashboard"' in web
-    assert '("me","/me","★","Mein Pulse",True,False)' in pulse_pro_source
+    assert '("me","/me","★","Mein Pulse",True,False)' in pulse_pro_shell_source
 
     # Leitungs-Cockpit: leadership-only, server-side authorisation and one-click shift end.
     cockpit = read("pulse_cockpit.py")
@@ -1330,7 +1331,7 @@ def main() -> None:
     assert 'if not (ctx.perms.get("can_promote") or ctx.perms.get("is_admin")):' in cockpit
     assert 'action="/shift/admin-end"' in cockpit
     assert "from pulse_cockpit import register as register_pulse_cockpit" in web
-    assert '("cockpit","/cockpit","◆","Leitungs-Cockpit",perms.get("can_promote") or perms.get("is_admin"),False)' in pulse_pro_source
+    assert '("cockpit","/cockpit","◆","Leitungs-Cockpit",perms.get("can_promote") or perms.get("is_admin"),False)' in pulse_pro_shell_source
 
     # Bot: Monday report covers the completed week, long shifts get a friendly self-DM with
     # the real name, /pulse-hilfe is permission-aware and a single start report is posted.
