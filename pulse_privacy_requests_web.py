@@ -135,7 +135,14 @@ def register(app) -> None:
             rows = dsr.data_overview(export)
             overview = "".join(f'<div class="pulse-row"><div class="pulse-row-title">{e(label)}</div><span class="pulse-pill">{n}</span></div>'
                                for label, n in rows) or ws.empty_state("Zu dieser Discord-ID wurden keine gespeicherten Daten gefunden.", "✓")
-            if export.get("database_export_truncated"):
+            if not export.get("database_export_complete", True):
+                failed_stores = ", ".join(sorted(export.get("database_export_errors", {})))
+                overview += (
+                    '<p class="text-[11px] text-amber-500 mt-2">Der Datenbankexport ist unvollständig. '
+                    f'Nicht lesbare Speicher: {e(failed_stores or "unbekannt")}. Details stehen im JSON-Export.</p>'
+                )
+            elif export.get("database_export_truncated"):
+                # Older export payloads remain readable during the compatibility transition.
                 overview += '<p class="text-[11px] text-amber-500 mt-2">Einige Tabellen wurden gekürzt – Details im JSON-Export.</p>'
         timeline = "".join(
             f'<div class="pulse-row"><div class="pulse-row-main"><div class="pulse-row-title">{e(ev["actor_name"] or "Pulse")}</div>'
