@@ -24,6 +24,7 @@ include = [
     "pulse_panels.py",
     "pulse_notify_prefs.py",
     "pulse_permissions.py",
+    "pulse_policy.py",
     "pulse_presence.py",
     "pulse_raid.py",
     "pulse_ready.py",
