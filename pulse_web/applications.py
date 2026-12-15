@@ -764,7 +764,7 @@ def _interview_lead_candidates(guild) -> list[tuple[str, str]]:
             member_perms, _ = compute_perms(guild, member.id, config)
         except Exception:
             continue
-        if member_perms.get("can_promote") or member_perms.get("is_admin"):
+        if pulse_policy.can(member_perms, "application.assign_reviewers"):
             found.append((str(member.id), str(getattr(member, "display_name", member.id))[:80]))
     return found
 
