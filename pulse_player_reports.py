@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import pulse_sqlite
 import uuid
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
@@ -28,7 +29,7 @@ _ALLOWED_MEDIA = {
 
 
 def _connect():
-    connection = sqlite3.connect(DB_PATH, timeout=3)
+    connection = pulse_sqlite.connect(DB_PATH, timeout=3)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA busy_timeout=3000")
     return connection

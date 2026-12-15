@@ -9,6 +9,7 @@ Du entwickelst Pulse für © BOCHUM RP | V1: Discord-Bot und FastAPI-Dashboard. 
 - docs/CLAUDE_CODE_HANDOFF.md ist ein Nachschlagewerk, kein Pflichttext zum vollständigen Einlesen. Suche dort nur nach den Abschnitten, die zur konkreten Aufgabe gehören.
 - `webserver.py` ist der kompatible Einstiegspunkt und enthält den gemeinsamen Laufzeitkern. Dashboard-Routen und UI-Bereiche liegen nach Fachgebiet in `pulse_web/`; die Reihenfolge der Modulregistrierung ist relevant und muss bei Änderungen erhalten bleiben. `pulse_web._compat` ist nur eine Übergangsbrücke: neue fachliche Abhängigkeiten möglichst explizit importieren statt weitere globale Kopplung einzuführen.
 - Für Änderungen an Web-Routen `docs/routen_snapshot.json` und `docs/ROUTEN.md` mit `python tools/route_map.py` aktualisieren; die Routensnapshot-Tests schützen vor stillen Handler- oder Reihenfolgeänderungen.
+- Die aktuellen Architekturschichten und verbindlichen Abhängigkeitsregeln stehen in `docs/ARCHITECTURE.md`; bei Refactorings dessen Übergangsgrenzen respektieren und den Legacy-Kompatibilitätsvertrag erhalten.
 
 ## Harte Projektregeln
 1. Keine vorhandene Funktion still entfernen, vereinfachen oder abschwächen. Vor einer Änderung Aufrufer, tatsächlichen Kontrollfluss, Rechte und Tests nachvollziehen.
@@ -20,6 +21,7 @@ Du entwickelst Pulse für © BOCHUM RP | V1: Discord-Bot und FastAPI-Dashboard. 
 7. RAM-Budget für den aktuellen 2-GiB-VPS: Pulse maximal 768 MiB Container-RAM plus bis zu 256 MiB Swap; Warnung/kritisch/Notfall bei 500/620/700 MB. Neue Queues/Caches begrenzen, vorhandene Scheduler wiederverwenden und Netzwerk-/Discord-Rate-Limits respektieren.
 8. Keine obligatorische kostenpflichtige KI-API hinzufügen. Pulse muss ohne KI-API-Guthaben weiterarbeiten können.
 9. Niemals produktiv deployen, Serverrollen ändern oder echte Discord-Aktionen ausführen, sofern der Nutzer das nicht ausdrücklich verlangt.
+10. Neue SQLite-Zugriffe über `pulse_sqlite.connect()` führen; `row_factory=None` nur zur Wahrung eines nachgewiesenen Legacy-Tupelvertrags verwenden. Shared Services bleiben frei von Discord-/FastAPI-/Webserver-Abhängigkeiten.
 
 ## Arbeitsweise mit niedrigem Tokenverbrauch
 - Kleine Änderung: nur relevante Dateien und direkte Aufrufer untersuchen, direkt umsetzen und gezielte Tests ausführen. Keine Planung/Subagents allein aus Gewohnheit.
