@@ -107,7 +107,7 @@ Vor dem Lauf verlangt die Funktion ein frisches Full-Backup (im Regelfall maxima
 
 Damit wird `suite_interviews` durch den aktuellen generischen ID-Spaltenfilter nicht zuverlässig im personenbezogenen Export gefunden. Der vorhandene Exporttest `test_export_covers_all_databases` prüft nur eine synthetische Tabelle mit `user_id`, nicht die Bewerber-/Interviewerreferenzen der Interviewtabelle.
 
-Eine zweite Lücke betrifft `audit_logs.json`: `export_person()` nimmt daraus ausschließlich `audit_as_actor` anhand `actor_id` auf. Bewerbungsaktionen, bei denen die betroffene Person nicht selbst der Akteur ist und ihre ID nur in `details` vorkommt, werden nicht zuverlässig als Daten dieser Person exportiert. Dafür fehlt im zentralen Audit-Datensatz ein strukturiertes Ziel-/Bewerbungsfeld. Zusätzlich ist der Export auf höchstens 5.000 Zeilen je SQLite-Tabelle begrenzt; diese Grenze wird im Exporthinweis offengelegt.
+Eine zweite Lücke betrifft `audit_logs.json`: `export_person()` nimmt daraus ausschließlich `audit_as_actor` anhand `actor_id` auf. Bewerbungsaktionen, bei denen die betroffene Person nicht selbst der Akteur ist und ihre ID nur in `details` vorkommt, werden nicht zuverlässig als Daten dieser Person exportiert. Dafür fehlt im zentralen Audit-Datensatz ein strukturiertes Ziel-/Bewerbungsfeld. Die frühere 5.000-Zeilen-Grenze je SQLite-Tabelle wurde durch vollständiges, blockweises Lesen ersetzt. Ein Fehler beim Lesen eines Stores wird sichtbar gemeldet und verhindert die Kennzeichnung des Gesamtexports als vollständig.
 
 **Blocker vor 15.6e/15.6f:** `suite_interviews.applicant_id` und `interviewer_id` aufnehmen und getrennt testen; die Audit-Zuordnung für betroffene Personen strukturiert lösen oder die Grenze bewusst dokumentieren. Kein personenbezogener Datenexport oder Löschprozess darf auf eine unvollständige Referenzsuche vertrauen.
 
@@ -163,6 +163,7 @@ Ein produktiver Bewerbungs-Repository-Adapter bzw. Migrationspfad ist auf main w
 - [x] `Team seit`-Priorität und Legacy-Fallback exakt dokumentiert.
 - [x] Interview-, Kalender- und Audit-Beziehungen sowie bekannte Grenzen beschrieben.
 - [x] Datenschutzexport und Abdeckungslücke bei `suite_interviews` benannt.
+- [x] Das frühere 5.000-Zeilen-Limit im personenbezogenen SQLite-Export entfernt und durch blockweises, vollständiges Lesen mit expliziter Fehlerkennzeichnung ersetzt.
 - [x] 15.5-Melonly-Ergebnis von einem anwendungsübergreifenden Bewerbungs-Restore-Nachweis abgegrenzt.
 - [x] Nur Quellcode und synthetische Tests geprüft; keine Produktionsdaten oder Laufzeitdateien geöffnet.
 - [x] Keine Änderung an Produktiv-/Anwendungslogik, Migration, Retention-Aktivierung, Löschung oder VPS-Aktion vorgenommen; angepasst wurden nur Review-Dokumentation und deren statischer Generator.
@@ -181,7 +182,7 @@ Die offenen Produktentscheidungen zu `in_review`, `accepted`/`hired`, Aufbewahru
 - `pulse_retention.export_person()` findet Interviewzeilen zusätzlich über `applicant_id`, `interviewer_id` und die strukturierten `application_id`-Referenzen der eigenen Bewerbungen.
 - Kalenderereignisse werden über `interview_event_id` einbezogen. `suite_audit` wird über strukturierte Bewerbungs-`target_id`-Referenzen ergänzt.
 - Explizite `audit_ref`-Verweise aus Bewerbungshistorie und `employment_event` werden in `audit_logs.json` aufgelöst. Historische Freitextdetails werden bewusst nicht durchsucht.
-- Ein Export mit mehr als 5.000 SQLite-Zeilen je Tabelle weist gekürzte Tabellen im Feld `database_export_truncated` aus; er darf nicht als vollständiger Export bezeichnet werden.
+- Der personenbezogene SQLite-Export ist nicht mehr auf 5.000 Zeilen je Tabelle begrenzt. Leseblöcke sind auf `EXPORT_FETCH_BATCH_SIZE` begrenzt; vollständige Treffer bleiben enthalten. `database_export_complete` und `database_export_errors` kennzeichnen nicht lesbare Stores. `database_export_truncated` bleibt als leeres Kompatibilitätsfeld bestehen.
 - Der Read-only-Audit prüft nun fehlende/abweichende Interview-Bewerber-IDs, fehlende Interviewer-IDs, Teamakten-Zuordnung, `suite_audit.target_id` und strukturierte Audit-Refs in `audit_logs.json`.
 - `in_review` ist als offen geschützt. Nur exakte `rejected`-Einträge werden als Kandidaten für eine spätere Fristvorschau betrachtet. `accepted`, `hired`, unbekannte und fehlende Statuswerte bleiben geschützt.
 - Jede Retention-Mutation ist während 15.6e hard fail-closed gesperrt, auch bei `force=True`. `plan_linked_retention()` ist read-only und gibt niemals ein Löschrecht aus.
