@@ -39,6 +39,14 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 import pulse_db as db
 import pulse_paths
 import pulse_sqlite
+
+from pulse_shared.services.ultimate_calendar import (
+    RSVP_EVENT_KINDS,
+    RSVP_RESPONSES,
+    CalendarRsvpError,
+    PollError,
+    UltimateCalendarStore,
+)
 from pulse_tasks import spawn as spawn_task
 from pulse_safe_path import contained_file
 from pulse_safety import (
@@ -307,152 +315,31 @@ def cx():
     return c
 
 
-RSVP_EVENT_KINDS = frozenset({"event", "meeting", "training", "besprechung", "schulung"})
-RSVP_RESPONSES = frozenset({"going", "declined", "remove"})
-
-
-class CalendarRsvpError(Exception):
-    """Validation error for a calendar RSVP; ``status`` mirrors the dashboard's HTTP code."""
-
-    def __init__(self, status: int, message: str):
-        super().__init__(message)
-        self.status = status
-        self.message = message
+def _ultimate_calendar_store() -> UltimateCalendarStore:
+    """Build the service with the current runtime DB and clock providers."""
+    return UltimateCalendarStore(connect=cx, initialize=init_db, iso=iso, utcnow=utcnow)
 
 
 def set_calendar_rsvp(event_id, user_id, display_name, response, *, require_upcoming=False):
-    """Save, change or withdraw one person's RSVP. Shared by dashboard and Discord.
-
-    Only the caller's own row is written. Returns the event as a dict.
-    """
-    response = str(response or "").strip().casefold()
-    if response not in RSVP_RESPONSES:
-        raise CalendarRsvpError(400, "Ungültige Rückmeldung.")
-    user = str(user_id or "").strip()
-    if not user:
-        raise CalendarRsvpError(400, "Unbekannte Person.")
-    init_db()
-    with cx() as c:
-        event = c.execute(
-            "SELECT id,title,kind,start_at FROM ultimate_calendar WHERE id=?",
-            (str(event_id or ""),),
-        ).fetchone()
-        if not event:
-            raise CalendarRsvpError(404, "Termin nicht gefunden.")
-        if str(event["kind"] or "").strip().casefold() not in RSVP_EVENT_KINDS:
-            raise CalendarRsvpError(400, "Für diese Terminart ist keine Teilnehmerliste aktiviert.")
-        if require_upcoming and str(event["start_at"] or "") < iso():
-            raise CalendarRsvpError(400, "Der Termin hat bereits begonnen.")
-        if response == "remove":
-            c.execute(
-                "DELETE FROM ultimate_calendar_rsvps WHERE event_id=? AND user_id=?",
-                (event["id"], user),
-            )
-        else:
-            now = iso()
-            c.execute(
-                """
-                INSERT INTO ultimate_calendar_rsvps
-                    (event_id,user_id,display_name,response,created_at,updated_at)
-                VALUES(?,?,?,?,?,?)
-                ON CONFLICT(event_id,user_id) DO UPDATE SET
-                    display_name=excluded.display_name,
-                    response=excluded.response,
-                    updated_at=excluded.updated_at
-                """,
-                (event["id"], user, str(display_name or "Teammitglied")[:100], response, now, now),
-            )
-        return dict(event)
-
-
-class PollError(Exception):
-    """Validation error for a poll action; ``status`` mirrors the dashboard's HTTP code."""
-
-    def __init__(self, status: int, message: str):
-        super().__init__(message)
-        self.status = status
-        self.message = message
+    """Compatibility facade shared by the dashboard and Discord."""
+    return _ultimate_calendar_store().set_calendar_rsvp(
+        event_id, user_id, display_name, response, require_upcoming=require_upcoming
+    )
 
 
 def cast_poll_vote(poll_id, user_id, choices) -> list[int]:
-    """Save one person's vote (replaces their earlier one). Shared by the dashboard and the Discord poll cards.
-    Raises :class:`PollError`; returns the stored option indexes."""
-    init_db()
-    with cx() as c:
-        poll = c.execute("SELECT * FROM ultimate_polls WHERE id=? AND active=1", (str(poll_id),)).fetchone()
-    if not poll:
-        raise PollError(404, "Abstimmung nicht gefunden.")
-    if poll["ends_at"]:
-        try:
-            if datetime.fromisoformat(str(poll["ends_at"]).replace("Z", "+00:00")) <= utcnow():
-                with cx() as c:
-                    c.execute("UPDATE ultimate_polls SET active=0 WHERE id=?", (str(poll_id),))
-                raise PollError(410, "Diese Abstimmung ist bereits beendet.")
-        except ValueError:
-            pass
-    options = json.loads(poll["options_json"])
-    selected = sorted({int(x) for x in choices if str(x).isdigit() and int(x) < len(options)})
-    if not selected:
-        raise PollError(400, "Keine Option ausgewählt.")
-    if poll["poll_type"] == "single":
-        selected = selected[:1]
-    user = str(user_id)
-    with cx() as c:
-        c.execute("DELETE FROM ultimate_poll_votes WHERE poll_id=? AND user_id=?", (str(poll_id), user))
-        for idx in selected:
-            c.execute("INSERT INTO ultimate_poll_votes VALUES(?,?,?,?)", (str(poll_id), user, idx, iso()))
-    return selected
+    """Compatibility facade for the shared dashboard and Discord poll-vote rule."""
+    return _ultimate_calendar_store().cast_poll_vote(poll_id, user_id, choices)
 
 
 def list_upcoming_rsvp_events(query="", limit=25):
-    """Upcoming events that accept RSVPs, for Discord autocomplete. No attendee data."""
-    try:
-        bounded_limit = max(1, min(int(limit), 25))
-    except (TypeError, ValueError):
-        bounded_limit = 25
-    needle = str(query or "").strip().casefold()[:100]
-    init_db()
-    with cx() as c:
-        rows = c.execute(
-            "SELECT id,title,kind,start_at FROM ultimate_calendar WHERE start_at>=? ORDER BY start_at ASC LIMIT 200",
-            (iso(),),
-        ).fetchall()
-    result = []
-    for row in rows:
-        if str(row["kind"] or "").strip().casefold() not in RSVP_EVENT_KINDS:
-            continue
-        if needle and needle not in str(row["title"] or "").casefold():
-            continue
-        result.append(dict(row))
-        if len(result) >= bounded_limit:
-            break
-    return result
+    """Compatibility facade for Discord autocomplete."""
+    return _ultimate_calendar_store().list_upcoming_rsvp_events(query, limit)
 
 
 def list_user_calendar_rsvps(user_id, limit=10):
-    """Return only this user's upcoming calendar responses, never other attendees."""
-    user = str(user_id or "").strip()
-    if not user:
-        return []
-    try:
-        bounded_limit = max(1, min(int(limit), 20))
-    except (TypeError, ValueError):
-        bounded_limit = 10
-    init_db()
-    with cx() as connection:
-        rows = connection.execute(
-            """
-            SELECT event.id AS event_id, event.title, event.kind, event.start_at,
-                   event.location, rsvp.response
-            FROM ultimate_calendar_rsvps AS rsvp
-            INNER JOIN ultimate_calendar AS event ON event.id = rsvp.event_id
-            WHERE rsvp.user_id=? AND event.start_at>=?
-            ORDER BY event.start_at ASC
-            LIMIT ?
-            """,
-            (user, iso(), bounded_limit),
-        ).fetchall()
-        return [dict(row) for row in rows]
+    """Compatibility facade for private self-service views."""
+    return _ultimate_calendar_store().list_user_calendar_rsvps(user_id, limit)
 
 
 def init_db() -> None:
