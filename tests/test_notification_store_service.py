@@ -19,7 +19,7 @@ class NotificationStoreTests(unittest.TestCase):
         self.database = Path(temporary.name) / "inbox.db"
         self.ids = itertools.count(1)
         self.times = itertools.count(0)
-        origin = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
+        origin = datetime.now(timezone.utc)
 
         def now():
             return (origin + timedelta(seconds=next(self.times))).isoformat(timespec="seconds")
