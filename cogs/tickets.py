@@ -10,6 +10,7 @@ from pulse_embed_design import color as _pulse_color, is_modern
 from pulse_discord_style import edit_styled, embed_to_spec, is_v2, message_texts, send_styled, view_rows
 from pulse_embed_design import layout_from_spec
 import pulse_db as _pulse_db
+import pulse_policy
 from discord import app_commands
 from discord.ext import commands, tasks
 
@@ -955,7 +956,7 @@ async def escalate_overdue_ticket(bot, guild, ticket: dict, kind: str, minutes: 
             if notified >= ESCALATION_INBOX_LIMIT:
                 break
             perms, _ = webserver.compute_perms(guild, member_id, config)
-            if not (perms.get("can_manage_tickets") or perms.get("is_admin")):
+            if not pulse_policy.can(perms, "ticket.manage"):
                 continue
             _pulse_db.notify(
                 member_id, f"Ticket überfällig: {label}",
@@ -1047,7 +1048,7 @@ def choose_ticket_auto_assignee(guild, category_key: str):
             if not role_ids.intersection(member_role_ids):
                 continue
             perms, _ = webserver.compute_perms(guild, member.id, config)
-            if not (perms.get("can_manage_tickets") or perms.get("is_admin")):
+            if not pulse_policy.can(perms, "ticket.manage"):
                 continue
             candidates.append({
                 "id": member.id,

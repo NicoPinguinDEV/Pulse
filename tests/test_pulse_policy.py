@@ -80,6 +80,11 @@ class ParityWithExistingChecksTests(unittest.TestCase):
         for perms in self.combos():
             self.assertEqual(policy.allowed_case_kinds(perms), registry.allowed_kinds(perms), perms)
 
+    def test_ticket_manage_equals_existing_dashboard_and_cog_checks(self):
+        for perms in self.combos():
+            inline = bool(perms.get("can_manage_tickets") or perms.get("is_admin"))
+            self.assertEqual(policy.can(perms, "ticket.manage"), inline, perms)
+
     def test_moderation_view_equals_inline_route_check(self):
         # webserver.py /mod-cases/verlauf-style check: is_admin or can_moderate_kicks or can_moderate_bans
         for perms in self.combos():
