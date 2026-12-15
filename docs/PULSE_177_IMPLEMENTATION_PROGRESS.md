@@ -16,7 +16,7 @@ Die Grundbausteine sind vorhanden und teilweise integriert. Ein Modul oder eine 
 | F1 | Ereignisvertrag `pulse_events` und Legacy-Klassifizierung sind vorhanden; fachliche Aufrufer sind nicht vollständig vereinheitlicht. | #116, #122, #125 |
 | F2 | Inbox-Grenzen, sichere interne Links und `pulse_inbox_contract.deliver()` existieren; nicht jeder Legacy-Aufrufer nutzt die deduplizierte Domain-Zustellung. | #118, #119 |
 | F3 | `pulse_policy` zentralisiert die Zuordnung von Aktionen zu Rechten für neue und ausgewählte bestehende Aktionen; ältere Inline-Prüfungen bleiben bestehen. | #120 |
-| F4 | SSE und Cursor-Polling sind erreichbar. Der rechtegefilterte Listener läuft auf allen Seiten der gemeinsamen Dashboard-Shell. Unveränderte Ansichten aktualisieren sich nach einem Ereignis automatisch; bei geänderten Formularen wird das Neuladen blockiert und ein bewusster Refresh angeboten. Daten werden noch nicht per In-place-Widget-Update aktualisiert. | #70, #117 |
+| F4 | SSE und Cursor-Polling laufen mit serverseitigem Rechtefilter. Auf `/me` und dem zentralen Dashboard werden markierte Nur-Lese-Status-/Inbox-/Aktivitätsbereiche gezielt per DOM-Update ersetzt; andere Seiten behalten den sicheren Reload-Fallback. Geänderte Formulare und Navigationswechsel werden geschützt. Vollständige In-place-Abdeckung aller relevanten Bereiche fehlt noch. | #70, #117 |
 | F5 | Aktionskarten haben Besitzer-, Einmaligkeits-, Ablauf- und erneute Rechteprüfung; sie werden für bestimmte Ankündigungs-/Termin-/Umfrageabläufe genutzt. Ältere Bestätigungsansichten sind nicht alle ersetzt. | #121 |
 | F6–F8 | Zentrale Vorlagenverwaltung; Ticket-Schnellantworten, Ankündigungsformular und Bewerber-DM-Versand nutzen aktive Bibliotheksversionen. Bewerber-Editor synchronisiert neue Versionen; Legacy-Fallback bleibt. Moderationsgründe und Willkommens-/Abschiedstexte sind noch nicht durchgängig angebunden. | #123 |
 
@@ -50,7 +50,7 @@ Diese Zahlen sind historische Zwischenstände der damaligen Merge-Welle und nich
 ## Verbleibende Arbeit nach dem Re-Audit
 
 1. **#10 Mehrsprachigkeit:** weitere Bot-Antworten, Modals, Buttons und Dashboard-Texte vollständig über den Locale-Katalog führen.
-3. **#70/#117 Live-Synchronisierung:** Der globale Änderungshinweis ist ergänzt; als nächster Schritt müssen ausgewählte Datenansichten gezielt und konfliktfrei aktualisiert werden. Formulare mit ungespeicherten Eingaben dürfen dabei nicht überschrieben werden.
+3. **#70/#117 Live-Synchronisierung:** gezielte In-place-Aktualisierung ist für ausgewählte Nur-Lese-Bereiche auf `/me` und dem zentralen Dashboard umgesetzt. Weitere relevante Datenansichten müssen schrittweise markiert werden; Formulare mit ungespeicherten Eingaben und Navigationswechsel bleiben geschützt.
 4. **#123 Vorlagen:** Bewerber-DM-, Moderationsgrund- und Willkommens-/Abschied-Aufrufpfade schrittweise auf die gemeinsame Vorlagenbibliothek umstellen. Dabei Legacy-Fallback und Versionshistorie erhalten.
 
 ## Hinweise für die Weiterarbeit (Technik)
@@ -273,3 +273,12 @@ Interviews sind echte Objekte im bestehenden Team-Kalender `/calendar` (`pulse_d
 - Teammitglied-Parameter verwenden native `discord.Member`-Optionen von Discord; sie benötigen kein zusätzliches benutzerdefiniertes Autocomplete.
 - Der neue Verdrahtungstest prüft die dynamischen Felder und die nativen Mitgliederauswahlen. Bestehende Rechte-, Guild- und Verhaltenstests bleiben aktiv.
 - `docs/PULSE_FEATURE_AUDIT_177.md` zählt diesen Arbeitsbranch mit **173 fertig / 4 teilweise / 0 offen**. Die Main-Baseline bleibt bis zum Merge bei 172 / 5 / 0.
+
+
+## Nachtrag 2026-12-14 – gezielte Live-DOM-Updates
+
+- `pulse_live_refresh.py` lädt bei einem Event die aktuelle Shell-Antwort nach und ersetzt nur eindeutige `data-pulse-live-region`-Bereiche, wenn die Markierungen beider Dokumente übereinstimmen.
+- `/me`: Kennzahlen, Wochenübersicht, eigene Tickets, Status und Inbox.
+- Zentrales Dashboard: Kennzahlen, Dienststatus, Inbox und letzte Aktivitäten.
+- Formulare werden nicht automatisch ersetzt, wenn Eingaben geändert wurden. Ein Seitenwechsel während der Anfrage verwirft die Antwort. Nicht markierte Seitenbereiche behalten den bisherigen geschützten Reload-Fallback.
+- Die Features #70/#117 bleiben bis zur Ausweitung auf alle relevanten Dashboard-Bereiche auf **Teilweise**.
