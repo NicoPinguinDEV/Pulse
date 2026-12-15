@@ -36,12 +36,20 @@ class TranslateTests(unittest.TestCase):
 class WrapperTests(unittest.TestCase):
     def setUp(self):
         self.sent = []
+        self.sent_modals = []
 
         async def fake_send(response_self, content=None, *args, **kwargs):
             self.sent.append((content, kwargs))
+
+        async def fake_send_modal(response_self, modal, *args, **kwargs):
+            self.sent_modals.append(modal)
+
         patcher = patch.object(discord.InteractionResponse, "send_message", fake_send)
+        modal_patcher = patch.object(discord.InteractionResponse, "send_modal", fake_send_modal)
         patcher.start()
+        modal_patcher.start()
         self.addCleanup(patcher.stop)
+        self.addCleanup(modal_patcher.stop)
         i18n._installed = False
         self.addCleanup(setattr, i18n, "_installed", False)
         i18n.install_response_translation()
@@ -73,6 +81,39 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(self.sent[0], ("Ticket not found.", {}))
         self.assertEqual(self.sent[1][0], "Frei formulierter Text")
         self.assertEqual(self.sent[2], (None, {"embed": "E"}))
+
+    def test_static_modal_text_is_translated_but_custom_text_is_preserved(self):
+        modal = SimpleNamespace(
+            title="Moderationsentscheidung anfechten",
+            children=[
+                SimpleNamespace(
+                    label="Warum möchtest du Einspruch einlegen?",
+                    placeholder="Beschreibe sachlich, warum die Entscheidung geprüft werden sollte …",
+                ),
+                SimpleNamespace(label="Freie Eingabe des Nutzers", placeholder="Eigener Text"),
+            ],
+        )
+        with patch.object(i18n, "get_preference", return_value="auto"):
+            asyncio.run(self.response(locale="en-US").send_modal(modal))
+        self.assertEqual(len(self.sent_modals), 1)
+        self.assertEqual(modal.title, "Appeal a moderation decision")
+        self.assertEqual(modal.children[0].label, "Why do you want to appeal?")
+        self.assertEqual(
+            modal.children[0].placeholder,
+            "Briefly explain why the decision should be reviewed …",
+        )
+        self.assertEqual(modal.children[1].label, "Freie Eingabe des Nutzers")
+        self.assertEqual(modal.children[1].placeholder, "Eigener Text")
+
+    def test_german_preference_keeps_modal_text_unchanged(self):
+        modal = SimpleNamespace(
+            title="Moderationsentscheidung anfechten",
+            children=[SimpleNamespace(label="Warum möchtest du Einspruch einlegen?", placeholder=None)],
+        )
+        with patch.object(i18n, "get_preference", return_value="de"):
+            asyncio.run(self.response(locale="en-US").send_modal(modal))
+        self.assertEqual(modal.title, "Moderationsentscheidung anfechten")
+        self.assertEqual(modal.children[0].label, "Warum möchtest du Einspruch einlegen?")
 
     def test_a_failing_lookup_still_sends_the_original(self):
         with patch.object(i18n, "get_locale", side_effect=RuntimeError("db")):

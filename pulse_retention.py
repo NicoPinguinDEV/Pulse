@@ -33,7 +33,7 @@ KEPT_APPLICATION_STATES = OPEN_APPLICATION_STATES | {"hired", "accepted"}
 # cleanup, journaled rollback and a separately approved policy are implemented.
 RETENTION_MUTATIONS_ENABLED = False
 MAX_BACKUP_AGE = timedelta(days=2)
-EXPORT_ROW_LIMIT = 5000
+EXPORT_FETCH_BATCH_SIZE = 1000  # bounded SQLite fetches; the personal export has no row-count truncation
 _ID_COLUMNS = ("user_id", "member_id", "actor_id", "author_id", "target_id", "mod_id", "creator_id", "assignee_id",
                "claimed_by_id", "closed_by_id", "staff_id", "reporter_id", "discord_id",
                "applicant_id", "interviewer_id", "created_by_id", "approved_by_id", "requested_by_id",
@@ -348,7 +348,11 @@ def _quote_identifier(value: str) -> str:
 def _rows_for(
     path, uid: str, *, extra_values_by_table: dict[str, dict[str, set[str]]] | None = None
 ) -> tuple[dict, list[str]]:
-    """Return all matching rows and a per-table truncation list from one read-only DB."""
+    """Return every matching row from one read-only DB using bounded fetch batches.
+
+    The second return value stays in place for older callers, but complete exports no
+    longer apply a per-table row limit and therefore return an empty truncation list.
+    """
     out = {}
     truncated = []
     con = _read_only_connection(path)
@@ -374,13 +378,16 @@ def _rows_for(
                     params.extend(clean)
             if not clauses:
                 continue
-            rows = [dict(r) for r in con.execute(
-                f"SELECT DISTINCT * FROM {quoted_table} WHERE ({' OR '.join(clauses)}) LIMIT ?",
-                [*params, EXPORT_ROW_LIMIT + 1],
-            ).fetchall()]
-            if len(rows) > EXPORT_ROW_LIMIT:
-                truncated.append(str(table))
-                rows = rows[:EXPORT_ROW_LIMIT]
+            cursor = con.execute(
+                f"SELECT DISTINCT * FROM {quoted_table} WHERE ({' OR '.join(clauses)})",
+                params,
+            )
+            rows = []
+            while True:
+                batch = cursor.fetchmany(EXPORT_FETCH_BATCH_SIZE)
+                if not batch:
+                    break
+                rows.extend(dict(row) for row in batch)
             if rows:
                 out[str(table)] = rows
     finally:
@@ -509,14 +516,18 @@ def export_person(ws, discord_id: str) -> dict:
             if isinstance(entry, dict) and str(entry.get("id") or "") in audit_refs
         ],
         "databases": {},
-        "database_export_truncated": {},
+        "database_export_truncated": {},  # retained for older consumers; always empty in complete exports
+        "database_export_complete": True,
+        "database_export_errors": {},
+        "database_export_row_counts": {},
         "linked_recruiting_data": {
             "application_records": len(application_ids),
             "explicit_calendar_references": len(event_ids),
             "explicit_audit_references": len(audit_refs),
         },
         "notice": (
-            f"Höchstens {EXPORT_ROW_LIMIT} Zeilen je SQLite-Tabelle; gekürzte Tabellen werden separat ausgewiesen. "
+            "SQLite-Tabellen werden vollständig und in begrenzten Leseblöcken exportiert; es gibt kein Zeilenlimit. "
+            "Ein Datenbank-Lesefehler wird separat markiert und macht den Gesamtexport unvollständig. "
             "Interviewzeilen werden über applicant_id/interviewer_id und die eigenen application_id-Referenzen "
             "einbezogen. Kalendertermine werden über interview_event_id einbezogen; interne Ticketnotizen werden "
             "über die Ticket-ID dem Ticketinhaber zugeordnet. Legacy-Audit-Freitext wird "
@@ -565,10 +576,16 @@ def export_person(ws, discord_id: str) -> dict:
             rows, truncated = _rows_for(path, uid, extra_values_by_table=extras)
         except (sqlite3.Error, OSError) as exc:
             rows, truncated = {"_fehler": type(exc).__name__}, []
+            result["database_export_complete"] = False
+            result["database_export_errors"][name] = type(exc).__name__
         if rows:
             result["databases"][name] = rows
-        if truncated:
+        if truncated:  # compatibility field; _rows_for no longer truncates
             result["database_export_truncated"][name] = truncated
+        if isinstance(rows, dict) and "_fehler" not in rows:
+            result["database_export_row_counts"][name] = {
+                table: len(table_rows) for table, table_rows in rows.items()
+            }
 
     ai_cases = ws.load_json(
         os.getenv("PULSE_AI_MODERATION_CASES_FILE", str(Path(ws.DATA_DIR) / "ai_moderation_cases.json")), {}
