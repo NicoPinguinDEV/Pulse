@@ -13,6 +13,7 @@ garbage collection (a leak somewhere). Counting is a few integer updates.
 import sqlite3
 import threading
 from pathlib import Path
+from typing import Any
 
 _STATS_LOCK = threading.Lock()
 _STATS = {"open": 0, "peak": 0, "opened_total": 0, "closed_by_gc": 0}
@@ -58,7 +59,9 @@ class ClosingConnection(sqlite3.Connection):
             pass
 
 
-def connect(path, timeout: float = 5.0, *, row_factory=sqlite3.Row, **kwargs) -> ClosingConnection:
+def connect(
+    path: str | Path, timeout: float = 5.0, *, row_factory: Any = sqlite3.Row, **kwargs: Any
+) -> ClosingConnection:
     """Open a tracked connection, preserving sqlite3.Row by default.
 
     ``row_factory=None`` is available for legacy adapters whose public contract
@@ -70,7 +73,7 @@ def connect(path, timeout: float = 5.0, *, row_factory=sqlite3.Row, **kwargs) ->
     return conn
 
 
-def connect_readonly(path, timeout: float = 5.0, **kwargs) -> ClosingConnection:
+def connect_readonly(path: str | Path, timeout: float = 5.0, **kwargs: Any) -> ClosingConnection:
     """Open an existing SQLite database without ever creating a missing file."""
     uri = f"{Path(path).expanduser().resolve().as_uri()}?mode=ro"
     conn = sqlite3.connect(
@@ -80,6 +83,6 @@ def connect_readonly(path, timeout: float = 5.0, **kwargs) -> ClosingConnection:
     return conn
 
 
-def connection_stats() -> dict:
+def connection_stats() -> dict[str, int]:
     with _STATS_LOCK:
         return dict(_STATS)
