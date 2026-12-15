@@ -3,6 +3,7 @@
 Pulse ist eine Discord-Teamverwaltung mit Web-Dashboard für Moderation, Dienstzeit, Activity Checks, Tickets, Recruiting, Aufgaben, Schulungen und Audit-Funktionen.
 
 **Entwicklungsplanung:** [Pulse Roadmap 2.0](docs/PULSE_ROADMAP_2_0.md) – strategische Entwicklungsphasen, Prioritäten und Abnahmekriterien.
+**Technische Architektur:** [Architektur und Refactoring-Leitlinien](docs/ARCHITECTURE.md) – Schichten, Abhängigkeitsregeln und sichere Migrationsstrategie.
 
 ## Kernfunktionen
 
