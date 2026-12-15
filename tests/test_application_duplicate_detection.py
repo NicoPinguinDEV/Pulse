@@ -159,14 +159,14 @@ class DuplicateHintIntegrationContractTests(unittest.TestCase):
         detail_page = functions["application_page"]
         for page in (list_page, detail_page):
             self.assertIn("webserver.can_review_applications(ctx)", page)
-            self.assertIn("pulse_application_duplicates", page)
+            self.assertIn("pulse_shared.utils.application_duplicates", page)
             self.assertLess(
                 page.index("webserver.can_review_applications(ctx)"),
                 page.index("render_duplicate_notice"),
             )
 
     def test_matcher_does_not_change_application_files_or_decisions(self):
-        source = (ROOT / "pulse_application_duplicates.py").read_text(encoding="utf-8")
+        source = (ROOT / "pulse_shared/utils/application_duplicates.py").read_text(encoding="utf-8")
         self.assertNotIn("save_json", source)
         self.assertNotIn("delete_application", source)
         self.assertNotIn('["status"] =', source)

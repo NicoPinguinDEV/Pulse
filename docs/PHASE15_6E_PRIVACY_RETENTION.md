@@ -29,7 +29,8 @@ Die bestehende Fristkonfiguration (183 Tage Bewerbungen / 730 Tage Audit) wird n
 - `suite_audit` wird zusätzlich über `target_id = application_id` der eigenen Bewerbungen einbezogen.
 - `pulse.db.calendar_events` wird über die explizit gespeicherten `interview_event_id`-Referenzen einbezogen; eine Suche in Titel oder Beschreibung findet nicht statt.
 - Explizite `audit_ref`-Verweise aus Bewerbungshistorie und `team_data.json.employment_event` werden auf `audit_logs.json.id` aufgelöst.
-- Der Zeilenhöchstwert von 5.000 je SQLite-Tabelle wird nicht mehr still verborgen: gekürzte Tabellen werden in `database_export_truncated` aufgeführt.
+- SQLite-Tabellen werden vollständig exportiert. Die Abfragen lesen in begrenzten Blöcken (`EXPORT_FETCH_BATCH_SIZE`), schneiden aber keine Treffer nach einer festen Zeilenzahl ab. `database_export_truncated` bleibt aus Kompatibilitätsgründen vorhanden und ist bei vollständigen Exports leer.
+- `database_export_complete`, `database_export_errors` und `database_export_row_counts` machen Lesefehler und die Anzahl exportierter Zeilen explizit. Ein nicht lesbarer Datenbank-Speicher darf nicht als vollständiger Export bestätigt werden.
 
 Der Export bleibt read-only. Er verwendet keine Textsuche in Interviewnotizen, Auditdetails, Motivationen oder anderen Freitextfeldern. Solche Suchen könnten falsche Treffer oder fremde personenbezogene Daten in einen Export aufnehmen.
 
@@ -99,7 +100,7 @@ Neue bzw. erweiterte synthetische Regressionstests prüfen:
 - Export von Kalenderereignissen über `interview_event_id`;
 - Einbezug von `suite_audit`-Zielen und expliziten Audit-Referenzen;
 - keine automatische Zuordnung über unstrukturierten Freitext;
-- sichtbare Exportkürzung bei mehr als 5.000 Zeilen;
+- vollständiger Export von mehr als 5.000 Zeilen über mehrere begrenzte SQLite-Fetch-Batches;
 - Schutz von `in_review`, `accepted`, `hired`, unbekannten und fehlenden Statuswerten;
 - Fail-Closed der Retention auch bei aktivierter Einstellung;
 - read-only Linked-Retention-Preview ohne Änderung an JSON- oder SQLite-Dateien;
