@@ -11,7 +11,7 @@ from collections.abc import Callable
 from typing import Any
 
 
-_TASK_ORDER = (
+_TASK_ORDER: str = (
     "CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 "
     "WHEN 'normal' THEN 2 ELSE 3 END, due_at IS NULL, due_at, created_at DESC"
 )
@@ -43,7 +43,7 @@ class TaskStore:
         creator_name,
         priority="normal",
         due_at=None,
-    ):
+    ) -> str:
         with self._connect() as db:
             task_id = self._make_id("task")
             now = self._now()
@@ -68,7 +68,7 @@ class TaskStore:
             )
             return task_id
 
-    def list_tasks(self, status=None, assignee_id=None, limit=200, include_archived=False):
+    def list_tasks(self, status=None, assignee_id=None, limit=200, include_archived=False) -> list[dict[str, Any]]:
         with self._connect() as db:
             sql = "SELECT * FROM tasks WHERE 1=1"
             args = []
@@ -84,7 +84,7 @@ class TaskStore:
             args.append(max(1, min(int(limit), 1000)))
             return [dict(row) for row in db.execute(sql, args).fetchall()]
 
-    def task_totals_by_assignee(self, limit_per_assignee=1000, assignee_ids=None) -> dict:
+    def task_totals_by_assignee(self, limit_per_assignee=1000, assignee_ids=None) -> dict[str, tuple[int, int]]:
         """Return capped per-assignee task totals in one query."""
         selected = None if assignee_ids is None else list(dict.fromkeys(str(value) for value in assignee_ids))
         if selected == []:
@@ -106,7 +106,7 @@ class TaskStore:
             ).fetchall()
         return {str(row[0]): (int(row[1]), int(row[2] or 0)) for row in rows}
 
-    def auto_distribute_unassigned_tasks(self, candidates, actor_id, actor_name, limit=100):
+    def auto_distribute_unassigned_tasks(self, candidates, actor_id, actor_name, limit=100) -> list[dict[str, str]]:
         """Assign unowned active tasks to the least-loaded eligible team members atomically.
 
         Existing task ownership is never changed. Current open task and claimed-ticket loads
@@ -209,7 +209,7 @@ class TaskStore:
                 )
             return assignments
 
-    def get_task(self, task_id):
+    def get_task(self, task_id) -> dict[str, Any] | None:
         with self._connect() as db:
             row = db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
             return dict(row) if row else None
@@ -225,7 +225,7 @@ class TaskStore:
         actor_id=None,
         actor_name=None,
         note="",
-    ):
+    ) -> bool:
         with self._connect() as db:
             current = db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
             if not current:
@@ -276,7 +276,7 @@ class TaskStore:
                 )
             return True
 
-    def task_history(self, task_id, limit=100):
+    def task_history(self, task_id, limit=100) -> list[dict[str, Any]]:
         with self._connect() as db:
             return [
                 dict(row)
