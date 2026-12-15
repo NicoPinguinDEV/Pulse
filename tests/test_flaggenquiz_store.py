@@ -20,7 +20,8 @@ class FlaggenQuizPersistenceTests(unittest.TestCase):
         self.addCleanup(self.database_patch.stop)
 
     def test_existing_legacy_schema_is_extended_without_losing_config(self):
-        with sqlite3.connect(self.database) as connection:
+        connection = sqlite3.connect(self.database)
+        try:
             connection.execute(
                 "CREATE TABLE quiz_config (guild_id INTEGER PRIMARY KEY, channel_id INTEGER)"
             )
@@ -28,6 +29,9 @@ class FlaggenQuizPersistenceTests(unittest.TestCase):
                 "INSERT INTO quiz_config (guild_id, channel_id) VALUES (?, ?)",
                 (123, 456),
             )
+            connection.commit()
+        finally:
+            connection.close()
 
         flaggenquiz.init_db()
 
