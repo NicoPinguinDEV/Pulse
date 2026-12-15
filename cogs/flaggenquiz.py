@@ -1,6 +1,5 @@
 import asyncio
 import random
-import sqlite3
 import pulse_sqlite
 import discord
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
