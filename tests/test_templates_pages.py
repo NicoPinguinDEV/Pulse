@@ -117,10 +117,11 @@ class IntegrationTests(PageBase):
             any(row["id"] == legacy["id"] for row in legacy_rows),
             f"Die Legacy-Moderationsvorlage wurde nicht gespeichert: {legacy_rows!r}",
         )
-        imported = templates.import_legacy(
-            ADMIN, self.guild_id, "1", "Ann", kinds=("moderation_reason",)
-        )
-        self.assertEqual(imported["created"], 1, f"Moderationsvorlage nicht importiert: {imported!r}")
+        import pulse_ticket_extras
+        pulse_ticket_extras.save_replies({
+            "Support": "Legacy-Begrüßung | Hallo {user}, hier ist dein Support-Team."
+        })
+        self.assertTrue(pulse_ticket_extras.load_replies().get("Support"))
         with self.as_user(TICKETER):
             self.assertEqual(self.post("/vorlagen/import").status_code, 403)
         with self.as_user(ADMIN):
@@ -128,7 +129,11 @@ class IntegrationTests(PageBase):
             self.assertEqual(self.post("/vorlagen/import").status_code, 303)       # idempotent
         kinds = {t["kind"] for t in templates.list_templates(ADMIN, self.guild_id)}
         self.assertTrue(kinds <= {"application_dm", "ticket_reply", "moderation_reason", "welcome", "leave"})
-        self.assertTrue({"application_dm", "ticket_reply", "moderation_reason", "welcome", "leave"} <= kinds)
+        expected = {"application_dm", "ticket_reply", "moderation_reason", "welcome", "leave"}
+        self.assertTrue(
+            expected <= kinds,
+            f"Legacy-Import unvollständig; fehlend: {sorted(expected - kinds)!r}; vorhanden: {sorted(kinds)!r}",
+        )
 
     def test_backup_tables_and_help(self):
         import pulse_help
