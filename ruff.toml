@@ -142,6 +142,7 @@ include = [
     "pulse_sqlite.py",
     "tests/test_sqlite_closing.py",
     "tests/test_sqlite_architecture.py",
+    "tests/test_architecture_boundaries.py",
     "tests/test_flaggenquiz_store.py",
     "pulse_activity_utils.py",
     "pulse_cockpit_utils.py",
