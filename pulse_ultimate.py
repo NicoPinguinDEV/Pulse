@@ -39,6 +39,14 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 import pulse_db as db
 import pulse_paths
 import pulse_sqlite
+
+from pulse_shared.services.ultimate_calendar import (
+    RSVP_EVENT_KINDS,
+    RSVP_RESPONSES,
+    CalendarRsvpError,
+    PollError,
+    UltimateCalendarStore,
+)
 from pulse_tasks import spawn as spawn_task
 from pulse_safe_path import contained_file
 from pulse_safety import (
@@ -305,15 +313,6 @@ def cx():
     c = pulse_sqlite.connect(ultimate_db(), timeout=3)
     c.execute("PRAGMA busy_timeout=3000")
     return c
-
-
-from pulse_shared.services.ultimate_calendar import (
-    RSVP_EVENT_KINDS,
-    RSVP_RESPONSES,
-    CalendarRsvpError,
-    PollError,
-    UltimateCalendarStore,
-)
 
 
 def _ultimate_calendar_store() -> UltimateCalendarStore:
