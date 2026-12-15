@@ -97,7 +97,7 @@ class UltimateCalendarStoreServiceTests(unittest.TestCase):
 
     def test_rsvp_upsert_removal_and_private_listing(self):
         self.add_event("event-1")
-        self.add_event("event-2", title="Besprechung")
+        self.add_event("event-2", title="Besprechung", starts_at=self.now + timedelta(days=2))
         self.add_event("deadline", kind="deadline")
         self.store.set_calendar_rsvp("event-1", "42", "Muster", "going")
         self.store.set_calendar_rsvp("event-1", "42", "Muster Neu", "declined")
@@ -120,7 +120,7 @@ class UltimateCalendarStoreServiceTests(unittest.TestCase):
             ["event-1", "event-2"],
         )
         self.assertEqual(self.store.list_upcoming_rsvp_events("besprech"), [
-            {"id": "event-2", "title": "Besprechung", "kind": "event", "start_at": (self.now + timedelta(days=1)).isoformat(timespec="seconds")}
+            {"id": "event-2", "title": "Besprechung", "kind": "event", "start_at": (self.now + timedelta(days=2)).isoformat(timespec="seconds")}
         ])
 
         self.store.set_calendar_rsvp("event-1", "42", "Muster Neu", "remove")
