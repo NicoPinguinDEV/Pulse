@@ -946,7 +946,7 @@ def mark_notifications_read(user_id, nid=None):
 
 # Task persistence lives in an integration-free service. These wrappers preserve the
 # established pulse_db API while binding the current database path, ID generator and clock.
-_TASK_ORDER = "CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, due_at IS NULL, due_at, created_at DESC"
+_TASK_ORDER = TaskStore.TASK_ORDER
 
 
 def _task_store() -> TaskStore:
