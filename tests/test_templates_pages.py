@@ -3,6 +3,7 @@ import unittest
 
 import pulse_db
 import pulse_templates as templates
+import pulse_mod_reason_templates
 from tests.fakes import FakeMember
 from tests.test_wiki_plus import Base as WikiBase
 
@@ -106,13 +107,33 @@ class IntegrationTests(PageBase):
         self.assertNotIn("Vorlage verwenden", html)
 
     def test_admin_import_copies_legacy_texts_once(self):
+        legacy = pulse_mod_reason_templates.create_template(
+            self.guild_id, "warn", "Legacy-Verwarnung", "Wiederholte Beleidigungen.", "1", "Ann"
+        )
+        legacy_rows = pulse_mod_reason_templates.list_templates(
+            self.guild_id, include_archived=False, include_central=False
+        )
+        self.assertTrue(
+            any(row["id"] == legacy["id"] for row in legacy_rows),
+            f"Die Legacy-Moderationsvorlage wurde nicht gespeichert: {legacy_rows!r}",
+        )
+        import pulse_ticket_extras
+        pulse_ticket_extras.save_replies({
+            "Support": "Legacy-Begrüßung | Hallo {user}, hier ist dein Support-Team."
+        })
+        self.assertTrue(pulse_ticket_extras.load_replies().get("Support"))
         with self.as_user(TICKETER):
             self.assertEqual(self.post("/vorlagen/import").status_code, 403)
         with self.as_user(ADMIN):
             self.assertEqual(self.post("/vorlagen/import").status_code, 303)
             self.assertEqual(self.post("/vorlagen/import").status_code, 303)       # idempotent
         kinds = {t["kind"] for t in templates.list_templates(ADMIN, self.guild_id)}
-        self.assertTrue(kinds <= {"application_dm", "ticket_reply"})
+        self.assertTrue(kinds <= {"application_dm", "ticket_reply", "moderation_reason", "welcome", "leave"})
+        expected = {"application_dm", "ticket_reply", "moderation_reason", "welcome", "leave"}
+        self.assertTrue(
+            expected <= kinds,
+            f"Legacy-Import unvollständig; fehlend: {sorted(expected - kinds)!r}; vorhanden: {sorted(kinds)!r}",
+        )
 
     def test_backup_tables_and_help(self):
         import pulse_help

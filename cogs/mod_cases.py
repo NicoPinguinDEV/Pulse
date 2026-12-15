@@ -274,7 +274,12 @@ class ModCases(commands.GroupCog, group_name="mod", group_description="Bürger-M
         if not await self._check(interaction, "warn", mitglied):
             return
         try:
-            grund, template_id, template_version = mrt.resolve_reason(interaction.guild.id, "warn", grund)
+            grund, template_id, template_version = mrt.resolve_reason(
+                interaction.guild.id,
+                "warn",
+                grund,
+                values={"user": mitglied.display_name, "aktion": mc.ACTIONS["warn"]},
+            )
         except ValueError as exc:
             await interaction.response.send_message("❌ " + str(exc), ephemeral=True)
             return
@@ -296,7 +301,12 @@ class ModCases(commands.GroupCog, group_name="mod", group_description="Bürger-M
         if not await self._check(interaction, "timeout", mitglied):
             return
         try:
-            grund, template_id, template_version = mrt.resolve_reason(interaction.guild.id, "timeout", grund)
+            grund, template_id, template_version = mrt.resolve_reason(
+                interaction.guild.id,
+                "timeout",
+                grund,
+                values={"user": mitglied.display_name, "aktion": mc.ACTIONS["timeout"]},
+            )
         except ValueError as exc:
             await interaction.response.send_message("❌ " + str(exc), ephemeral=True)
             return
@@ -337,7 +347,12 @@ class ModCases(commands.GroupCog, group_name="mod", group_description="Bürger-M
         if not await self._check(interaction, "kick", mitglied):
             return
         try:
-            grund, template_id, template_version = mrt.resolve_reason(interaction.guild.id, "kick", grund)
+            grund, template_id, template_version = mrt.resolve_reason(
+                interaction.guild.id,
+                "kick",
+                grund,
+                values={"user": mitglied.display_name, "aktion": mc.ACTIONS["kick"]},
+            )
         except ValueError as exc:
             await interaction.response.send_message("❌ " + str(exc), ephemeral=True)
             return
@@ -354,7 +369,12 @@ class ModCases(commands.GroupCog, group_name="mod", group_description="Bürger-M
         if not await self._check(interaction, "ban", mitglied):
             return
         try:
-            grund, template_id, template_version = mrt.resolve_reason(interaction.guild.id, "ban", grund)
+            grund, template_id, template_version = mrt.resolve_reason(
+                interaction.guild.id,
+                "ban",
+                grund,
+                values={"user": mitglied.display_name, "aktion": mc.ACTIONS["ban"]},
+            )
         except ValueError as exc:
             await interaction.response.send_message("❌ " + str(exc), ephemeral=True)
             return
@@ -416,7 +436,7 @@ class ModCases(commands.GroupCog, group_name="mod", group_description="Bürger-M
         ]
         body = "\n".join(lines) if lines else "Für diese Auswahl sind noch keine aktiven Vorlagen vorhanden."
         await interaction.response.send_message(
-            "📚 **Moderations-Begründungsvorlagen**\n" + body,
+            "📚 **Moderations-Begründungsvorlagen**\n" + body + "\nVorlagen werden zentral in der `/vorlagen`-Bibliothek gespeichert.",
             ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -439,10 +459,19 @@ class ModCases(commands.GroupCog, group_name="mod", group_description="Bürger-M
         if not await self._require_template_admin(interaction):
             return
         try:
-            item = mrt.create_template(
-                interaction.guild.id, aktion.value, titel, text,
-                interaction.user.id, interaction.user.display_name,
+            import pulse_templates
+
+            created = pulse_templates.create(
+                {"is_admin": True},
+                interaction.guild.id,
+                "moderation_reason",
+                aktion.value,
+                titel,
+                text,
+                interaction.user.id,
+                interaction.user.display_name,
             )
+            item = mrt.get_template(interaction.guild.id, created["id"], created["version"])
         except ValueError as exc:
             await interaction.response.send_message("❌ " + str(exc), ephemeral=True)
             return

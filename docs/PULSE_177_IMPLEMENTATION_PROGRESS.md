@@ -3,9 +3,9 @@
 Re-Audit der 177 Funktionsanforderungen. Maßgeblich ist der Einzelstatus in `docs/PULSE_FEATURE_AUDIT_177.md`.
 Regeln: kleine Blöcke, je Block ein Feature-Branch ab `main`, Verhaltenstests, Rechte-/Datenschutzprüfung, PR und CI. Keine Produktivdaten, Discord-Server oder VPS-Aktionen im Rahmen dieser Arbeit.
 
-## Stand 2026-12-14 (Feature-Branch): 173 fertig / 4 teilweise / 0 offen
+## Stand 2026-12-15 (Feature-Branch): 174 fertig / 3 teilweise / 0 offen
 
-Die 177 Funktionen sind im Repository vorhanden; auf dem aktuellen Arbeitsbranch erfüllen **173** die beschriebene Kernanforderung, **4** bleiben teilweise (#10, #70, #117, #123). Issue #4 ist durch dynamische Vorschläge für Tickets, Kategorien/Prioritäten, Fälle und Aufgaben sowie native Discord-Mitgliederauswahl abgedeckt; die Command-Verdrahtung wird in `tests/test_bot_menu_autocomplete.py` geprüft. Der Zähler wird aus den Einzelzeilen mit `python tools/audit_counts.py` berechnet und durch `tests/test_feature_audit_counts.py` geprüft. Dieser Arbeitsbranch ergänzt den globalen Live-Listener mit SSE-/Polling-Rückfall (#70/#117): unveränderte Ansichten aktualisieren sich nach Ereignissen automatisch, geänderte Formulare werden geschützt und erhalten den bewussten Refresh-Hinweis. Ein echtes In-place-Update einzelner Widgets fehlt noch. Die Trainingskomponente (#94) und Bewerber-DM-Aufrufpfade (#123) wurden ebenfalls ergänzt. Die Änderungen liegen im offenen PR; eine Produktivabnahme auf dem VPS steht aus. Keine Live-Discord-Aktion, Produktivdatenänderung oder VPS-Änderung wurde vorgenommen.
+Die 177 Funktionen sind im Repository vorhanden; auf dem konsolidierten Feature-Branch erfüllen **174** die beschriebene Kernanforderung, **3** bleiben teilweise (#10, #70, #117). #4 ist durch die bereits auf `main` integrierte Autocomplete-Abdeckung vollständig. #123 ist mit der zentralen Vorlagenbibliothek für Bewerber, Tickets, Ankündigungen, Moderation und Welcome/Leave vollständig verbunden. #330 ergänzt gezielte Live-DOM-Updates ausgewählter Nur-Lese-Bereiche; #331 lokalisiert bekannte statische Modal-Texte mit exakten Übersetzungen. Der Zähler wird aus den Einzelzeilen mit `python tools/audit_counts.py` berechnet und durch `tests/test_feature_audit_counts.py` geprüft. Keine Live-Discord-Aktion, Produktivdatenänderung oder VPS-Änderung wurde vorgenommen.
 
 ## Block F – Zentrale Integration (Re-Audit)
 
@@ -26,8 +26,8 @@ Baseline ist `main` @ `47e08485` vom 14.12.2026. Die folgende Statussumme trennt
 
 | Status | Anzahl |
 |---|---:|
-| Fertig | 172 (173 mit aktuellem Feature-Branch) |
-| Teilweise | 5 (4 mit aktuellem Feature-Branch) |
+| Fertig | 173 (174 mit konsolidiertem Branch) |
+| Teilweise | 4 (3 mit konsolidiertem Branch) |
 | Offen | 0 |
 
 ### Historischer Verlauf der Umsetzungswellen vom 13.11.2026
@@ -49,9 +49,8 @@ Diese Zahlen sind historische Zwischenstände der damaligen Merge-Welle und nich
 
 ## Verbleibende Arbeit nach dem Re-Audit
 
-1. **#10 Mehrsprachigkeit:** weitere Bot-Antworten, Buttons und Dashboard-Texte über den Locale-Katalog führen. Bekannte statische Modal-Titel, TextInput-Beschriftungen und Platzhalter werden bereits mit exakten Übersetzungen lokalisiert; freie Eingaben und administrativ konfigurierte Formulartitel bleiben unverändert.
-3. **#70/#117 Live-Synchronisierung:** gezielte In-place-Aktualisierung ist für ausgewählte Nur-Lese-Bereiche auf `/me` und dem zentralen Dashboard umgesetzt. Weitere relevante Datenansichten müssen schrittweise markiert werden; Formulare mit ungespeicherten Eingaben und Navigationswechsel bleiben geschützt.
-4. **#123 Vorlagen:** Bewerber-DM-, Moderationsgrund- und Willkommens-/Abschied-Aufrufpfade schrittweise auf die gemeinsame Vorlagenbibliothek umstellen. Dabei Legacy-Fallback und Versionshistorie erhalten.
+1. **#10 Mehrsprachigkeit:** Bekannte statische Modal-Titel, TextInput-Beschriftungen und Platzhalter werden bereits lokalisiert. Weitere Bot-Antworten, Buttons und Dashboard-Texte müssen schrittweise über den Locale-Katalog geführt werden.
+2. **#70/#117 Live-Synchronisierung:** gezielte In-place-Aktualisierung ist für ausgewählte Nur-Lese-Bereiche auf `/me` und dem zentralen Dashboard umgesetzt. Weitere relevante Ansichten müssen schrittweise markiert werden; ungespeicherte Formulare und Navigationswechsel bleiben geschützt.
 
 ## Hinweise für die Weiterarbeit (Technik)
 
@@ -290,3 +289,12 @@ Interviews sind echte Objekte im bestehenden Team-Kalender `/calendar` (`pulse_d
 - Die Übersetzung verwendet nur exakte Einträge aus `COMMON_EN`; unbekannte oder administrativ konfigurierte Texte und freie Nutzereingaben bleiben unverändert.
 - Tests decken englische und deutsche Nutzerpräferenzen sowie die unveränderte Behandlung freier Texte ab.
 - #10 bleibt teilweise: weitere Antworten, Buttons und Dashboard-Texte müssen noch über den Locale-Katalog laufen.
+
+
+## Nachtrag 2026-12-15 – Issue #123: zentrale Vorlagenbibliothek vollständig angebunden
+
+- `/vorlagen` verwaltet zusätzlich Moderationsgründe (`warn`, `timeout`, `kick`, `ban`) sowie `welcome` und `leave` mit getrennten Bereichen `title`/`message`.
+- Moderationsauswahl kombiniert vorhandene MRT-Legacy-Einträge mit zentralen TPL-Versionen. Alte MRT-IDs und gespeicherte Fallakten bleiben unverändert; die bestehenden Discord-Rechteprüfungen bleiben maßgeblich.
+- Die Welcome/Leave-Adminseite synchronisiert beim Speichern neue zentrale Versionen. Join-/Leave-Events verwenden den aktiven zentralen Text; bei Bibliotheksfehlern greift der Legacy-Fallback. Manuell archivierte Bibliothekseinträge werden nicht aus alten Settings reaktiviert.
+- `/teamannounce` hat eine optionale, versionsgebundene zentrale Vorlagenauswahl; Freitext, Vorschau, Bestätigung und Veröffentlichung bleiben im bestehenden Ablauf.
+- Import, Version, Archiv, Rechte, Guild-Grenzen, Legacy-ID-Erhalt und Fallbacks sind durch Regressionstests abgedeckt. Keine Legacy-Datenbank oder Produktionsdaten wurden migriert oder gelöscht.

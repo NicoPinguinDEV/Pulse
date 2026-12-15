@@ -15,7 +15,7 @@ from discord.ext import commands
 
 import pulse_db
 from pulse_embed_design import is_modern, layout_from_spec, to_discord_embed
-from pulse_welcome import SETTING_KEY, build_member_message, normalize_settings
+from pulse_welcome import SETTING_KEY, apply_library_templates, build_member_message, normalize_settings
 
 DEDUPE_SECONDS = 60
 MAX_DEDUPE_ENTRIES = 500
@@ -113,6 +113,7 @@ class WelcomeLeave(commands.Cog):
         try:
             raw = await asyncio.to_thread(pulse_db.get_setting, SETTING_KEY, {})
             settings = normalize_settings(raw)
+            settings = apply_library_templates(settings, guild.id)
             if self.base_dir is None:
                 import webserver
                 self.base_dir = str(webserver.DATA_DIR)

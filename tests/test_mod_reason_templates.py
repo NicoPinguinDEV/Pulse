@@ -122,6 +122,191 @@ class VersionedReasonTemplateTests(unittest.TestCase):
             )
         self.assertEqual(templates.list_templates(1, "ban")[0]["id"], ban_template["id"])
 
+    def test_central_library_templates_are_visible_and_resolve_without_migrating_legacy_ids(self):
+        import pulse_templates
+
+        central = pulse_templates.create(
+            {"is_admin": True},
+            1,
+            "moderation_reason",
+            "warn",
+            "Zentrale Verwarnung",
+            "{user} erhält eine {aktion}.",
+            self.actor.id,
+            self.actor.display_name,
+        )
+        self.assertEqual(central["id"][:4], "TPL-")
+        combined = templates.list_templates(1, "warn")
+        self.assertIn(central["id"], [item["id"] for item in combined])
+        self.assertEqual(
+            [item["id"] for item in templates.list_templates(1, "warn", include_central=False)],
+            [],
+        )
+        token = templates.selection_token(central["id"], 1)
+        reason, template_id, version = templates.resolve_reason(
+            1,
+            "warn",
+            token,
+            values={"user": "Max", "aktion": "Verwarnung"},
+        )
+        self.assertEqual(reason, "Max erhält eine Verwarnung.")
+        self.assertEqual((template_id, version), (central["id"], 1))
+        with self.assertRaises(ValueError):
+            templates.resolve_reason(1, "ban", token, values={"user": "Max", "aktion": "Ban"})
+        self.assertTrue(pulse_templates.archive({"is_admin": True}, 1, central["id"], "900", "Leitung"))
+        with self.assertRaises(ValueError):
+            templates.resolve_reason(1, "warn", token, values={"user": "Max", "aktion": "Verwarnung"})
+        # The existing MRT store and its IDs remain untouched.
+        legacy = templates.create_template(1, "warn", "Legacy", "Ein bisheriger Begründungstext.", 100, "Leitung")
+        self.assertEqual(templates.get_template(1, legacy["id"])["id"], legacy["id"])
+
+    def test_legacy_moderation_editor_wrappers_write_and_archive_central_tpl_versions(self):
+        import pulse_templates
+
+        item = pulse_templates.create(
+            {"is_admin": True},
+            1,
+            "moderation_reason",
+            "warn",
+            "Vorher",
+            "{user} erhält {aktion}.",
+            self.actor.id,
+            self.actor.display_name,
+        )
+        updated = templates.update_template(
+            1,
+            item["id"],
+            "Aktualisiert",
+            "{user} erhält {aktion} nach erneuter Prüfung.",
+            self.actor.id,
+            self.actor.display_name,
+        )
+        self.assertEqual(updated["id"], item["id"])
+        self.assertEqual(updated["title"], "Aktualisiert")
+        self.assertEqual(updated["version"], 2)
+        versions = templates.list_versions(1, item["id"])
+        self.assertEqual([row["version"] for row in versions], [2, 1])
+        self.assertTrue(templates.archive_template(1, item["id"], self.actor.id, self.actor.display_name))
+        self.assertEqual(templates.list_templates(1, "warn"), [])
+        self.assertTrue(templates.get_template(1, item["id"])["archived_at"])
+
+    def test_tpl_case_references_remain_readable_through_the_legacy_case_reader(self):
+        import pulse_templates
+
+        item = pulse_templates.create(
+            {"is_admin": True},
+            1,
+            "moderation_reason",
+            "warn",
+            "Zentrale Begründung",
+            "{user} erhält {aktion} aufgrund eines nachvollziehbaren Regelverstoßes.",
+            self.actor.id,
+            self.actor.display_name,
+        )
+        # Existing case storage keeps the same (id, version) fields for MRT and TPL.
+        target = SimpleNamespace(id=200, display_name="Betroffene Person")
+        case = pulse_mod_cases.create_case(
+            1,
+            target,
+            "warn",
+            "Betroffene Person erhält Verwarnung aufgrund eines nachvollziehbaren Regelverstoßes.",
+            "",
+            None,
+            self.actor,
+            reason_template_id=item["id"],
+            reason_template_version=item["current_version"],
+        )
+        stored = pulse_mod_cases.get_case(case["id"])
+        self.assertEqual(stored["reason_template_id"], item["id"])
+        self.assertEqual(stored["reason_template_version"], item["current_version"])
+
+        # Case-history consumers using the old adapter can resolve the immutable TPL version.
+        detail = templates.get_template(1, stored["reason_template_id"], stored["reason_template_version"])
+        self.assertTrue(detail["central_library"])
+        self.assertEqual(detail["body"], item["body"])
+        versions = templates.list_versions(1, item["id"])
+        self.assertEqual([(row["version"], row["body"]) for row in versions], [
+            (item["current_version"], item["body"])
+        ])
+
+    def test_moderation_reader_combines_central_library_and_legacy_templates_by_action(self):
+        import pulse_templates
+
+        old = templates.create_template(
+            1, "warn", "Alter Speicher", "Bestehender MRT-Begründungstext.",
+            self.actor.id, self.actor.display_name,
+        )
+        central = pulse_templates.create(
+            {"is_admin": True},
+            1,
+            "moderation_reason",
+            "warn",
+            "Zentrale Vorlage",
+            "{user} erhält {aktion}.",
+            self.actor.id,
+            self.actor.display_name,
+        )
+        warn_rows = templates.list_templates(1, "warn")
+        self.assertEqual({row["id"] for row in warn_rows}, {old["id"], central["id"]})
+        self.assertTrue(next(row for row in warn_rows if row["id"] == central["id"])["central_library"])
+        self.assertEqual(
+            [row["id"] for row in templates.list_templates(1, "warn", include_central=False)],
+            [old["id"]],
+        )
+        self.assertEqual(
+            [row["id"] for row in templates.list_templates(1, "ban")],
+            [],
+        )
+        token = templates.selection_token(central["id"], 1)
+        self.assertEqual(
+            templates.resolve_reason(
+                1, "warn", token, values={"user": "Max", "aktion": "Verwarnung"}
+            ),
+            ("Max erhält Verwarnung.", central["id"], 1),
+        )
+        self.assertTrue(
+            pulse_templates.archive({"is_admin": True}, 1, central["id"], self.actor.id, self.actor.display_name)
+        )
+        self.assertNotIn(
+            central["id"],
+            [row["id"] for row in templates.list_templates(1, "warn")],
+        )
+        with self.assertRaises(ValueError):
+            templates.resolve_reason(
+                1, "warn", token, values={"user": "Max", "aktion": "Verwarnung"}
+            )
+        # Legacy versions and identifiers remain addressable after central use is enabled.
+        self.assertEqual(templates.get_template(1, old["id"])["id"], old["id"])
+
+    def test_archived_central_moderation_entry_does_not_reactivate_matching_legacy_entry(self):
+        import pulse_templates
+
+        old = templates.create_template(
+            1, "warn", "Zentrale Verwarnung", "Alter MRT-Text.",
+            self.actor.id, self.actor.display_name,
+        )
+        central = pulse_templates.create(
+            {"is_admin": True},
+            1,
+            "moderation_reason",
+            "warn",
+            "Zentrale Verwarnung",
+            "{user} erhält {aktion}.",
+            self.actor.id,
+            self.actor.display_name,
+        )
+        self.assertEqual(
+            [row["id"] for row in templates.list_templates(1, "warn")],
+            [central["id"]],
+        )
+        self.assertTrue(
+            pulse_templates.archive(
+                {"is_admin": True}, 1, central["id"], self.actor.id, self.actor.display_name
+            )
+        )
+        self.assertEqual(templates.list_templates(1, "warn"), [])
+        self.assertEqual(templates.get_template(1, old["id"])["id"], old["id"])
+
     def test_selected_version_is_stored_in_moderation_case_and_backup(self):
         template = templates.create_template(
             1, "warn", "Beleidigung", "Wiederholte Beleidigungen im öffentlichen Chat.",

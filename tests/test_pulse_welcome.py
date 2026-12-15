@@ -61,6 +61,95 @@ class SettingsTests(unittest.TestCase):
         self.assertTrue(any("Zielkanal" in p for p in problems))
 
 
+class CentralLibraryIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        import pulse_db
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db_path = str(Path(self.tmp.name) / "pulse.db")
+        self.db_patch = patch.object(pulse_db, "DB_PATH", self.db_path)
+        self.db_patch.start()
+        pulse_db._SCHEMA_READY.discard(self.db_path)
+        pulse_db.init_db()
+        self.db = pulse_db
+
+    def tearDown(self):
+        self.db._SCHEMA_READY.discard(self.db_path)
+        self.db_patch.stop()
+        self.tmp.cleanup()
+
+    def test_existing_admin_settings_sync_into_versioned_library_and_are_read_by_events(self):
+        import pulse_templates
+
+        legacy = settings(
+            welcome={"title": "Willkommen {display_name}", "message": "Hallo {user} auf {server_name}."},
+            leave={"title": "Tschüss {display_name}", "message": "{display_name} hat {server_name} verlassen."},
+        )
+        first = w.sync_library(1, {"is_admin": True}, "9", "Leitung", legacy)
+        self.assertEqual(sum(value["created"] for value in first.values()), 4)
+        second = w.sync_library(1, {"is_admin": True}, "9", "Leitung", legacy)
+        self.assertEqual(sum(value["created"] for value in second.values()), 0)
+        self.assertEqual(sum(value["unchanged"] for value in second.values()), 4)
+
+        resolved = w.apply_library_templates(legacy, 1)
+        self.assertEqual(resolved["welcome"]["title"], "Willkommen {display_name}")
+        self.assertEqual(resolved["welcome"]["message"], "Hallo {user} auf {server_name}.")
+        self.assertEqual(resolved["leave"]["title"], "Tschüss {display_name}")
+
+        item = next(
+            row for row in pulse_templates.lookup({"is_admin": True}, 1, "welcome", ["message"])
+        )
+        pulse_templates.update(
+            {"is_admin": True}, 1, item["id"], "Nachricht",
+            "Neu: {display_name} auf {server_name}.", "10", "Neue Leitung",
+            expected_version=item["current_version"],
+        )
+        updated = w.apply_library_templates(legacy, 1)
+        self.assertEqual(updated["welcome"]["message"], "Neu: {display_name} auf {server_name}.")
+        payload = w.build_member_message("welcome", updated, member())
+        self.assertIn("Neu: Max auf © BOCHUM RP | V1.", payload["spec"]["description"])
+
+    def test_manually_archived_library_copy_falls_back_to_builtin_default(self):
+        import pulse_templates
+
+        legacy = settings(welcome={"title": "Legacy-Titel {display_name}"})
+        w.sync_library(1, {"is_admin": True}, "9", "Leitung", legacy)
+        row = next(row for row in pulse_templates.lookup({"is_admin": True}, 1, "welcome", ["title"]))
+        self.assertTrue(pulse_templates.archive({"is_admin": True}, 1, row["id"], "9", "Leitung"))
+        resolved = w.apply_library_templates(legacy, 1)
+        self.assertEqual(resolved["welcome"]["title"], w.DEFAULTS["welcome"]["title"])
+
+    def test_invalid_legacy_edit_marks_takeover_and_keeps_legacy_text_active(self):
+        import pulse_templates
+
+        legacy = settings(welcome={"title": "Neuer Alt-Titel {display_name}"})
+        w.sync_library(1, {"is_admin": True}, "9", "Leitung", settings())
+        result = pulse_templates.sync_kind(
+            {"is_admin": True},
+            1,
+            "welcome",
+            [("title", "Titel", "Neuer Alt-Titel {unknown}")],
+            "9",
+            "Leitung",
+        )
+        self.assertEqual(len(result["skipped"]), 1)
+        archived = next(
+            row for row in pulse_templates.lookup(
+                {"is_admin": True}, 1, "welcome", ["title"], include_archived=True
+            )
+            if row["scope"] == "title" and row.get("archived_at")
+        )
+        self.assertEqual(archived["archived_by_id"], pulse_templates.TAKEOVER_ID)
+        resolved = w.apply_library_templates(legacy, 1)
+        self.assertEqual(resolved["welcome"]["title"], "Neuer Alt-Titel {display_name}")
+
+    def test_missing_or_unavailable_library_keeps_legacy_settings(self):
+        legacy = settings(welcome={"title": "Legacy {display_name}"})
+        with patch("pulse_templates.lookup", side_effect=RuntimeError("test failure")):
+            resolved = w.apply_library_templates(legacy, 1)
+        self.assertEqual(resolved["welcome"]["title"], "Legacy {display_name}")
+
+
 class MessageTests(unittest.TestCase):
     def test_welcome_avatar_thumbnail_and_url_banner(self):
         s = settings(welcome={"banner_url": "https://img.example/banner.png"})
@@ -177,6 +266,25 @@ class CogTests(unittest.TestCase):
         self.assertFalse(sent["allowed_mentions"].everyone)
         self.assertFalse(sent["allowed_mentions"].roles)
         self.assertEqual([u.id for u in sent["allowed_mentions"].users], [42])
+
+    def test_member_event_uses_the_central_template_resolver_for_its_guild(self):
+        channel = FakeChannel()
+        seen = []
+
+        def resolver(settings_value, guild_id):
+            seen.append((settings_value, guild_id))
+            resolved = dict(settings_value)
+            resolved["welcome"] = dict(settings_value["welcome"], message="Zentrale Nachricht für {display_name}.")
+            return resolved
+
+        with patch.object(cog_module, "apply_library_templates", side_effect=resolver):
+            self.run_handle(channel)
+
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0][1], 1)
+        # Components V2 content contains the resolved central message, not the legacy one.
+        layout = json.dumps(channel.sent[0]["view"].to_components(), ensure_ascii=False)
+        self.assertIn("Zentrale Nachricht für Max.", layout)
 
     def test_classic_style_still_sends_embed(self):
         channel = FakeChannel()
