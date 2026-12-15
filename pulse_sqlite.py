@@ -58,9 +58,15 @@ class ClosingConnection(sqlite3.Connection):
             pass
 
 
-def connect(path, timeout: float = 5.0, **kwargs) -> ClosingConnection:
+def connect(path, timeout: float = 5.0, *, row_factory=sqlite3.Row, **kwargs) -> ClosingConnection:
+    """Open a tracked connection, preserving sqlite3.Row by default.
+
+    ``row_factory=None`` is available for legacy adapters whose public contract
+    returns positional tuples. This lets callers adopt managed connection
+    lifecycles without changing their result shape.
+    """
     conn = sqlite3.connect(path, timeout=timeout, factory=ClosingConnection, **kwargs)
-    conn.row_factory = sqlite3.Row
+    conn.row_factory = row_factory
     return conn
 
 
