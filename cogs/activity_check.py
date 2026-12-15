@@ -32,7 +32,7 @@ WARNING_CHANNEL_ACTION = "activity-check-warning"
 
 
 def init_db():
-    with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
         conn.executescript("""
         CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS checks (
@@ -80,7 +80,7 @@ def init_db():
 
 
 def set_config(key, value):
-    with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
         conn.execute(
             "INSERT OR REPLACE INTO config(key,value) VALUES(?,?)",
             (key, str(value)),
@@ -88,7 +88,7 @@ def set_config(key, value):
 
 
 def get_config(key):
-    with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
         row = conn.execute("SELECT value FROM config WHERE key=?", (key,)).fetchone()
         return row[0] if row else None
 
@@ -96,7 +96,7 @@ def get_config(key):
 def set_warn_action(check_id: int, user_id: int, status: str, warning_id: str | None = None, error: str = ""):
     """Persist each member's warning outcome so retries never create duplicate warnings."""
     now = datetime.now(BERLIN_TZ).isoformat(timespec="seconds")
-    with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
         conn.execute(
             """INSERT INTO activity_warn_actions
                (check_id,user_id,status,warning_id,updated_at,error)
@@ -111,7 +111,7 @@ def set_warn_action(check_id: int, user_id: int, status: str, warning_id: str | 
 
 
 def get_warn_action(check_id: int, user_id: int):
-    with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
         conn.row_factory = sqlite3.Row
         row = conn.execute(
             "SELECT status,warning_id,error FROM activity_warn_actions WHERE check_id=? AND user_id=?",
@@ -164,7 +164,7 @@ class ActivityView(PulseView):
             if not check_id:
                 response_text = "⚠️ Dieser Activity Check ist nicht mehr aktiv."
             else:
-                with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+                with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
                     check_row = conn.execute(
                         "SELECT snapshot_version FROM checks WHERE id=?",
                         (int(check_id),),
@@ -241,7 +241,7 @@ class ActivityCheckCog(commands.Cog):
         self.activity_warning_check.cancel()
 
     def current_check_id(self, message_id):
-        with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+        with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
             row = conn.execute(
                 "SELECT id FROM checks WHERE message_id=?",
                 (int(message_id),),
@@ -257,7 +257,7 @@ class ActivityCheckCog(commands.Cog):
         if channel is None or not getattr(channel, "guild", None):
             return None
         today = datetime.now(BERLIN_TZ).date().isoformat()
-        with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+        with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
             existing = conn.execute(
                 "SELECT id,snapshot_version FROM checks WHERE guild_id=? AND check_date=?",
                 (channel.guild.id, today),
@@ -278,7 +278,7 @@ class ActivityCheckCog(commands.Cog):
                 repaired_members = await self.eligible_members(channel.guild, role)
                 if repaired_members:
                     repaired_at = datetime.now(BERLIN_TZ).isoformat(timespec="seconds")
-                    with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+                    with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
                         conn.execute(
                             "UPDATE checks SET snapshot_version=1 WHERE id=? AND snapshot_version<1",
                             (int(existing[0]),),
@@ -329,7 +329,7 @@ class ActivityCheckCog(commands.Cog):
         )
         now = datetime.now(BERLIN_TZ).isoformat(timespec="seconds")
         try:
-            with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+            with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
                 cursor = conn.execute(
                     """INSERT INTO checks
                        (guild_id,channel_id,message_id,check_date,created_at,snapshot_version)
@@ -435,7 +435,7 @@ class ActivityCheckCog(commands.Cog):
         if not activity_warning_due(now):
             return {"status": "not_due", "warned": 0, "failed": 0}
         check_date = now.date().isoformat()
-        with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+        with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
             conn.row_factory = sqlite3.Row
             check = conn.execute(
                 "SELECT id,snapshot_version FROM checks WHERE guild_id=? AND check_date=?",
@@ -731,7 +731,7 @@ class ActivityCheckCog(commands.Cog):
     @app_commands.checks.has_permissions(administrator=True)
     async def activity_status(self, interaction):
         today = datetime.now(BERLIN_TZ).date().isoformat()
-        with closing(sqlite3.connect(DB_NAME, timeout=5.0)) as conn, conn:
+        with closing(pulse_sqlite.connect(DB_NAME, timeout=5.0, row_factory=None)) as conn, conn:
             conn.row_factory = sqlite3.Row
             row = conn.execute(
                 "SELECT id,snapshot_version FROM checks WHERE guild_id=? AND check_date=?",

@@ -1,5 +1,6 @@
 from datetime import datetime
 import sqlite3
+import pulse_sqlite
 from typing import Optional
 
 import discord
@@ -144,7 +145,7 @@ class AbmeldungCog(commands.Cog):
     # Datenbank
     # ------------------------------------------------------------------
     def init_db(self):
-        conn = sqlite3.connect(DB_NAME)
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         cursor = conn.cursor()
 
         cursor.execute(
@@ -202,7 +203,7 @@ class AbmeldungCog(commands.Cog):
             print(f"⚠️ Abmeldungs-Reparatur übersprungen: {type(exc).__name__}: {exc}")
 
     def set_config(self, key: str, value: int):
-        conn = sqlite3.connect(DB_NAME)
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -214,7 +215,7 @@ class AbmeldungCog(commands.Cog):
             conn.close()
 
     def get_config(self, key: str) -> Optional[int]:
-        conn = sqlite3.connect(DB_NAME)
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         try:
             cursor = conn.cursor()
             cursor.execute("SELECT value FROM config WHERE key = ?", (key,))
@@ -224,7 +225,7 @@ class AbmeldungCog(commands.Cog):
             conn.close()
 
     def _get_abmeldung(self, user_id: int):
-        conn = sqlite3.connect(DB_NAME)
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -420,7 +421,7 @@ class AbmeldungCog(commands.Cog):
         )
         where = "user_id = ? AND (guild_id = ?" + (" OR guild_id IS NULL OR guild_id = 0)" if legacy_allowed else ")")
         try:
-            conn = sqlite3.connect(DB_NAME)
+            conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
             try:
                 cursor = conn.cursor()
                 rows = cursor.execute(
@@ -519,7 +520,7 @@ class AbmeldungCog(commands.Cog):
 
     async def sync_existing_abmeldungen(self):
         """Stellt nach einem Bot-Neustart die Abmeldungsrollen wieder her."""
-        conn = sqlite3.connect(DB_NAME)
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -559,7 +560,7 @@ class AbmeldungCog(commands.Cog):
         await self.sync_existing_abmeldungen()
 
         today = datetime.now().date()
-        conn = sqlite3.connect(DB_NAME)
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -686,7 +687,7 @@ class AbmeldungCog(commands.Cog):
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 return
 
-        conn = sqlite3.connect(DB_NAME)
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -780,7 +781,7 @@ class AbmeldungCog(commands.Cog):
         von_formatted = datum_von_obj.strftime("%Y-%m-%d")
         bis_formatted = datum_bis_obj.strftime("%Y-%m-%d")
 
-        conn = sqlite3.connect(DB_NAME)
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -830,7 +831,7 @@ class AbmeldungCog(commands.Cog):
 
         _, _, _, _, _, original_nick, guild_id = row
 
-        conn = sqlite3.connect(DB_NAME)
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         try:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM abmeldungen WHERE user_id = ?", (user_id,))
@@ -953,7 +954,7 @@ class AbmeldungCog(commands.Cog):
 
         _, _, _, _, _, original_nick, guild_id = row
 
-        conn = sqlite3.connect(DB_NAME)
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         try:
             cursor = conn.cursor()
             cursor.execute(

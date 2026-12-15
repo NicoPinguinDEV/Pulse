@@ -1,4 +1,5 @@
 import sqlite3
+import pulse_sqlite
 import time
 from contextlib import closing
 import re
@@ -36,7 +37,7 @@ DEFAULT_OFFICE_ROLE_IDS: dict[int, tuple[int, ...]] = _pulse_ids.OFFICE_ROLE_IDS
 
 # --- DATENBANK HELFER ---
 def init_db():
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS config (
@@ -65,7 +66,7 @@ def init_db():
 
 def set_config(key: str, value: int):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)", (key, value))
     conn.commit()
@@ -73,7 +74,7 @@ def set_config(key: str, value: int):
 
 def get_config(key: str):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("SELECT value FROM config WHERE key = ?", (key,))
     row = cursor.fetchone()
@@ -106,7 +107,7 @@ async def resolve_ping_channel(guild: discord.Guild, channel_id: int | None = No
 def save_pending_request(user_id: int, guild_id: int, ping_channel_id: int,
                          message_id: int, target_voice_id: int):
     init_db()
-    with closing(sqlite3.connect(DB_NAME)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, row_factory=None)) as conn, conn:
         conn.execute(
             """INSERT OR REPLACE INTO pending_requests
                (user_id, guild_id, ping_channel_id, message_id, target_voice_id)
@@ -117,7 +118,7 @@ def save_pending_request(user_id: int, guild_id: int, ping_channel_id: int,
 
 def get_pending_request(user_id: int):
     init_db()
-    with closing(sqlite3.connect(DB_NAME)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, row_factory=None)) as conn, conn:
         conn.row_factory = sqlite3.Row
         row = conn.execute(
             "SELECT * FROM pending_requests WHERE user_id = ?", (user_id,)
@@ -127,7 +128,7 @@ def get_pending_request(user_id: int):
 
 def get_pending_request_by_message(message_id: int):
     init_db()
-    with closing(sqlite3.connect(DB_NAME)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, row_factory=None)) as conn, conn:
         conn.row_factory = sqlite3.Row
         row = conn.execute(
             "SELECT * FROM pending_requests WHERE message_id = ?", (int(message_id),)
@@ -137,7 +138,7 @@ def get_pending_request_by_message(message_id: int):
 
 def clear_pending_request(user_id: int, message_id: int | None = None):
     init_db()
-    with closing(sqlite3.connect(DB_NAME)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, row_factory=None)) as conn, conn:
         if message_id is None:
             conn.execute("DELETE FROM pending_requests WHERE user_id = ?", (user_id,))
         else:
@@ -155,7 +156,7 @@ def claim_pending_request(message_id: int, guild_id: int, claimer_id: int, *, no
     """
     now = time.time() if now is None else now
     init_db()
-    with closing(sqlite3.connect(DB_NAME)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, row_factory=None)) as conn, conn:
         updated = conn.execute(
             """UPDATE pending_requests SET claimed_by = ?, claimed_at = ?
                WHERE message_id = ? AND guild_id = ? AND user_id != ?
@@ -176,7 +177,7 @@ def claim_pending_request(message_id: int, guild_id: int, claimer_id: int, *, no
 def release_claim(message_id: int, claimer_id: int) -> None:
     """Give a request back after a failed move, so another team member can take it."""
     init_db()
-    with closing(sqlite3.connect(DB_NAME)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, row_factory=None)) as conn, conn:
         conn.execute(
             "UPDATE pending_requests SET claimed_by = NULL, claimed_at = NULL WHERE message_id = ? AND claimed_by = ?",
             (int(message_id), int(claimer_id)),
@@ -186,7 +187,7 @@ def release_claim(message_id: int, claimer_id: int) -> None:
 def release_all_claims() -> None:
     """At startup no move can be running any more; a crash must not leave requests reserved."""
     init_db()
-    with closing(sqlite3.connect(DB_NAME)) as conn, conn:
+    with closing(pulse_sqlite.connect(DB_NAME, row_factory=None)) as conn, conn:
         conn.execute("UPDATE pending_requests SET claimed_by = NULL, claimed_at = NULL WHERE claimed_by IS NOT NULL")
 
 
