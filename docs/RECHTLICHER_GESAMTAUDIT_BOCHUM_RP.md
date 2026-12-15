@@ -56,7 +56,7 @@
 
 - Zentralen Eingang für Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch, Datenübertragbarkeit und Widerruf vorsehen.
 - Identität angemessen prüfen, Anfragen protokollieren, Fristkontrolle (grundsätzlich ein Monat) und nachvollziehbare Antwort ermöglichen.
-- Der bestehende `export_person`-Export hat eine Obergrenze von 5.000 Zeilen pro SQLite-Tabelle und dokumentierte Lücken bei alten Freitext-Auditdaten. Er darf daher nicht als garantiert vollständiger Gesamtexport dargestellt werden.
+- Der personenbezogene SQLite-Export liest vollständige Treffer in begrenzten Blöcken ohne feste 5.000-Zeilen-Obergrenze. Nicht lesbare Datenbanken werden über `database_export_complete` und `database_export_errors` ausdrücklich markiert. Unstrukturierte historische Freitext-Auditdaten bleiben weiterhin eine dokumentierte Zuordnungsgrenze.
 - Alle SQLite-/JSON-Stores, Transkripte, Anhänge, Uploads, öffentliche Zustimmungsnachweise und Backup-Auswirkungen in den Export-/Löschprozess aufnehmen.
 - Gesetzliche Aufbewahrungsausnahmen und Rechte Dritter je Fall berücksichtigen; keine pauschale Komplettlöschung unabhängig von Rechtsgrundlagen.
 

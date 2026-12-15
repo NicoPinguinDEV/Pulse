@@ -25,11 +25,11 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 import pulse_db as db
 import pulse_paths
-import pulse_staffing_forecast as staffing_forecast
-import pulse_shift_reminders as shift_reminders_logic
-import pulse_schedule_rules as schedule_rules
+import pulse_shared.utils.staffing_forecast as staffing_forecast
+import pulse_shared.utils.shift_reminders as shift_reminders_logic
+import pulse_shared.utils.schedule_rules as schedule_rules
 import pulse_sqlite
-from pulse_training_assignments import mark_training_assignment_result as _mark_training_assignment_result
+from pulse_shared.services.training_assignments import mark_training_assignment_result as _mark_training_assignment_result
 import pulse_jobs
 from pulse_jobs import tracked
 from pulse_env_validation import safe_int
@@ -1148,7 +1148,7 @@ def register_routes():
         ctx=auth(request,user_session)
         if not webserver.can_review_applications(ctx):raise HTTPException(403,"Keine Recruiting-Berechtigung.")
         apps=webserver.load_json(webserver.APPS_FILE,{})
-        import pulse_application_duplicates as duplicate_detection
+        import pulse_shared.utils.application_duplicates as duplicate_detection
         duplicate_index=duplicate_detection.build_duplicate_index(apps)
         rows=''.join(
             f'<div class=card><div class=row><span><b>{esc(appname(aid,x))}</b><div class=tiny>{esc(aid)} · {esc(x.get("status","pending"))} · {esc(x.get("processor_name","—"))}</div></span><a class=btn href="/suite/applications/{esc(aid)}">Öffnen</a></div>'
@@ -1163,7 +1163,7 @@ def register_routes():
         if not webserver.can_review_applications(ctx):raise HTTPException(403,"Keine Recruiting-Berechtigung.")
         apps=webserver.load_json(webserver.APPS_FILE,{});item=apps.get(app_id)
         if not item:raise HTTPException(404,"Bewerbung nicht gefunden")
-        import pulse_application_duplicates as duplicate_detection
+        import pulse_shared.utils.application_duplicates as duplicate_detection
         duplicate_index=duplicate_detection.build_duplicate_index(apps)
         duplicate_notice=duplicate_detection.render_duplicate_notice(apps,app_id,esc,duplicate_index=duplicate_index)
         hist=item.get("history",[]);body=f'<div class="grid g2"><div class=card><h3>👤 {esc(appname(app_id,item))}</h3><div class=tiny>{esc(app_id)}</div>{duplicate_notice}<pre style="white-space:pre-wrap">{esc(json.dumps(item,ensure_ascii=False,indent=2))}</pre></div><div class=card><form method=post action="/suite/applications/{esc(app_id)}/update"><div class=field><label>Status</label><select class=select name=status><option>pending</option><option>in_review</option><option>interview</option><option>accepted</option><option>rejected</option></select></div><div class=field><label>Testergebnis</label><input class=input name=testergebnis></div><div class=field><label>Interne Notizen</label><textarea class=ta name=note></textarea></div><button class="btn primary">Speichern</button></form><h3>🕘 Historie</h3>{''.join(f'<div class=row><span>{esc(x.get("action"))}</span><span class=tiny>{esc(x.get("at"))} · {esc(x.get("by"))}</span></div>' for x in hist) or "Keine Historie."}</div></div>'
@@ -2045,7 +2045,7 @@ class PulseSuite(commands.Cog):
         if n.weekday()==0 and n.hour>=9 and str(setting("last_weekly",""))!=str(week):await self.weekly_report(g);set_setting("last_weekly",str(week))
 
     async def shift_reminders(self,g):
-        """Audit #86: remind people shortly before their planned shift (selection logic: pulse_shift_reminders)."""
+        """Audit #86: remind people shortly before their planned shift (selection logic: pulse_shared.utils.shift_reminders)."""
         web=__import__("webserver");tz=getattr(web,"TZ",None) or timezone.utc;n=datetime.now(tz)
         lead=shift_reminders_logic.normalize_lead(setting("shift_reminder_minutes",shift_reminders_logic.DEFAULT_LEAD_MINUTES))
         dates=shift_reminders_logic.candidate_dates(n,lead)

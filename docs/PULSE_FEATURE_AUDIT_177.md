@@ -1,11 +1,11 @@
 # Pulse – Statusaudit der 177 Funktionsideen
 
 **Ursprünglicher Auditstand:** `main` bei `c564dc448e647b48a649659da8c2c8b0a834301d` (Kurz-SHA `c564dc4`)  
-**Aktueller Abgleich (2026-11-16):** Baseline `main` @ `1fd65fc`; überprüfter Arbeitsbranch `fix/global-live-sync-177`; Stand mit #99: **172 fertig / 5 teilweise / 0 offen**. Die 177 Einzelzeilen werden mit `python tools/audit_counts.py` gezählt und durch `tests/test_feature_audit_counts.py` gegen Kopf- und Bereichstabellen geprüft. Die fünf verbleibenden Abdeckungs-/Integrationspunkte sind #4, #10, #70, #117 und #123. Dieses Audit bewertet Repository-Code und Verhaltenstests, nicht die manuelle Abnahme auf dem Live-Discord-Server oder optionale VPS-Diensteinrichtungen.
+**Aktueller Abgleich (2026-12-14):** Baseline `main` @ `47e08485`; geprüfter Arbeitsbranch `issues/feature-4-autocomplete-audit`; Branch-Stand: **173 fertig / 4 teilweise / 0 offen**. #4 ist in diesem Branch durch Command-Wiring- und Verhaltenstests vollständig abgedeckt; die verbleibenden vier Abdeckungs-/Integrationspunkte sind #10, #70, #117 und #123. Die 177 Einzelzeilen werden mit `python tools/audit_counts.py` gezählt und durch `tests/test_feature_audit_counts.py` gegen Kopf- und Bereichstabellen geprüft. Dieses Audit bewertet Repository-Code und Verhaltenstests, nicht die manuelle Abnahme auf dem Live-Discord-Server oder optionale VPS-Diensteinrichtungen.
 **Produktversion:** `pulse_version.py` / README führen Pulse 7.17.0  
 **Umfang:** Die 177 nummerierten Ideen aus der Gesprächsliste – Discord-Bot, Dashboard, gemeinsame Plattform, Intelligence, Workflows, Betrieb und BOCHUM-RP-Leitstelle.
 
-> Dieses Dokument ist eine Bestandsaufnahme des Repository-Codes und der vorhandenen Tests. Es ist keine Aussage, dass alle Abläufe auf dem Live-Discord-Server manuell abgenommen wurden. Die Bewertung bezieht sich auf den Code in `main`, nicht auf den derzeit auf dem VPS laufenden Stand. Der VPS wurde durch dieses Audit nicht verändert.
+> Dieses Dokument ist eine Bestandsaufnahme des Repository-Codes und der vorhandenen Tests. Der im Kopf genannte Branch-Stand enthält die zusätzliche #4-Prüfung; die daneben ausgewiesene Main-Baseline bleibt bis zum Merge unverändert. Es ist keine Aussage, dass alle Abläufe auf dem Live-Discord-Server manuell abgenommen wurden. Der VPS wurde durch dieses Audit nicht verändert.
 
 ## Bewertungsmaßstab
 
@@ -19,8 +19,8 @@ Ein ähnlicher Funktionsname reicht nicht für **Fertig**. Beispielsweise ist ei
 
 | Status | Anzahl |
 |---|---:|
-| Fertig | 172 |
-| Teilweise | 5 |
+| Fertig | 173 |
+| Teilweise | 4 |
 | Offen | 0 |
 | **Gesamt** | **177** |
 
@@ -28,7 +28,7 @@ Ein ähnlicher Funktionsname reicht nicht für **Fertig**. Beispielsweise ist ei
 
 | Bereich | Fertig | Teilweise | Offen |
 |---|---:|---:|---:|
-| Discord-Bot – Bedienung und Benutzerfreundlichkeit | 8 | 2 | 0 |
+| Discord-Bot – Bedienung und Benutzerfreundlichkeit | 9 | 1 | 0 |
 | Discord-Bot – Moderation und Sicherheit | 15 | 0 | 0 |
 | Discord-Bot – Tickets und Support | 15 | 0 | 0 |
 | Discord-Bot – Community und BOCHUM RP | 15 | 0 | 0 |
@@ -52,7 +52,7 @@ Ein ähnlicher Funktionsname reicht nicht für **Fertig**. Beispielsweise ist ei
 | 1 | Interaktive, rechteabhängige Hilfe | **Fertig** | `/pulse-hilfe` wird aus dem Command-Tree erzeugt und nach Berechtigungen gefiltert; `tests/test_command_help.py`. |
 | 2 | Persönliches Pulse-Profil | **Fertig** | `/profil` zeigt eigene Rolle, Dienst, Wochenzeit, Aufgaben, Tickets und Schulungen privat; `tests/test_profile_command.py`. |
 | 3 | Persönliche Übersicht `/pulse` | **Fertig** | `/pulse` zeigt die vollständige persönliche Übersicht (PR #192); `tests/test_pulse_overview_command.py`. |
-| 4 | Intelligente Autovervollständigung | **Teilweise** | Getestet sind Vorschläge für verknüpfte Ticketreferenzen, Spieler-Meldekategorien/Prioritäten, Fallreferenzen in `/mod fall`/`/mod beweise`/`/mod beweis-hinzufuegen` sowie eigene offene Aufgaben in `/taskdone`. Die ursprünglich geforderte Abdeckung aller passenden Teammitglied-, Ticket- und Kategorieparameter in den relevanten Befehlen ist noch nicht vollständig. `tests/test_bot_menu_autocomplete.py`, `tests/test_ticket_extras.py`, `tests/test_suite_command_autocomplete.py`. |
+| 4 | Intelligente Autovervollständigung | **Fertig** | Rechtegefilterte Vorschläge für Fallreferenzen, eigene offene Aufgaben, Ticket-Verknüpfen/Trennen, Ticket-Schnellantworten, dynamische Ticket-/Meldekategorien und Prioritäten; Teammitglieder werden bei den relevanten Befehlen über native `discord.Member`-Optionen ausgewählt. Die Verdrahtung aller dynamischen Felder und nativen Mitgliederauswahlen ist in `tests/test_bot_menu_autocomplete.py` abgesichert; Verhaltenstests in `tests/test_ticket_extras.py` und `tests/test_suite_command_autocomplete.py`. |
 | 5 | Kontextbezogene Fehler- und Rechtehilfe | **Fertig** | `pulse_command_errors.py` erklärt fehlende Rechte, Cooldowns, Transformer- und unerwartete Fehler; `tests/test_command_errors.py`. |
 | 6 | Interaktive Menüs für häufige Aktionen | **Fertig** | Buttons, Selects und Modals sind in Ticket-, Moderations-, Dienst- und Voice-Flows vorhanden; es gibt aber kein einheitliches persönliches Aktionsmenü für alle Bereiche. Neu: `/menue` (`pulse_menu.py`) - persönliches Auswahlmenü für Dienst, Aufgaben/Bestätigungen, Tickets, Termine/Umfragen, Wissen/Regeln und Profil mit Zahlen, passenden Befehlen und Dashboard-Link-Buttons; nur für Teammitglieder, nur für die aufrufende Person bedienbar, führt selbst nichts aus. |
 | 7 | Persönliche Befehlsfavoriten | **Fertig** | Persistente Slash-Command-Favoriten je Nutzer (PR #194); `pulse_command_favorites.py`, `tests/test_pulse_command_favorites.py`. |
@@ -161,10 +161,10 @@ Ein ähnlicher Funktionsname reicht nicht für **Fertig**. Beispielsweise ist ei
 
 | Nr. | Funktion | Status | Repository-Befund / Beleg |
 |---:|---|---|---|
-| 83 | Schichtplanung | **Fertig** | Dienstplanung in `/suite/schedule`: Eingaben werden validiert (Datum, HH:MM, Namen, max. 16 h, Nachtdienste), überlappende Dienste derselben Person abgelehnt (409), Dienste können abgesagt werden (Benachrichtigung, Audit; gesperrt bei offener Tauschanfrage); Tausch (#84) bleibt. `pulse_schedule_rules.py`, `tests/test_schedule_rules.py`, `tests/test_schedule_swaps.py`. |
+| 83 | Schichtplanung | **Fertig** | Dienstplanung in `/suite/schedule`: Eingaben werden validiert (Datum, HH:MM, Namen, max. 16 h, Nachtdienste), überlappende Dienste derselben Person abgelehnt (409), Dienste können abgesagt werden (Benachrichtigung, Audit; gesperrt bei offener Tauschanfrage); Tausch (#84) bleibt. `pulse_shared/utils/schedule_rules.py`, `tests/test_schedule_rules.py`, `tests/test_schedule_swaps.py`. |
 | 84 | Schichttausch | **Fertig** | Persönlicher Antrag, Zustimmung der Gegenseite und Leitungsfreigabe; atomare Konfliktprüfung und Datenschutzexport (PR #209). |
 | 85 | Dienstabdeckung | **Fertig** | Mindestbesetzungsregeln je Wochentag/Zeitfenster (`suite_schedule_minimums`, guild-isoliert, Audit); `/suite/schedule` zeigt Besetzungslücken der nächsten 7 Tage in 15-Minuten-Auflösung, Nachtdienste zählen über Mitternacht. Reiner Hinweis, keine automatische Zuweisung. `tests/test_schedule_rules.py`. |
-| 86 | Dienst-Erinnerungen | **Fertig** | `pulse_shift_reminders.py`: Die Suite-Automatik benachrichtigt eingeplante Personen einmal je Schicht und Startzeit (verschobene Schichten erneut) vor Schichtbeginn; Vorlaufzeit 5–720 Min. einstellbar (`/suite/schedule`, Standard 30), nur Schichten des eigenen Servers, begrenzte Abfrage (heute/Folgetage). `tests/test_shift_reminders.py`. |
+| 86 | Dienst-Erinnerungen | **Fertig** | `pulse_shared/utils/shift_reminders.py`: Die Suite-Automatik benachrichtigt eingeplante Personen einmal je Schicht und Startzeit (verschobene Schichten erneut) vor Schichtbeginn; Vorlaufzeit 5–720 Min. einstellbar (`/suite/schedule`, Standard 30), nur Schichten des eigenen Servers, begrenzte Abfrage (heute/Folgetage). `tests/test_shift_reminders.py`. |
 | 87 | Abwesenheitskalender | **Fertig** | `/team/planung?ansicht=abwesenheit`: 14-Tage-Kalender aus Abmeldungen, Schichten und Kalenderterminen; Abmeldung hat Vorrang. |
 | 88 | Wochen- und Monatsberichte | **Fertig** | `ansicht=bericht`: Wochen-/Monatsbericht (letzter voller Zeitraum gegen den davor) mit Definition jeder Kennzahl; er wird nur auf Abruf erzeugt, nicht automatisch verschickt. Neu: Wochen- und Monatsbericht werden optional automatisch zugestellt (`pulse_report_schedule.py`, Funktionsschalter `report_delivery`, standardmäßig aus): einmal je Zeitraum in die Inbox der Führung (kein DM, kein Kanal), Wiederholung bei Fehler, Zustand überlebt Neustarts (`tests/test_report_delivery_and_mod_findings.py`). |
 | 89 | Dienstzeit-Anomalien | **Fertig** | `ansicht=anomalien`: Regeln mit Begründung (Maximum, robuster Ausreißer je Person, unbestätigt, <5 Min, >3/Tag); keine Bewertung der Person. |
@@ -187,7 +187,7 @@ Ein ähnlicher Funktionsname reicht nicht für **Fertig**. Beispielsweise ist ei
 | 101 | Automatische Recruiting-Erinnerungen | **Fertig** | Gesprächserinnerungen (#99, DM + Team) und tägliche Dashboard-Erinnerung an zugewiesene Prüfer bei überfälligen offenen Bewerbungen (`send_stale_application_reminders`, Schwellen 3/7 Tage); Zustellung wird im Journal (#100) protokolliert; `tests/test_recruiting_stats.py`. |
 | 102 | Recruiting-Statistik | **Fertig** | `pulse_recruiting_stats.py` und Seite `/applications/statistik` (nur Prüfer): Trichter, Conversion, Wartezeit/Dauer mit Stichprobengröße, Prüfer-Auslastung, Zeitraumfilter; `tests/test_recruiting_stats.py`. |
 | 103 | Zusage-/Absagevorlagen | **Fertig** | Vorlagen in `pulse_app_comms` sind versioniert (Autor/Zeit, max. 20 je Vorlage), Wiederherstellen per Admin-Route `/applications/templates/restore`; deckt alle Entscheidungsschritte ab; `tests/test_app_comms_versions.py`. |
-| 104 | Bewerbungs-Dublettenprüfung | **Fertig** | Sichere Dublettenhinweise mit prüfbaren Indizien, keine automatische Entscheidung (PR #200); `pulse_application_duplicates.py`, `tests/test_application_duplicate_detection.py`. |
+| 104 | Bewerbungs-Dublettenprüfung | **Fertig** | Sichere Dublettenhinweise mit prüfbaren Indizien, keine automatische Entscheidung (PR #200); `pulse_shared/utils/application_duplicates.py`, `tests/test_application_duplicate_detection.py`. |
 | 105 | Einstellungs-Checkliste | **Fertig** | Onboarding-Checkliste wird in den Join-/Hire-Pfaden erzeugt; `tests/test_checklists.py`. |
 
 ### 9. Academy und Wissensmanagement (106–115)
@@ -225,7 +225,7 @@ Ein ähnlicher Funktionsname reicht nicht für **Fertig**. Beispielsweise ist ei
 | Nr. | Funktion | Status | Repository-Befund / Beleg |
 |---:|---|---|---|
 | 126 | Team-Ausfall-Simulation | **Fertig** | Pulse Intelligence bietet eine begrenzte, lesende Team-Ausfall-Simulation; `tests/test_pulse_intelligence.py`. |
-| 127 | Ticketlast-Prognose | **Fertig** | `pulse_staffing_forecast.build_load_forecast`: erwartete Tickets je Tag aus gleichen Wochentagen der letzten 8 Wochen mit 80 %-Bereich, Verlässlichkeitsstufe, Datenbasis und 4-Wochen-Trend; ohne Daten keine Zahlen. Anzeige in `/suite/forecast`. `tests/test_staffing_forecast.py`. |
+| 127 | Ticketlast-Prognose | **Fertig** | `pulse_shared.utils.staffing_forecast.build_load_forecast`: erwartete Tickets je Tag aus gleichen Wochentagen der letzten 8 Wochen mit 80 %-Bereich, Verlässlichkeitsstufe, Datenbasis und 4-Wochen-Trend; ohne Daten keine Zahlen. Anzeige in `/suite/forecast`. `tests/test_staffing_forecast.py`. |
 | 128 | Personalbedarfsprognose | **Fertig** | `/suite/forecast` vergleicht stündliche Ticket-Eingänge der letzten acht abgeschlossenen Wochen mit geplanter Personalabdeckung; begrenzt, transparent und managergeschützt (PR #210). |
 | 129 | Anomalieerkennung | **Fertig** | `pulse_intel.findings`: Ticket-Spitzen (Wochentags-Baseline, 3σ), überfällige/unzugewiesene Tickets, Überlast, Dienstzeit-Rückgang, überfällige Aufgaben, Schichtauffälligkeiten, wartende Bewerbungen – alle mit Schwelle; Moderation und weitere Bereiche fehlen. Neu: Moderations-Hinweise `pulse_intel.moderation_findings` - Spitze bei Moderationsfällen (Wochentags-Baseline, 3σ), lange offene Spielermeldungen, wartende Einsprüche, offene dringende Vorgänge; `/team/intelligenz` und Leitstelle laden die Quellen, jede fehlerhafte Quelle fällt einzeln weg. |
 | 130 | Automatische Tagesberichte | **Fertig** | `/team/intelligenz?ansicht=tagesbericht`: Entwurf für den Vortag (Tickets, Dienst, Aufgaben, offene Last, Hinweise) mit Quellen; wird nur auf Abruf erzeugt und nie automatisch verschickt (`pulse_intel.daily_draft`). |

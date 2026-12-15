@@ -18,8 +18,8 @@ Diese Übersicht beschreibt die beabsichtigte Ablage. Sie unterscheidet bewusst 
 |---|---|
 | `cogs/` | Discord-Integrationen: Commands, Events, Views und Hintergrundjobs |
 | `pulse_web/` | Web-Dashboard-Domänen und Routenregistrierung |
-| `pulse_shared/utils/` | Gemeinsame, möglichst framework-unabhängige Hilfsfunktionen |
-| `pulse_shared/services/` | Vorgesehener Ablageort für neu extrahierte, gemeinsam genutzte Fachservices |
+| `pulse_shared/utils/` | Framework-unabhängige Hilfslogik: Zeit, Schichtplanung, Personalprognosen, Bewerbungs-Dublettenprüfung, Rollen und weitere Utilities |
+| `pulse_shared/services/` | Persistenzdienste für Ankündigungen, Schulungszuweisungen und Wiki-Versionen; Abhängigkeiten werden injiziert |
 | `tests/` | Unit-, Regression-, Smoke-, Architektur- und E2E-Tests |
 
 ## Werkzeuge und Betrieb
@@ -45,7 +45,9 @@ Einige Root-Dateien haben absichtlich einen stabilen Pfad:
 
 ## Kompatibilität beim Aufräumen
 
-Die gemeinsamen Utilities liegen kanonisch unter `pulse_shared/utils/`. Die bisherigen Root-Importnamen wie `pulse_shift_utils` und `pulse_voice_support_utils` sind Modul-Aliase auf dieselben Python-Modulobjekte. Dadurch bleiben alte Imports, direkte Referenzen und Monkeypatches erhalten.
+Die gemeinsamen Utilities liegen kanonisch unter `pulse_shared/utils/`. Die bisherigen Root-Importnamen wie `pulse_shift_utils` und `pulse_voice_support_utils` sind Modul-Aliase auf dieselben Python-Modulobjekte. Dadurch bleiben alte Imports, direkte Referenzen und Monkeypatches erhalten. Das gilt ebenso für `pulse_application_duplicates`, `pulse_shift_reminders`, `pulse_schedule_rules` und `pulse_staffing_forecast`.
+
+Die gemeinsamen Persistenzdienste liegen kanonisch unter `pulse_shared/services/`. Die Root-Namen `pulse_scheduled_announcements` und `pulse_training_assignments` bleiben als Modul-Aliase auf dieselben Python-Modulobjekte erhalten. Der Wiki-Speicher wird über die bestehenden Funktionen in `pulse_db.py` angesprochen; deren Datenbankpfad und Signaturen bleiben stabil.
 
 Weitere Root-Module werden nicht allein aus optischen Gründen verschoben. Vor jeder Migration sind mindestens zu prüfen:
 

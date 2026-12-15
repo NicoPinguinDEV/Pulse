@@ -82,6 +82,69 @@ class AutocompleteTests(Base):
             self.assertEqual(asyncio.run(mod_cases.ModCases._ref_autocomplete(SimpleNamespace(), inter, "")), [])
         self.assertEqual(asyncio.run(mod_cases.ModCases._ref_autocomplete(SimpleNamespace(), SimpleNamespace(guild=None, user=inter.user), "")), [])
 
+    def test_all_dynamic_ticket_category_case_and_task_fields_are_wired(self):
+        from cogs.mod_cases import ModCases
+        from cogs.pulse_pro import PulsePro
+        from cogs.pulse_suite import PulseSuite
+        from cogs.ticket_tools import TicketTools
+
+        commands = (
+            (ModCases.fall, "referenz"),
+            (ModCases.beweise, "referenz"),
+            (ModCases.beweis_hinzufuegen, "referenz"),
+            (ModCases.warn, "grund"),
+            (ModCases.timeout, "grund"),
+            (ModCases.kick, "grund"),
+            (ModCases.ban, "grund"),
+            (PulsePro.taskdone, "task_id"),
+            (PulsePro.terminkarte, "termin"),
+            (PulseSuite.pulse_ticket, "kategorie"),
+            (PulseSuite.pulse_ticket, "prioritaet"),
+            (PulseSuite.melden, "kategorie"),
+            (PulseSuite.melden, "prioritaet"),
+            (TicketTools.verknuepfen, "ticket_id"),
+            (TicketTools.trennen, "ticket_id"),
+            (TicketTools.antwort, "vorlage"),
+        )
+        for command, parameter_name in commands:
+            with self.subTest(command=command.name, parameter=parameter_name):
+                parameter = command._params[parameter_name]
+                self.assertIsNotNone(parameter.autocomplete)
+
+    def test_team_member_inputs_use_discord_native_member_selection(self):
+        import discord
+        from typing import get_type_hints
+        from cogs.mod_cases import ModCases
+        from cogs.pulse_pro import PulsePro
+        from cogs.pulse_suite import PulseSuite
+        from cogs.ticket_tools import TicketTools
+
+        commands = (
+            (ModCases.warn, "mitglied"),
+            (ModCases.timeout, "mitglied"),
+            (ModCases.kick, "mitglied"),
+            (ModCases.ban, "mitglied"),
+            (PulseSuite.warn_cmd, "member"),
+            (PulseSuite.warns_cmd, "member"),
+            (PulseSuite.warn_remove, "member"),
+            (PulseSuite.kick_cmd, "member"),
+            (PulseSuite.team_kick_cmd, "member"),
+            (PulseSuite.server_exit, "member"),
+            (PulseSuite.team_exit, "member"),
+            (PulseSuite.promote_cmd, "member"),
+            (PulseSuite.demote_cmd, "member"),
+            (PulsePro.teamtask, "member"),
+            (PulsePro.memberinfo, "member"),
+            (TicketTools.uebergeben, "mitglied"),
+            (TicketTools.sperre, "mitglied"),
+        )
+        for command, parameter_name in commands:
+            with self.subTest(command=command.name, parameter=parameter_name):
+                parameter = command._params[parameter_name]
+                self.assertEqual(parameter.type, discord.AppCommandOptionType.user)
+                annotations = get_type_hints(command.callback)
+                self.assertIs(annotations[parameter_name], discord.Member)
+
     def test_commands_are_wired_to_the_autocomplete(self):
         from cogs.mod_cases import ModCases
         from cogs.pulse_pro import PulsePro

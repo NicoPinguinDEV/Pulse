@@ -649,20 +649,45 @@ class RetentionTests(unittest.TestCase):
         )
         _json.dumps(applicant_export, default=str)
 
-    def test_export_reports_sqlite_table_truncation(self):
+    def test_person_export_includes_all_matching_rows_beyond_the_old_5000_row_cap(self):
         import sqlite3
         import pulse_retention
+
         suite_path = Path(ws.DATA_DIR) / "pulse_suite.db"
+        user_id = "100000000000000033"
+        expected_rows = 5_025
         with sqlite3.connect(suite_path) as con:
             con.execute("CREATE TABLE suite_members(user_id TEXT, notes TEXT)")
             con.executemany(
                 "INSERT INTO suite_members VALUES(?,?)",
-                [("100000000000000033", "one"), ("100000000000000033", "two")],
+                [(user_id, f"synthetic-row-{index}") for index in range(expected_rows)],
             )
-        with patch.object(pulse_retention, "EXPORT_ROW_LIMIT", 1):
+        # Small batches exercise bounded reads without truncating the exported result.
+        with patch.object(pulse_retention, "EXPORT_FETCH_BATCH_SIZE", 127):
+            exported = pulse_retention.export_person(ws, user_id)
+
+        rows = exported["databases"]["pulse_suite.db"]["suite_members"]
+        self.assertEqual(len(rows), expected_rows)
+        self.assertEqual({row["notes"] for row in rows}, {f"synthetic-row-{index}" for index in range(expected_rows)})
+        self.assertEqual(
+            exported["database_export_row_counts"]["pulse_suite.db"]["suite_members"],
+            expected_rows,
+        )
+        self.assertTrue(exported["database_export_complete"])
+        self.assertEqual(exported["database_export_truncated"], {})
+        self.assertEqual(exported["database_export_errors"], {})
+
+    def test_database_read_error_marks_the_personal_export_incomplete(self):
+        import sqlite3
+        import pulse_retention
+
+        with patch.object(pulse_retention, "_rows_for", side_effect=sqlite3.OperationalError("synthetic read failure")):
             exported = pulse_retention.export_person(ws, "100000000000000033")
-        self.assertEqual(len(exported["databases"]["pulse_suite.db"]["suite_members"]), 1)
-        self.assertIn("suite_members", exported["database_export_truncated"]["pulse_suite.db"])
+
+        self.assertFalse(exported["database_export_complete"])
+        self.assertIn("pulse.db", exported["database_export_errors"])
+        self.assertEqual(exported["database_export_errors"]["pulse.db"], "OperationalError")
+        self.assertIn("_fehler", exported["databases"]["pulse.db"])
 
     def test_linked_retention_preview_is_read_only_and_never_authorizes_deletion(self):
         import sqlite3
