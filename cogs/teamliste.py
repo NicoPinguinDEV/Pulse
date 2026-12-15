@@ -1,7 +1,6 @@
 import asyncio
 import json
 import sqlite3
-from contextlib import closing
 import discord
 from pulse_embed_design import color as _pulse_color
 from discord import app_commands
