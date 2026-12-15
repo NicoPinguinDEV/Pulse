@@ -10,6 +10,7 @@ from typing import Any
 import pulse_paths
 import pulse_sqlite
 from pulse_shared.services.scheduled_announcements import ScheduledAnnouncementStore
+from pulse_shared.services.notifications import NotificationStore
 from pulse_shared.services.wiki import WikiStore
 
 DB_PATH = os.getenv("PULSE_DB_PATH") or pulse_paths.data_file("pulse.db")  # Phase 13: data directory
@@ -883,6 +884,8 @@ _scheduled_announcements = ScheduledAnnouncementStore(
     now_iso=lambda: _now(),
 )
 
+_notifications = NotificationStore(connect=connect, make_id=make_id, now=_now)
+
 
 def notify(user_id, title, body, kind="info", url="/pulse-inbox", dedupe_key=None, dedupe_window_seconds=21600, category=None):
     # #118: every caller passes through the contract's limits - internal links only, bounded text.
@@ -900,47 +903,24 @@ def notify(user_id, title, body, kind="info", url="/pulse-inbox", dedupe_key=Non
         decision = pulse_notify_prefs.decide(user_id, url, title, category=category)
     except Exception:
         decision = {"unread": True, "dm": False}
-    with connect() as db:
-        uid = str(user_id)
-        if dedupe_key:
-            existing = db.execute(
-                "SELECT id FROM notifications WHERE user_id=? AND dedupe_key=? AND julianday(created_at) >= julianday('now', ?) ORDER BY created_at DESC LIMIT 1",
-                (uid, str(dedupe_key), f"-{int(dedupe_window_seconds)} seconds"),
-            ).fetchone()
-            if existing:
-                return existing[0]
-        nid = make_id("notif")
-        db.execute(
-            "INSERT INTO notifications(id,user_id,title,body,kind,url,read_at,created_at,dedupe_key) VALUES (?,?,?,?,?,?,?,?,?)",
-            (nid, uid, title, body, kind, url, None if decision["unread"] else _now(), _now(),
-             str(dedupe_key) if dedupe_key else None),
-        )
+    notification_id = _notifications.create(
+        user_id, title, body, kind, url, dedupe_key, dedupe_window_seconds, unread=decision["unread"]
+    )
     if decision["dm"]:
-        pulse_notify_prefs.queue_dm(uid, title, body, url)
-    return nid
+        pulse_notify_prefs.queue_dm(str(user_id), title, body, url)
+    return notification_id
 
 
 def notifications(user_id, limit=50):
-    with connect() as db:
-        rows = db.execute(
-            "SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT ?",
-            (str(user_id), max(1, min(int(limit), 500))),
-        ).fetchall()
-        return [dict(r) for r in rows]
+    return _notifications.list_for_user(user_id, limit)
 
 
 def unread_count(user_id):
-    with connect() as db:
-        return db.execute("SELECT COUNT(*) FROM notifications WHERE user_id=? AND read_at IS NULL", (str(user_id),)).fetchone()[0]
+    return _notifications.unread_count(user_id)
 
 
 def mark_notifications_read(user_id, nid=None):
-    with connect() as db:
-        now = _now()
-        if nid:
-            db.execute("UPDATE notifications SET read_at=? WHERE id=? AND user_id=?", (now, nid, str(user_id)))
-        else:
-            db.execute("UPDATE notifications SET read_at=? WHERE user_id=? AND read_at IS NULL", (now, str(user_id)))
+    return _notifications.mark_read(user_id, nid)
 
 
 def create_task(title, description, assignee_id, assignee_name, creator_id, creator_name, priority="normal", due_at=None):
