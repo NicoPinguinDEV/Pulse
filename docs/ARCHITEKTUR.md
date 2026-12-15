@@ -60,9 +60,11 @@ Die Reihenfolge der Domain-Module ist relevant: FastAPI kann bei überlappenden 
 
 - **`cogs/`:** Discord-nahe Integrationen, Events, Slash-Commands, Views und Hintergrundschleifen, zum Beispiel Tickets, Voice-Support, Moderation, AutoMod, Anti-Nuke und Dienst.
 - **`pulse_*.py`:** Wiederverwendbare Fachlogik für Berechtigungen, Sitzungen, Sicherheit, Tickets, Schichten, Bewerbungen, Workflows, Datenhaltung, Benachrichtigungen und Systembetrieb.
-- **`pulse_training_assignments.py`:** Gemeinsamer Persistenzdienst für Schulungszuweisungen; Web-Routen und Discord-Cog verwenden dieselbe Logik. Der Cog behält seine bisherige Funktion als Kompatibilitätsfassade.
-- **`pulse_shared/utils/`:** Gemeinsam genutzte, möglichst framework-unabhängige Hilfslogik für Zeit, Schichten, Voice-Support-Zeitfenster, Rollen-/Nickname-Normalisierung, Social-URLs und weitere Utilities. Die bisherigen Root-Importnamen bleiben als Modul-Aliase erhalten.
-- **`pulse_scheduled_announcements.py`:** Eigenständiger Persistenzdienst für geplante Ankündigungen. `pulse_db.py` stellt die bisherigen Funktionssignaturen als Kompatibilitätsfassade bereit und injiziert Datenbankverbindung, ID-Generator und UTC-Uhr.
+- **`pulse_shared/services/`:** Gemeinsam genutzte, framework-unabhängige Fachservices für Ankündigungen, Schulungszuweisungen und Wiki-Versionierung. Laufzeitabhängigkeiten wie Datenbankverbindung, ID-Generator und Uhr werden injiziert.
+- **`pulse_shared/utils/`:** Gemeinsam genutzte, framework-unabhängige Hilfslogik für Zeit, Schichtregeln und -erinnerungen, Personalprognosen, Bewerbungs-Dublettenhinweise, Voice-Support-Zeitfenster, Rollen-/Nickname-Normalisierung, Social-URLs und weitere Utilities. Die bisherigen Root-Importnamen bleiben als Modul-Aliase erhalten.
+- **`pulse_shared/services/scheduled_announcements.py`:** Eigenständiger Persistenzdienst für geplante Ankündigungen. `pulse_db.py` stellt die bisherigen Funktionssignaturen als Kompatibilitätsfassade bereit und injiziert Datenbankverbindung, ID-Generator und UTC-Uhr.
+- **`pulse_shared/services/training_assignments.py`:** Gemeinsame Persistenzlogik für Schulungszuweisungen; Discord-Cog und Dashboard verwenden dieselbe Fachlogik.
+- **`pulse_shared/services/wiki.py`:** Wiki-Seiten und unveränderliche Versionshistorie als injizierbarer `WikiStore`; die bisherigen `pulse_db`-Funktionen bleiben als Fassade verfügbar.
 - **Funktionsschichten:** `pulse_features.py`, `pulse_pro.py`, `pulse_ultimate.py`, `pulse_next.py` und die TeamOS-Suite ergänzen bzw. ersetzen Teile der Dashboard-Routen. Die tatsächliche aktive Route ist maßgeblich, nicht allein der Dateiname oder die erste gefundene Funktionsdefinition.
 - **`pulse_command_*.py`:** Aufbau, Hilfe, Sichtbarkeit, Fehlerbehandlung und Synchronisierung des Discord-Command-Baums.
 
@@ -70,7 +72,7 @@ Die Funktionsschichten sind historisch gewachsen. Besonders `pulse_pro.py`, `pul
 
 ## 4. Persistenz und Laufzeitdaten
 
-- `pulse_db.py` kapselt die zentrale SQLite-Datenbank und enthält mehrere fachliche Bereiche, unter anderem Aufgaben, Tickets, Voice-Support, Wiki, Schulungen, Teamstatus und Übergaben. Die geplante Ankündigungsfreigabe und -veröffentlichung liegt im separaten `pulse_scheduled_announcements.py`.
+- `pulse_db.py` kapselt weiterhin die zentrale SQLite-Verbindung, das Schema und die öffentlichen Datenbankfunktionen. Geplante Ankündigungen liegen in `pulse_shared/services/scheduled_announcements.py`; Wiki-Seiten und unveränderliche Versionshistorie liegen in `pulse_shared/services/wiki.py`. Die bisherigen `pulse_db`-Funktionen bleiben als Kompatibilitätsfassade bestehen.
 - Ältere Cogs besitzen teilweise weiterhin eigene SQLite-Dateien. Diese Datenbestände werden nicht allein durch eine Code-Aufteilung automatisch zusammengeführt.
 - Zusätzlich bestehen JSON-basierte Laufzeitdaten und dateibasierte Inhalte wie Uploads, Anhänge, Transkripte, Backups und Logs.
 - `pulse_paths.py` stellt den konfigurierten Datenpfad bereit. In Produktion liegen Laufzeitdaten unter `PULSE_DATA_DIR=/data`; der Anwendungscode liegt schreibgeschützt unter `/app`.
