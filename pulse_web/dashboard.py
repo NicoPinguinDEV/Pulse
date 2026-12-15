@@ -1384,12 +1384,10 @@ def get_setting_safe(key, default=None):
 
 def can_review_applications(ctx) -> bool:
     """Full applicant answers, evaluations and internal notes are restricted to recruiting staff."""
+    import pulse_policy
+
     perms = getattr(ctx, "perms", {}) or {}
-    return bool(
-        perms.get("can_manage_applications")
-        or perms.get("can_promote")
-        or perms.get("is_admin")
-    )
+    return pulse_policy.can(perms, "application.manage")
 
 
 def can_access_melonly(ctx) -> bool:

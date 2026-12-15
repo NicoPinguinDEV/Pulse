@@ -86,7 +86,7 @@ class ApplicationEligibilityTests(unittest.TestCase):
         source = read_web()
         review = function_source(source, "save_application_review")
         page = function_source(source, "applications_page")
-        self.assertIn('can_manage_applications', review)
+        self.assertIn('can_review_applications(ctx)', review)
         self.assertIn('item.get("status") not in {"pending", "interview"}', review)
         self.assertIn('if score not in range(1, 6)', review)
         self.assertIn('reviews[reviewer_id] =', review)
