@@ -1,5 +1,5 @@
 import re
-import sqlite3
+import pulse_sqlite
 import time
 
 import discord
@@ -19,7 +19,7 @@ _LAST_ANNOUNCEMENT: dict[tuple[int, str], float] = {}  # cooldown per guild and 
 
 # --- DATENBANK HELFER ---
 def init_db():
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS config (
@@ -32,7 +32,7 @@ def init_db():
 
 def set_config(key: str, value: int):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)", (key, value))
     conn.commit()
@@ -40,7 +40,7 @@ def set_config(key: str, value: int):
 
 def get_config(key: str):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("SELECT value FROM config WHERE key = ?", (key,))
     row = cursor.fetchone()
