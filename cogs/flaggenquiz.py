@@ -1,6 +1,7 @@
 import asyncio
 import random
 import sqlite3
+import pulse_sqlite
 import discord
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
 from pulse_embed_design import color as _pulse_color
@@ -172,7 +173,7 @@ FLAGS = [
 
 # --- DATENBANK HELFER ---
 def init_db():
-  conn = sqlite3.connect(DB_NAME)
+  conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
   cursor = conn.cursor()
   cursor.execute("""
         CREATE TABLE IF NOT EXISTS quiz_config (
@@ -202,7 +203,7 @@ def init_db():
 
 def set_quiz_channel(guild_id: int, channel_id: int):
   init_db()
-  conn = sqlite3.connect(DB_NAME)
+  conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
   cursor = conn.cursor()
   cursor.execute(
       "INSERT INTO quiz_config (guild_id, channel_id) VALUES (?, ?) ON"
@@ -215,7 +216,7 @@ def set_quiz_channel(guild_id: int, channel_id: int):
 
 def save_current_flag(guild_id: int, flag_name: str):
   init_db()
-  conn = sqlite3.connect(DB_NAME)
+  conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
   cursor = conn.cursor()
   cursor.execute(
       "UPDATE quiz_config SET current_flag = ? WHERE guild_id = ?",
@@ -227,7 +228,7 @@ def save_current_flag(guild_id: int, flag_name: str):
 
 def get_quiz_config(guild_id: int):
   init_db()
-  conn = sqlite3.connect(DB_NAME)
+  conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
   cursor = conn.cursor()
   cursor.execute(
       "SELECT channel_id, current_flag FROM quiz_config WHERE guild_id = ?",
@@ -240,7 +241,7 @@ def get_quiz_config(guild_id: int):
 
 def add_point(guild_id: int, user_id: int):
   init_db()
-  conn = sqlite3.connect(DB_NAME)
+  conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
   cursor = conn.cursor()
   cursor.execute(
       """
@@ -256,7 +257,7 @@ def add_point(guild_id: int, user_id: int):
 
 def get_top_scores(guild_id: int, limit: int = 10):
   init_db()
-  conn = sqlite3.connect(DB_NAME)
+  conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
   cursor = conn.cursor()
   cursor.execute(
       "SELECT user_id, points FROM quiz_scores WHERE guild_id = ? ORDER BY"
@@ -366,7 +367,7 @@ class FlaggenQuizCog(commands.Cog):
     from pulse_ready import first_ready
     if not first_ready(self.bot, "flaggenquiz-restore"):  # P-08
       return
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("SELECT guild_id, channel_id, current_flag FROM quiz_config")
     rows = cursor.fetchall()
