@@ -3,6 +3,7 @@ import unittest
 
 import pulse_db
 import pulse_templates as templates
+import pulse_mod_reason_templates
 from tests.fakes import FakeMember
 from tests.test_wiki_plus import Base as WikiBase
 
@@ -106,6 +107,9 @@ class IntegrationTests(PageBase):
         self.assertNotIn("Vorlage verwenden", html)
 
     def test_admin_import_copies_legacy_texts_once(self):
+        pulse_mod_reason_templates.create_template(
+            self.guild_id, "warn", "Legacy-Verwarnung", "Wiederholte Beleidigungen.", "1", "Ann"
+        )
         with self.as_user(TICKETER):
             self.assertEqual(self.post("/vorlagen/import").status_code, 403)
         with self.as_user(ADMIN):
