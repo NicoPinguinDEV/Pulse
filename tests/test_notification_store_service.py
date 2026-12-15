@@ -53,6 +53,12 @@ class NotificationStoreTests(unittest.TestCase):
         self.assertEqual(rows[0]["title"], "Neue Aufgabe")
         self.assertEqual(rows[0]["url"], "/tasks")
 
+    def test_deduplication_window_expiry_allows_a_new_notification(self):
+        first = self.store.create("100", "Erste", "1", dedupe_key="same", dedupe_window_seconds=0)
+        second = self.store.create("100", "Zweite", "2", dedupe_key="same", dedupe_window_seconds=0)
+        self.assertNotEqual(first, second)
+        self.assertEqual(len(self.store.list_for_user("100")), 2)
+
     def test_muted_notifications_are_stored_as_read(self):
         self.store.create("100", "Hinweis", "Gelesen", unread=False)
         self.store.create("200", "Hinweis", "Ungelesen", unread=True)
