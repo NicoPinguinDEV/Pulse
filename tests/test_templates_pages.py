@@ -107,9 +107,20 @@ class IntegrationTests(PageBase):
         self.assertNotIn("Vorlage verwenden", html)
 
     def test_admin_import_copies_legacy_texts_once(self):
-        pulse_mod_reason_templates.create_template(
+        legacy = pulse_mod_reason_templates.create_template(
             self.guild_id, "warn", "Legacy-Verwarnung", "Wiederholte Beleidigungen.", "1", "Ann"
         )
+        legacy_rows = pulse_mod_reason_templates.list_templates(
+            self.guild_id, include_archived=False, include_central=False
+        )
+        self.assertTrue(
+            any(row["id"] == legacy["id"] for row in legacy_rows),
+            f"Die Legacy-Moderationsvorlage wurde nicht gespeichert: {legacy_rows!r}",
+        )
+        imported = templates.import_legacy(
+            ADMIN, self.guild_id, "1", "Ann", kinds=("moderation_reason",)
+        )
+        self.assertEqual(imported["created"], 1, f"Moderationsvorlage nicht importiert: {imported!r}")
         with self.as_user(TICKETER):
             self.assertEqual(self.post("/vorlagen/import").status_code, 403)
         with self.as_user(ADMIN):
