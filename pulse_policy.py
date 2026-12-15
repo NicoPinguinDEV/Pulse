@@ -8,7 +8,7 @@ What was not central: *which right an action needs*. That decision was repeated 
 This module names those decisions once. An action maps to the rights that unlock it (any one is enough);
 administrators always pass. Rules are fail-closed: unknown actions, a missing/invalid permission dict and
 anything other than a literal ``True`` deny. It does not compute rights, does not widen any existing check
-and is not wired into routes yet – existing checks keep working; tests pin that the policy equals them.
+and is adopted by routes in small steps with parity tests; legacy checks stay unchanged until their route is migrated.
 """
 from __future__ import annotations
 
@@ -31,7 +31,9 @@ ACTIONS: dict[str, tuple[str, tuple[str, ...]]] = {
     "moderation.review_automod": ("AutoMod-Treffer prüfen", ("can_moderate_kicks",)),
     "moderation.warn": ("Teamwarnung ausstellen", ("can_warn",)),
     "ticket.manage": ("Tickets verwalten", ("can_manage_tickets",)),
-    "application.manage": ("Bewerbungen verwalten", ("can_manage_applications",)),
+    "application.view": ("Bewerbungen ansehen", ("can_view_dashboard", "can_manage_applications", "can_promote")),
+    "application.manage": ("Bewerbungen verwalten", ("can_manage_applications", "can_promote")),
+    "application.assign_reviewers": ("Bewerbungsprüfer zuweisen", ("can_promote",)),
     "task.manage": ("Aufgaben verwalten", ("can_manage_tasks", "can_promote")),  # web rule; /taskdone (bot) lacked can_promote
     "announcement.manage": ("Ankündigungen verwalten", ("can_manage_announcements",)),
     "announcement.publish": ("Ankündigungen veröffentlichen", ("can_manage_announcements", "can_promote")),  # web/bot rule: leadership may publish too

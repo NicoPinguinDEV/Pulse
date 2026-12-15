@@ -4,6 +4,8 @@ from pulse_web._compat import bind_legacy_namespace as _bind_legacy_namespace
 _bind_legacy_namespace(globals())
 del _bind_legacy_namespace
 
+import pulse_policy
+
 def apply_draft_key(applicant_id, career_path: str) -> str:
     # Embedded in a <script>: only a numeric Discord ID and a configured career key may end up there.
     applicant = int(applicant_id) if str(applicant_id or "").isdigit() else 0
@@ -406,12 +408,7 @@ async def apply_keepalive(request: Request, apply_session: str = Cookie(None)):
 @app.get("/applications", response_class=HTMLResponse)
 async def applications_page(request: Request, user_session: str = Cookie(None)):
     ctx = auth(request, user_session, perm=None)
-    if not (
-        ctx.perms.get("can_view_dashboard")
-        or ctx.perms.get("can_manage_applications")
-        or ctx.perms.get("can_promote")
-        or ctx.perms.get("is_admin")
-    ):
+    if not pulse_policy.can(ctx.perms, "application.view"):
         raise HTTPException(status_code=403, detail="Dafür fehlt dir die Berechtigung für Bewerbungen.")
     uid = ctx.user["id"]
     show_history = request.query_params.get("view") == "history"
@@ -427,7 +424,7 @@ async def applications_page(request: Request, user_session: str = Cookie(None)):
     import pulse_shared.utils.application_duplicates as duplicate_detection
     duplicate_index = duplicate_detection.build_duplicate_index(apps) if can_review else {}
     import pulse_application_review as app_review
-    review_leadership = bool(ctx.perms.get("can_promote") or ctx.perms.get("is_admin"))
+    review_leadership = pulse_policy.can(ctx.perms, "application.assign_reviewers")
     reviewer_candidates: list[tuple[str, str]] = []
     reviewer_load: dict = {}
     if can_review and review_leadership and not show_history:
@@ -438,7 +435,7 @@ async def applications_page(request: Request, user_session: str = Cookie(None)):
                 member_perms, _ = compute_perms(ctx.guild, member.id, load_config())
             except Exception:
                 continue
-            if member_perms.get("can_manage_applications") or member_perms.get("can_promote") or member_perms.get("is_admin"):
+            if pulse_policy.can(member_perms, "application.manage"):
                 reviewer_candidates.append((str(member.id), str(getattr(member, "display_name", member.id))[:80]))
         reviewer_load = app_review.workload(apps, [rid for rid, _ in reviewer_candidates])
     review_policy = app_review.normalize_policy(get_setting_safe(app_review.POLICY_KEY))
@@ -753,7 +750,7 @@ def application_templates_section(ctx) -> str:
 
 
 def _interview_staff(ctx) -> bool:
-    return bool(ctx.perms.get("can_manage_applications") or ctx.perms.get("can_promote") or ctx.perms.get("is_admin"))
+    return can_review_applications(ctx)
 
 
 def _interview_lead_candidates(guild) -> list[tuple[str, str]]:
@@ -767,7 +764,7 @@ def _interview_lead_candidates(guild) -> list[tuple[str, str]]:
             member_perms, _ = compute_perms(guild, member.id, config)
         except Exception:
             continue
-        if member_perms.get("can_promote") or member_perms.get("is_admin"):
+        if pulse_policy.can(member_perms, "application.assign_reviewers"):
             found.append((str(member.id), str(getattr(member, "display_name", member.id))[:80]))
     return found
 
@@ -829,7 +826,7 @@ async def application_interview_slot(request: Request, user_session: str = Cooki
         if lead_id:
             member = ctx.guild.get_member(int(lead_id)) if lead_id.isdigit() else None
             lead_perms = compute_perms(ctx.guild, member.id, load_config())[0] if member is not None and not getattr(member, "bot", False) else {}
-            if not (lead_perms.get("can_promote") or lead_perms.get("is_admin")):
+            if not pulse_policy.can(lead_perms, "application.assign_reviewers"):
                 return back(target, "Die gewählte Führungskraft ist nicht auf dem Server oder hat keine Leitungsrechte.", False)
             lead_name = str(member.display_name)[:80]
     actor = str(ctx.user.get("global_name") or ctx.user.get("username") or "Team")
@@ -998,11 +995,7 @@ async def send_interview_reminders(bot) -> int:
 @app.post("/applications/review")
 async def save_application_review(request: Request, user_session: str = Cookie(None)):
     ctx = auth(request, user_session, perm=None)
-    can_manage = bool(
-        ctx.perms.get("can_manage_applications")
-        or ctx.perms.get("can_promote")
-        or ctx.perms.get("is_admin")
-    )
+    can_manage = can_review_applications(ctx)
     if not can_manage:
         raise HTTPException(status_code=403, detail="Dir fehlt die Berechtigung, Bewerbungen zu bewerten.")
 
@@ -1062,7 +1055,7 @@ async def assign_application_reviewers(request: Request, user_session: str = Coo
     """Audit #96: leadership assigns up to MAX_ASSIGNED reviewers; existing reviews stay untouched."""
     import pulse_application_review as app_review
     ctx = auth(request, user_session, perm=None)
-    if not (ctx.perms.get("can_promote") or ctx.perms.get("is_admin")):
+    if not pulse_policy.can(ctx.perms, "application.assign_reviewers"):
         raise HTTPException(status_code=403, detail="Prüfer zuweisen darf nur die Leitung.")
     form = await request.form()
     app_id = str(form.get("app_id") or "").strip()
@@ -1083,7 +1076,7 @@ async def assign_application_reviewers(request: Request, user_session: str = Coo
         if member is None or getattr(member, "bot", False):
             return back(app_return, "Eine ausgewählte Person ist nicht auf dem Server.", False)
         member_perms, _ = compute_perms(ctx.guild, member.id, load_config())
-        if not (member_perms.get("can_manage_applications") or member_perms.get("can_promote") or member_perms.get("is_admin")):
+        if not pulse_policy.can(member_perms, "application.manage"):
             return back(app_return, f"{member.display_name} darf keine Bewerbungen prüfen.", False)
         if str(member.id) == str(item.get("user_id")):
             return back(app_return, "Bewerber dürfen ihre eigene Bewerbung nicht prüfen.", False)
@@ -1193,11 +1186,7 @@ async def application_comm_journal_page(app_id: str, request: Request, user_sess
 @app.get("/applications/config", response_class=HTMLResponse)
 async def application_modules_config_page(request: Request, user_session: str = Cookie(None)):
     ctx = auth(request, user_session, perm=None)
-    can_manage = bool(
-        ctx.perms.get("can_manage_applications")
-        or ctx.perms.get("can_promote")
-        or ctx.perms.get("is_admin")
-    )
+    can_manage = can_review_applications(ctx)
     if not can_manage:
         raise HTTPException(status_code=403, detail="Dir fehlt die Berechtigung, Bewerbungsmodule zu verwalten.")
 
@@ -1240,11 +1229,7 @@ async def application_modules_config_page(request: Request, user_session: str = 
 @app.post("/applications/config")
 async def save_application_modules_config(request: Request, user_session: str = Cookie(None)):
     ctx = auth(request, user_session, perm=None)
-    can_manage = bool(
-        ctx.perms.get("can_manage_applications")
-        or ctx.perms.get("can_promote")
-        or ctx.perms.get("is_admin")
-    )
+    can_manage = can_review_applications(ctx)
     if not can_manage:
         raise HTTPException(status_code=403, detail="Dir fehlt die Berechtigung, Bewerbungsmodule zu verwalten.")
 

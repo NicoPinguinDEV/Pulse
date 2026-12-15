@@ -621,7 +621,7 @@ def main() -> None:
     assert "roles=[alert_role] if alert_role else []" in web
     assert "def can_review_applications(ctx)" in web
     assert "can_review = can_review_applications(ctx)" in web
-    assert 'perms.get("can_manage_applications")' in web
+    assert 'pulse_policy.can(perms, "application.manage")' in web
     assert "Motivation, Testantworten und interne Bewertungen" in web
     assert 'action="/log/edit"' in pro_melonly
     assert 'action="/log/delete"' in pro_melonly
