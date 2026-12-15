@@ -9,12 +9,13 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "pulse_pro.py").read_text(encoding="utf-8")
+SHELL_SOURCE = (ROOT / "pulse_pro_shell.py").read_text(encoding="utf-8")
 
 
 class DashboardRedesignTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sidebar = SOURCE.split("def pro_sidebar_html(", 1)[1].split("user_name =", 1)[0]
+        cls.sidebar = SHELL_SOURCE.split("def render_sidebar(", 1)[1].split("user_name =", 1)[0]
         cls.dashboard = SOURCE.split("async def dashboard_v5(", 1)[1].split("return render_pro_page(ws,'Übersicht'", 1)[0]
 
     def test_primary_navigation_has_six_clear_groups(self):
