@@ -65,7 +65,9 @@ class NotificationStoreTests(unittest.TestCase):
         self.store.create("100", "Dritte", "3")
         self.store.create("200", "Fremd", "Nicht sichtbar")
         self.assertEqual([row["title"] for row in self.store.list_for_user("100", limit=2)], ["Dritte", "Zweite"])
-        self.assertEqual(self.store.list_for_user("100", limit=0)[-1]["title"], "Erste")
+        bounded = self.store.list_for_user("100", limit=0)
+        self.assertEqual(len(bounded), 1)
+        self.assertEqual(bounded[0]["title"], "Dritte")
 
     def test_mark_one_and_all_notifications_read_is_user_scoped(self):
         first = self.store.create("100", "Erste", "1")
