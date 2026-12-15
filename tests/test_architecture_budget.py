@@ -16,8 +16,9 @@ MAX_WEB_DOMAIN_LINES = 2_500
 HOTSPOT_LINE_BUDGETS = {
     "pulse_pro.py": 4_220,
     "pulse_ultimate.py": 3_902,
-    "pulse_db.py": 3_000,
-    "pulse_scheduled_announcements.py": 300,
+    "pulse_db.py": 2_850,
+    "pulse_shared/services/scheduled_announcements.py": 300,
+    "pulse_shared/services/wiki.py": 320,
     "webserver.py": 3_519,
     "cogs/pulse_suite.py": 3_160,
 }
