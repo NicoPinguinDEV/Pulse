@@ -13,6 +13,9 @@ SQLITE_ADAPTER_MODULES = (
     "cogs/teamliste.py",
     "cogs/abmeldung.py",
     "cogs/buero_system.py",
+    "cogs/activity_check.py",
+    "cogs/rp_verwaltung.py",
+    "pulse_player_reports.py",
 )
 
 
