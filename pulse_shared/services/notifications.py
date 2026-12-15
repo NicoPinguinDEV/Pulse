@@ -37,13 +37,14 @@ class NotificationStore:
     ) -> str:
         """Create a notification or return a recent duplicate's existing identifier."""
         uid = str(user_id)
+        timestamp = self._now()
         with self._connect() as db:
             if dedupe_key:
                 existing = db.execute(
                     "SELECT id FROM notifications WHERE user_id=? AND dedupe_key=? "
-                    "AND julianday(created_at) >= julianday('now', ?) "
+                    "AND julianday(created_at) >= julianday(?, ?) "
                     "ORDER BY created_at DESC LIMIT 1",
-                    (uid, str(dedupe_key), f"-{int(dedupe_window_seconds)} seconds"),
+                    (uid, str(dedupe_key), timestamp, f"-{int(dedupe_window_seconds)} seconds"),
                 ).fetchone()
                 if existing:
                     return existing[0]
@@ -58,8 +59,8 @@ class NotificationStore:
                     body,
                     kind,
                     url,
-                    None if unread else self._now(),
-                    self._now(),
+                    None if unread else timestamp,
+                    timestamp,
                     str(dedupe_key) if dedupe_key else None,
                 ),
             )
