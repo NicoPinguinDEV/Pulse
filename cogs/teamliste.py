@@ -47,7 +47,7 @@ def _retry_after_seconds(exc: discord.HTTPException) -> float:
 
 # --- DATENBANK HELFER ---
 def init_db():
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS config (
@@ -74,7 +74,7 @@ def init_db():
 
 def set_config(key: str, value: int):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute(
         "INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)", (key, value)
@@ -85,7 +85,7 @@ def set_config(key: str, value: int):
 
 def get_config(key: str):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("SELECT value FROM config WHERE key = ?", (key,))
     row = cursor.fetchone()
@@ -96,7 +96,7 @@ def get_config(key: str):
 # Rollen-Verwaltung in DB
 def add_role_to_db(role_id: int, category: str):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute(
         "INSERT OR REPLACE INTO roles (role_id, category) VALUES (?, ?)",
@@ -108,7 +108,7 @@ def add_role_to_db(role_id: int, category: str):
 
 def remove_role_from_db(role_id: int):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM roles WHERE role_id = ?", (role_id,))
     conn.commit()
@@ -117,7 +117,7 @@ def remove_role_from_db(role_id: int):
 
 def clear_category_from_db(category: str):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM roles WHERE category = ?", (category,))
     conn.commit()
@@ -126,7 +126,7 @@ def clear_category_from_db(category: str):
 
 def get_roles_by_category(category: str) -> list[int]:
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute(
         "SELECT role_id FROM roles WHERE category = ? ORDER BY id ASC",
@@ -140,7 +140,7 @@ def get_roles_by_category(category: str) -> list[int]:
 # Nachricht-IDs speichern
 def set_msg_id(key: str, msg_id: int):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute(
         "INSERT OR REPLACE INTO messages (key, msg_id) VALUES (?, ?)",
@@ -152,7 +152,7 @@ def set_msg_id(key: str, msg_id: int):
 
 def get_msg_id(key: str):
     init_db()
-    conn = sqlite3.connect(DB_NAME)
+    conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
     cursor = conn.cursor()
     cursor.execute("SELECT msg_id FROM messages WHERE key = ?", (key,))
     row = cursor.fetchone()
