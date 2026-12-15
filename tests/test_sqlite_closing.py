@@ -40,6 +40,18 @@ class ClosingConnectionTests(unittest.TestCase):
             c.execute("SELECT 1")
         self.assertEqual(self._count(), 0)
 
+    def test_legacy_tuple_row_factory_is_opt_in(self):
+        with pulse_sqlite.connect(self.path, row_factory=None) as connection:
+            connection.execute("INSERT INTO t VALUES(7)")
+            row = connection.execute("SELECT v FROM t").fetchone()
+        self.assertEqual(row, (7,))
+
+    def test_default_row_factory_remains_sqlite_row(self):
+        with pulse_sqlite.connect(self.path) as connection:
+            connection.execute("INSERT INTO t VALUES(9)")
+            row = connection.execute("SELECT v FROM t WHERE v = 9").fetchone()
+        self.assertEqual(row["v"], 9)
+
     def test_readonly_open_never_creates_a_missing_database(self):
         missing = os.path.join(self.tmp.name, "optional.db")
         with self.assertRaises(sqlite3.OperationalError):
