@@ -50,6 +50,40 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("pulseLiveBanner", html)
         self.assertIn("/api/events/poll", html)
 
+    def test_clean_views_patch_safe_live_regions_before_using_the_reload_fallback(self):
+        html = lr.script_for("me")
+        for marker in (
+            "function refreshRegions()",
+            "[data-pulse-live-region]",
+            "new DOMParser()",
+            "document.importNode",
+            "replaceWith",
+            "pulse:live-updated",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, html)
+        self.assertLess(html.index("refreshRegions().then"), html.index("location.reload()"))
+        self.assertIn("if(dirty||document.hidden)return false", html)
+        self.assertLess(html.index("var pageUrl=location.href"), html.index("return fetch(pageUrl"))
+        self.assertIn("location.href!==pageUrl", html)
+
+    def test_personal_home_marks_only_selected_server_rendered_regions(self):
+        from pathlib import Path
+
+        source = (Path(__file__).resolve().parents[1] / "pulse_home.py").read_text(encoding="utf-8")
+        self.assertIn('data-pulse-live-region="me-stats"', source)
+        for region in ("me-week", "me-tickets", "me-status", "me-inbox"):
+            with self.subTest(region=region):
+                self.assertIn(f'live_region("{region}"', source)
+
+    def test_leadership_dashboard_marks_read_only_live_regions(self):
+        from pathlib import Path
+
+        source = (Path(__file__).resolve().parents[1] / "pulse_pro.py").read_text(encoding="utf-8")
+        for region in ("dashboard-stats", "dashboard-duty", "dashboard-inbox", "dashboard-activity"):
+            with self.subTest(region=region):
+                self.assertIn(f'data-pulse-live-region="{region}"', source)
+
 
 class IntegrationTests(unittest.TestCase):
     def render(self, page):

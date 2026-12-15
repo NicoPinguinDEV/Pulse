@@ -10,6 +10,9 @@
 | Phase 0 – Ist-Aufnahme und Priorisierung | dokumentiert | docs/ARCHITEKTUR_REFAKTOR_AUDIT.md |
 | ARCH-01 – Schulungszuweisungslogik als gemeinsamer Dienst | gemergt | PR #315; pulse_training_assignments.py |
 | ARCH-02 – engere Wachstumsbudgets für Kernmodule | gemergt | PR #315; tests/test_architecture_budget.py |
+| ARCH-04 – gemeinsame Persistenzdienste bündeln | in PR #327 | `pulse_shared/services/`; Import- und Verhaltenstests |
+| ARCH-05 – reine Fachhilfen in `pulse_shared/utils/` bündeln | in PR #327 | vier Modul-Aliase; vorhandene Fachtests bleiben aktiv |
+| ARCH-06 – Wiki-Persistenz aus `pulse_db.py` extrahieren | in PR #327 | `WikiStore`; bestehende pulse_db-Fassade und Versionsregressionen |
 | CI-/Regressionsergebnis | erfolgreich | Main-Merge-Commit 2db69c6007ff1ba73686cbc52adc12869ecdca14; beide zentralen CI-Workflows grün |
 | Weitere Modularisierung | offen | priorisierte Schritte im Architektur-Audit |
 
@@ -67,7 +70,7 @@ Es wurden keine Laufzeitdaten, keine Produktivdatenbanken, keine JSON-Dateien, k
 **Arbeitsbranch:** `refactor/scheduled-announcement-storage`  
 **Status:** Implementiert; beide zentralen PR-CI-Workflows erfolgreich; Diff manuell geprüft.
 
-- Die Lifecycle-Logik für geplante Ankündigungen liegt in `pulse_scheduled_announcements.py`: Entwurf, Zwei-Personen-Freigabe, Fälligkeitsübernahme, Abbruch, Fehlerstatus und atomarer Abschluss mit Historieneintrag.
+- Die Lifecycle-Logik für geplante Ankündigungen liegt kanonisch in `pulse_shared/services/scheduled_announcements.py`; `pulse_scheduled_announcements.py` bleibt als Kompatibilitätsalias bestehen: Entwurf, Zwei-Personen-Freigabe, Fälligkeitsübernahme, Abbruch, Fehlerstatus und atomarer Abschluss mit Historieneintrag.
 - `ScheduledAnnouncementStore` erhält Datenbank-Kontextmanager, ID-Generator und UTC-Uhr als Abhängigkeiten. Das Fachmodul importiert weder `pulse_db`, FastAPI noch Discord.
 - `pulse_db.py` behält alle bisherigen öffentlichen Funktionsnamen und Signaturen als dünne Kompatibilitätsfassade. Die globale DB-Verbindung und das Schema bleiben in `pulse_db.py`.
 - Die bestehende Datenbanktabelle, Spalten, Statuswerte und SQL-Übergänge werden nicht geändert.
@@ -75,3 +78,50 @@ Es wurden keine Laufzeitdaten, keine Produktivdatenbanken, keine JSON-Dateien, k
 - Der bestehende End-to-End-Speichertest wird um die UTC-Normalisierung von Zeitstempeln mit Offset ergänzt.
 
 **Prüfnachweis:** `Pulse Quality and Security Checks` (Run 49282543300) und `Pulse Sicherheit & Abdeckung` (Run 49282543236) erfolgreich. Kein VPS-Deployment; Produktionsdaten und Live-Discord bleiben unberührt.
+
+
+## ARCH-04 – Gemeinsame Persistenzdienste bündeln
+
+**Arbeitsbranch:** `refactor/shared-services-package-structure`  
+**Pull Request:** #327  
+**Status:** Implementiert; CI-Auswertung des aktualisierten PR-Stands ausstehend.
+
+- `ScheduledAnnouncementStore` liegt kanonisch in `pulse_shared/services/scheduled_announcements.py`; `pulse_db.py` verwendet den neuen Importpfad direkt.
+- Die Schulungszuweisungslogik liegt kanonisch in `pulse_shared/services/training_assignments.py`; `cogs/pulse_suite.py` verwendet den neuen Importpfad direkt.
+- Die bisherigen Root-Pfade `pulse_scheduled_announcements` und `pulse_training_assignments` bleiben als Aliase auf exakt dieselben Modulobjekte bestehen.
+- Die Import-Kompatibilitätstests prüfen die Identität beider alten und neuen Pfade. Bestehende Verhaltenstests für Ankündigungsfreigaben und Schulungszuweisungen bleiben unverändert aktiv.
+- Es wurden keine Datenbankschemas, SQL-Übergänge, Dateipfade, Statuswerte oder öffentlichen Funktionssignaturen geändert.
+
+**Betriebsgrenzen:** Keine Laufzeitdaten, keine Produktivdatenbank, keine Discord-Konfiguration und keine VPS-Bereitstellung wurden angefasst.
+
+
+## ARCH-05 – Reine Fachhilfen in `pulse_shared/utils/` bündeln
+
+**Arbeitsbranch:** `refactor/shared-services-package-structure`  
+**Pull Request:** #327  
+**Status:** Implementiert; erneute CI-Prüfung auf dem aktualisierten PR-Commit.
+
+- Bewerbungs-Dublettenprüfung: `pulse_shared/utils/application_duplicates.py`.
+- Schichterinnerungen: `pulse_shared/utils/shift_reminders.py`.
+- Schichtregeln und Abdeckungsprüfung: `pulse_shared/utils/schedule_rules.py`.
+- Personal- und Ticketlastprognosen: `pulse_shared/utils/staffing_forecast.py`.
+- Alle vier Implementierungen wurden unverändert verschoben. Die bisherigen Root-Importnamen bleiben als Modul-Aliase bestehen; die internen Aufrufer verwenden die kanonischen Paketpfade.
+- Die vorhandenen Fachtests bleiben erhalten. Die Import-Kompatibilitätstests prüfen zusätzlich die Objektidentität der alten und neuen Importpfade.
+
+Keine Berechtigungen, Routes, Command-Namen, Dateiformate, Datenbankstrukturen oder Funktionslogik geändert.
+
+
+## ARCH-06 – Wiki-Persistenz aus `pulse_db.py` extrahieren
+
+**Arbeitsbranch:** `refactor/shared-services-package-structure`  
+**Pull Request:** #327  
+**Status:** Implementiert; CI-Prüfung auf dem aktualisierten PR-Commit erforderlich.
+
+- Die Wiki-Persistenz liegt kanonisch in `pulse_shared/services/wiki.py` als injizierbarer `WikiStore`.
+- `pulse_db.py` behält die bisherigen Funktionen und Signaturen für Anlegen, Bearbeiten, Auflisten, Lesen, Versionshistorie, Wiederherstellen und Löschen. Die privaten Snapshot-Helfer bleiben ebenfalls als Fassade verfügbar.
+- `connect`, `make_id` und `_now` werden bei jedem Aufruf aus dem aktuellen `pulse_db`-Modul injiziert. Damit bleiben bestehende Tests und Laufzeit-Patches auf `DB_PATH` und die Abhängigkeiten wirksam.
+- SQL-Statements, Tabellen, Spalten, Statuswerte und die immutable Versionshistorie bleiben unverändert. Es gibt keine Migration und keinen Zugriff auf Produktionsdaten.
+- `pulse_db.py` sinkt in diesem Schritt von 2.859 auf 2.754 Zeilen; der neue Service hat ein eigenes Wachstumsbudget von 320 Zeilen.
+- Die vorhandenen Tests in `tests/test_wiki_versioning.py`, `tests/test_wiki_plus.py` und den Dashboard-/Smoke-Tests bleiben die Verhaltensregressionen.
+
+**Betriebsgrenzen:** Keine Live-Datenbank, keine Discord-Konfiguration und kein VPS-Deployment wurden angefasst.

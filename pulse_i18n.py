@@ -414,6 +414,12 @@ COMMON_EN = {
     "🎫 Du hast auf diesem Server noch keine Tickets erstellt.": "🎫 You have not created any tickets on this server yet.",
     "🔔 Erinnerung wurde gesendet.": "🔔 Reminder sent.",
     "🔒 Ticket wird archiviert …": "🔒 Archiving ticket …",
+    "Moderationsentscheidung anfechten": "Appeal a moderation decision",
+    "Warum möchtest du Einspruch einlegen?": "Why do you want to appeal?",
+    "Beschreibe sachlich, warum die Entscheidung geprüft werden sollte …": "Briefly explain why the decision should be reviewed …",
+    "Interne Ticketnotiz": "Internal ticket note",
+    "Notiz (nur für berechtigtes Team)": "Note (authorized team only)",
+    "Interne Information für die weitere Ticketbearbeitung …": "Internal information for continued ticket handling …",
 }
 
 _ERROR_PATTERNS_EN = (
@@ -453,14 +459,21 @@ def install_response_translation() -> bool:
     if _installed:
         return False
     import discord
-    original = discord.InteractionResponse.send_message
+    original_send_message = discord.InteractionResponse.send_message
+    original_send_modal = discord.InteractionResponse.send_modal
+
+    def _response_locale(response):
+        parent = getattr(response, "_parent", None)
+        return get_locale(
+            getattr(getattr(parent, "user", None), "id", None),
+            getattr(parent, "locale", None),
+        )
 
     async def send_message(self, content=None, *args, **kwargs):
         try:
             text = content if content is not None else kwargs.get("content")
             if isinstance(text, str) and (text in COMMON_EN or text.startswith("❌")):
-                parent = getattr(self, "_parent", None)
-                locale = get_locale(getattr(getattr(parent, "user", None), "id", None), getattr(parent, "locale", None))
+                locale = _response_locale(self)
                 translated = translate_common(locale, text)
                 if translated != text:
                     if content is not None:
@@ -469,8 +482,29 @@ def install_response_translation() -> bool:
                         kwargs["content"] = translated
         except Exception:  # noqa: BLE001 - translation must never block an answer
             pass
-        return await original(self, content, *args, **kwargs)
+        return await original_send_message(self, content, *args, **kwargs)
+
+    async def send_modal(self, modal, *args, **kwargs):
+        try:
+            locale = _response_locale(self)
+            if _locale_language(locale) == "en":
+                title = getattr(modal, "title", None)
+                if isinstance(title, str):
+                    translated_title = translate_common(locale, title)
+                    if translated_title != title:
+                        modal.title = translated_title
+                for item in list(getattr(modal, "children", ()) or ()):
+                    for attribute in ("label", "placeholder", "description"):
+                        value = getattr(item, attribute, None)
+                        if isinstance(value, str):
+                            translated_value = translate_common(locale, value)
+                            if translated_value != value:
+                                setattr(item, attribute, translated_value)
+        except Exception:  # noqa: BLE001 - a failing translation must never block a modal
+            pass
+        return await original_send_modal(self, modal, *args, **kwargs)
 
     discord.InteractionResponse.send_message = send_message
+    discord.InteractionResponse.send_modal = send_modal
     _installed = True
     return True

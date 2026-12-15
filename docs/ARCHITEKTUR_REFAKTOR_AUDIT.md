@@ -58,7 +58,9 @@ Die Kompatibilitätsbrücke darf deshalb nicht entfernt oder durch einfache Einz
 
 Ein bestätigtes Beispiel für eine unerwünschte Schichtabhängigkeit war die Schulungszuweisung: pulse_features.py importierte mark_training_assignment_result aus cogs.pulse_suite.py. Ein Web-Feature hing damit von einer Discord-Cog-Datei ab, obwohl die Funktion nur den bestehenden Schulungszuweisungs-Datensatz aktualisierte.
 
-**In diesem Arbeitsbranch behoben:** Die Persistenzlogik liegt jetzt in pulse_training_assignments.py. Das Dashboard ruft den gemeinsamen Dienst direkt auf. cogs.pulse_suite.py stellt die bisherige Funktion weiterhin als Kompatibilitätsfassade bereit und übergibt seinen bisherigen DB_PATH an den Dienst. Die bestehende Datenbankdatei, Tabelle, Spalten und Statuswerte bleiben unverändert.
+**In diesem Arbeitsbranch behoben:** Die Persistenzlogik liegt kanonisch in `pulse_shared/services/training_assignments.py`; der alte Root-Import `pulse_training_assignments` bleibt ein Alias auf dasselbe Modulobjekt. Dashboard und Discord-Cog verwenden den gemeinsamen Dienst. Die bisherige Cog-Funktion bleibt als Kompatibilitätsfassade erhalten und übergibt ihren bisherigen `DB_PATH` an den Dienst. Die bestehende Datenbankdatei, Tabelle, Spalten und Statuswerte bleiben unverändert.
+
+Zusätzlich liegen geplante Ankündigungen und Wiki-Versionierung kanonisch in `pulse_shared/services/scheduled_announcements.py` bzw. `pulse_shared/services/wiki.py`. Die früheren Root-Importpfade für Ankündigungen sowie die bisherigen `pulse_db`-Wiki-Funktionen bleiben kompatibel.
 
 ### 3.4 Weitere beobachtete Integrations-Abhängigkeiten
 
