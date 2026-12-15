@@ -112,6 +112,10 @@ def register(app) -> None:
             f'<div class="pulse-card-b">{inner}</div></section>'
         )
 
+    def live_region(key, markup):
+        """Mark read-only home widgets for targeted refreshes from the current server-rendered page."""
+        return f'<div data-pulse-live-region="{e(key)}">{markup}</div>'
+
     # Buttons sit on the coral/anthracite hero, so they use white/translucent styles for contrast.
     HERO_BTN = {
         "primary": "background:#fff;color:#B94732;border-color:#fff",
@@ -363,12 +367,12 @@ def register(app) -> None:
                if pulse_flags.enabled("my_month") else "")
         )
         widget_cards = {
-            "week": card("📈 Meine Woche", progress, '<a href="/stats" class="text-[11px] text-indigo-500">Analytics →</a>'),
-            "tickets": tickets_card,
+            "week": live_region("me-week", card("📈 Meine Woche", progress, '<a href="/stats" class="text-[11px] text-indigo-500">Analytics →</a>')),
+            "tickets": live_region("me-tickets", tickets_card),
             "tasks": card("📋 Meine Aufgaben", task_html, '<a href="/tasks" class="text-[11px] text-indigo-500">Alle →</a>'),
-            "status": card("🛡 Mein Status", warn_rows + loa_html),
+            "status": live_region("me-status", card("🛡 Mein Status", warn_rows + loa_html)),
             "meeting": card("🎙 Nächste Besprechung", meeting_html, '<a href="/meetings" class="text-[11px] text-indigo-500">Details →</a>'),
-            "inbox": card("📥 Neu für mich", inbox_html, '<a href="/pulse-inbox" class="text-[11px] text-indigo-500">Inbox →</a>'),            "live": card("📡 Live-Status", pulse_live.widget_html(e, pulse_live.is_lead(ctx.perms))),
+            "inbox": live_region("me-inbox", card("📥 Neu für mich", inbox_html, '<a href="/pulse-inbox" class="text-[11px] text-indigo-500">Inbox →</a>')),            "live": card("📡 Live-Status", pulse_live.widget_html(e, pulse_live.is_lead(ctx.perms))),
         }
         if waiting_card:
             widget_cards["waiting"] = waiting_card
@@ -431,7 +435,7 @@ def register(app) -> None:
 
         body = f'''
         {hero}
-        <div class="pulse-stat-grid">{stat_html}</div>
+        <div class="pulse-stat-grid" data-pulse-live-region="me-stats">{stat_html}</div>
         <div class="pulse-grid">
           <div class="space-y-5">{"".join(left_widgets)}</div>
           <div class="space-y-5">{"".join(right_widgets)}
