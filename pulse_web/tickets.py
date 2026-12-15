@@ -4,6 +4,8 @@ from pulse_web._compat import bind_legacy_namespace as _bind_legacy_namespace
 _bind_legacy_namespace(globals())
 del _bind_legacy_namespace
 
+import pulse_policy
+
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -1975,7 +1977,7 @@ async def pulse_tickets_dashboard_action(
         reason = str(reason or "").strip()[:500]
         if not reason:
             return back("/tickets", "Beim Schließen ist ein Grund erforderlich.", False)
-        if not ctx.perms.get("is_admin") and not ctx.perms.get("can_manage_tickets"):
+        if not pulse_policy.can(ctx.perms, "ticket.manage"):
             return back("/tickets", "Dafür fehlt dir die Berechtigung.", False)
         if not isinstance(channel, discord.TextChannel):
             return back("/tickets", "Der Ticketkanal ist nicht erreichbar; das Ticket wurde nicht verändert.", False)
