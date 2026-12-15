@@ -1,11 +1,11 @@
 # Pulse – Statusaudit der 177 Funktionsideen
 
 **Ursprünglicher Auditstand:** `main` bei `c564dc448e647b48a649659da8c2c8b0a834301d` (Kurz-SHA `c564dc4`)  
-**Aktueller Abgleich (2026-11-16):** Baseline `main` @ `1fd65fc`; überprüfter Arbeitsbranch `fix/global-live-sync-177`; Stand mit #99: **172 fertig / 5 teilweise / 0 offen**. Die 177 Einzelzeilen werden mit `python tools/audit_counts.py` gezählt und durch `tests/test_feature_audit_counts.py` gegen Kopf- und Bereichstabellen geprüft. Die fünf verbleibenden Abdeckungs-/Integrationspunkte sind #4, #10, #70, #117 und #123. Dieses Audit bewertet Repository-Code und Verhaltenstests, nicht die manuelle Abnahme auf dem Live-Discord-Server oder optionale VPS-Diensteinrichtungen.
+**Aktueller Abgleich (2026-12-14):** Baseline `main` @ `47e08485`; geprüfter Arbeitsbranch `issues/feature-4-autocomplete-audit`; Branch-Stand: **173 fertig / 4 teilweise / 0 offen**. #4 ist in diesem Branch durch Command-Wiring- und Verhaltenstests vollständig abgedeckt; die verbleibenden vier Abdeckungs-/Integrationspunkte sind #10, #70, #117 und #123. Die 177 Einzelzeilen werden mit `python tools/audit_counts.py` gezählt und durch `tests/test_feature_audit_counts.py` gegen Kopf- und Bereichstabellen geprüft. Dieses Audit bewertet Repository-Code und Verhaltenstests, nicht die manuelle Abnahme auf dem Live-Discord-Server oder optionale VPS-Diensteinrichtungen.
 **Produktversion:** `pulse_version.py` / README führen Pulse 7.17.0  
 **Umfang:** Die 177 nummerierten Ideen aus der Gesprächsliste – Discord-Bot, Dashboard, gemeinsame Plattform, Intelligence, Workflows, Betrieb und BOCHUM-RP-Leitstelle.
 
-> Dieses Dokument ist eine Bestandsaufnahme des Repository-Codes und der vorhandenen Tests. Es ist keine Aussage, dass alle Abläufe auf dem Live-Discord-Server manuell abgenommen wurden. Die Bewertung bezieht sich auf den Code in `main`, nicht auf den derzeit auf dem VPS laufenden Stand. Der VPS wurde durch dieses Audit nicht verändert.
+> Dieses Dokument ist eine Bestandsaufnahme des Repository-Codes und der vorhandenen Tests. Der im Kopf genannte Branch-Stand enthält die zusätzliche #4-Prüfung; die daneben ausgewiesene Main-Baseline bleibt bis zum Merge unverändert. Es ist keine Aussage, dass alle Abläufe auf dem Live-Discord-Server manuell abgenommen wurden. Der VPS wurde durch dieses Audit nicht verändert.
 
 ## Bewertungsmaßstab
 
@@ -19,8 +19,8 @@ Ein ähnlicher Funktionsname reicht nicht für **Fertig**. Beispielsweise ist ei
 
 | Status | Anzahl |
 |---|---:|
-| Fertig | 172 |
-| Teilweise | 5 |
+| Fertig | 173 |
+| Teilweise | 4 |
 | Offen | 0 |
 | **Gesamt** | **177** |
 
@@ -28,7 +28,7 @@ Ein ähnlicher Funktionsname reicht nicht für **Fertig**. Beispielsweise ist ei
 
 | Bereich | Fertig | Teilweise | Offen |
 |---|---:|---:|---:|
-| Discord-Bot – Bedienung und Benutzerfreundlichkeit | 8 | 2 | 0 |
+| Discord-Bot – Bedienung und Benutzerfreundlichkeit | 9 | 1 | 0 |
 | Discord-Bot – Moderation und Sicherheit | 15 | 0 | 0 |
 | Discord-Bot – Tickets und Support | 15 | 0 | 0 |
 | Discord-Bot – Community und BOCHUM RP | 15 | 0 | 0 |
@@ -52,7 +52,7 @@ Ein ähnlicher Funktionsname reicht nicht für **Fertig**. Beispielsweise ist ei
 | 1 | Interaktive, rechteabhängige Hilfe | **Fertig** | `/pulse-hilfe` wird aus dem Command-Tree erzeugt und nach Berechtigungen gefiltert; `tests/test_command_help.py`. |
 | 2 | Persönliches Pulse-Profil | **Fertig** | `/profil` zeigt eigene Rolle, Dienst, Wochenzeit, Aufgaben, Tickets und Schulungen privat; `tests/test_profile_command.py`. |
 | 3 | Persönliche Übersicht `/pulse` | **Fertig** | `/pulse` zeigt die vollständige persönliche Übersicht (PR #192); `tests/test_pulse_overview_command.py`. |
-| 4 | Intelligente Autovervollständigung | **Teilweise** | Getestet sind Vorschläge für verknüpfte Ticketreferenzen, Spieler-Meldekategorien/Prioritäten, Fallreferenzen in `/mod fall`/`/mod beweise`/`/mod beweis-hinzufuegen` sowie eigene offene Aufgaben in `/taskdone`. Die ursprünglich geforderte Abdeckung aller passenden Teammitglied-, Ticket- und Kategorieparameter in den relevanten Befehlen ist noch nicht vollständig. `tests/test_bot_menu_autocomplete.py`, `tests/test_ticket_extras.py`, `tests/test_suite_command_autocomplete.py`. |
+| 4 | Intelligente Autovervollständigung | **Fertig** | Rechtegefilterte Vorschläge für Fallreferenzen, eigene offene Aufgaben, Ticket-Verknüpfen/Trennen, Ticket-Schnellantworten, dynamische Ticket-/Meldekategorien und Prioritäten; Teammitglieder werden bei den relevanten Befehlen über native `discord.Member`-Optionen ausgewählt. Die Verdrahtung aller dynamischen Felder und nativen Mitgliederauswahlen ist in `tests/test_bot_menu_autocomplete.py` abgesichert; Verhaltenstests in `tests/test_ticket_extras.py` und `tests/test_suite_command_autocomplete.py`. |
 | 5 | Kontextbezogene Fehler- und Rechtehilfe | **Fertig** | `pulse_command_errors.py` erklärt fehlende Rechte, Cooldowns, Transformer- und unerwartete Fehler; `tests/test_command_errors.py`. |
 | 6 | Interaktive Menüs für häufige Aktionen | **Fertig** | Buttons, Selects und Modals sind in Ticket-, Moderations-, Dienst- und Voice-Flows vorhanden; es gibt aber kein einheitliches persönliches Aktionsmenü für alle Bereiche. Neu: `/menue` (`pulse_menu.py`) - persönliches Auswahlmenü für Dienst, Aufgaben/Bestätigungen, Tickets, Termine/Umfragen, Wissen/Regeln und Profil mit Zahlen, passenden Befehlen und Dashboard-Link-Buttons; nur für Teammitglieder, nur für die aufrufende Person bedienbar, führt selbst nichts aus. |
 | 7 | Persönliche Befehlsfavoriten | **Fertig** | Persistente Slash-Command-Favoriten je Nutzer (PR #194); `pulse_command_favorites.py`, `tests/test_pulse_command_favorites.py`. |
