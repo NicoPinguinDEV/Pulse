@@ -25,6 +25,21 @@ class HeaderTests(unittest.TestCase):
     def test_static_like_files_may_be_cached(self):
         self.assertNotEqual(self.client.get("/sw.js").headers.get("Cache-Control"), "no-store")
 
+    def test_mobile_pwa_assets_are_publicly_cacheable_and_scope_limited(self):
+        manifest = self.client.get("/mobile/manifest.webmanifest")
+        self.assertEqual(manifest.status_code, 200)
+        self.assertEqual(manifest.json()["start_url"], "/mobile")
+        self.assertEqual(manifest.headers.get("Cache-Control"), "public, max-age=3600")
+
+        worker = self.client.get("/mobile/sw.js")
+        self.assertEqual(worker.status_code, 200)
+        self.assertEqual(worker.headers.get("Service-Worker-Allowed"), "/mobile")
+        self.assertNotEqual(worker.headers.get("Cache-Control"), "no-store")
+
+        icon = self.client.get("/mobile/icon.svg")
+        self.assertEqual(icon.status_code, 200)
+        self.assertTrue(icon.headers.get("content-type", "").startswith("image/svg+xml"))
+
     def test_foreign_origin_and_foreign_referer_are_refused(self):
         evil = self.client.post("/logout", headers={"Origin": "https://evil.example"}, follow_redirects=False)
         self.assertEqual(evil.status_code, 403)
