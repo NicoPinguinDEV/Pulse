@@ -225,7 +225,8 @@ def register(app):
             )
             active, title = "home", "Mobiles Dashboard"
 
-        return _layout(title, active, str(user_name), str(ctx.guild_name), body, navigation)
+        flash = f'<div class="notice" role="status">{e(ctx.msg)}</div>' if ctx.msg else ""
+        return _layout(title, active, str(user_name), str(ctx.guild_name), flash + body, navigation)
 
     @app.post("/mobile/shift/action")
     async def mobile_shift_action(request: Request, shift_action: str = Form(...), user_session: str = Cookie(None)):
