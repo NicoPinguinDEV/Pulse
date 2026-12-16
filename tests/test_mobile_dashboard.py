@@ -1,7 +1,7 @@
 """Tests for mobile dashboard navigation permission filtering."""
 import unittest
 
-from pulse_mobile_dashboard import mobile_navigation
+from pulse_mobile_dashboard import can_view_mobile_shifts, mobile_navigation
 
 
 class MobileNavigationTests(unittest.TestCase):
@@ -14,6 +14,12 @@ class MobileNavigationTests(unittest.TestCase):
         denied = mobile_navigation({}, False, False)
         self.assertIn("shifts", [item[0] for item in allowed])
         self.assertNotIn("shifts", [item[0] for item in denied])
+
+    def test_shift_visibility_matches_team_status_permission_rule(self):
+        self.assertTrue(can_view_mobile_shifts({"can_view_team_status": True}))
+        self.assertTrue(can_view_mobile_shifts({"can_promote": True}))
+        self.assertTrue(can_view_mobile_shifts({"is_admin": True}))
+        self.assertFalse(can_view_mobile_shifts({}))
 
     def test_melonly_navigation_is_only_rendered_when_allowed(self):
         denied = mobile_navigation({}, False, False)
