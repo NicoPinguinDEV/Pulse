@@ -229,6 +229,7 @@ class MelonlyActiveRouteTests(unittest.TestCase):
             item.start()
             self.addCleanup(item.stop)
         self.ctx = SimpleNamespace(
+            guild_name="BOCHUM RP",
             perms={"can_warn": True, "can_add_notes": True, "can_moderate_kicks": True,
                    "can_moderate_bans": True, "can_moderate_bolo": True, "can_view_analytics": True},
             user={"id": "123", "global_name": "Tester", "username": "tester"},
