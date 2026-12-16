@@ -4,7 +4,7 @@ This module adds its own route and compact layout. Existing desktop pages,
 routes, navigation and data stores remain unchanged.
 """
 from fastapi import Cookie, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 
 def can_view_mobile_shifts(perms):
@@ -82,7 +82,7 @@ def _layout(title, active, user_name, guild_name, body, navigation):
     a{color:inherit;text-decoration:none}button,input{font:inherit}.page{max-width:760px;margin:auto;padding:22px 16px 104px}
     .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px}.brand{display:flex;align-items:center;gap:10px}
     .logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#ff9a80,#eb5f4e);display:grid;place-items:center;color:#17191e;font-weight:950}
-    .brandname{font-size:14px;font-weight:850}.sub{font-size:11px;color:var(--muted)}.desktop{font-size:12px;color:#ffad9c;border:1px solid #70483f;padding:8px 11px;border-radius:12px}
+    .brandname{font-size:14px;font-weight:850}.sub{font-size:11px;color:var(--muted)}.head-actions{display:flex;align-items:center;gap:8px}.desktop{font-size:12px;color:#ffad9c;border:1px solid #70483f;padding:8px 11px;border-radius:12px}.install{min-height:40px;padding:8px 11px;border:1px solid #70483f;border-radius:12px;background:#302321;color:#ffb19f;font-size:12px;font-weight:800}.install[hidden],.install-help[hidden]{display:none}.install-help{margin:-12px 0 18px;padding:12px 14px;border:1px solid #70483f;border-radius:12px;background:#291d1b;color:#ffc0b3;font-size:12px}
     .eyebrow{font-size:10px;font-weight:850;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
     h1{font-size:clamp(25px,7vw,34px);line-height:1.12;margin:7px 0}.intro{font-size:13px;color:var(--muted);margin:0}
     .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:22px 0}.stat,.card,.member,.shift{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:14px}
@@ -90,32 +90,221 @@ def _layout(title, active, user_name, guild_name, body, navigation):
     .card{display:flex;align-items:center;gap:13px;min-height:84px}.ico{width:44px;height:44px;border-radius:14px;background:#3b2727;color:#ff9b88;display:grid;place-items:center;font-size:21px}
     .grow{flex:1;min-width:0}.card strong{display:block;font-size:14px}.card small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
     .section{display:flex;align-items:center;justify-content:space-between;margin:24px 2px 11px}.section h2{font-size:16px;margin:0}.muted{color:var(--muted);font-size:11px}
-    .search{width:100%;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text)}
+    .search{width:100%;min-height:46px;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text)}
     .row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.name{font-weight:800;font-size:14px}.role{font-size:12px;color:var(--muted);margin-top:3px}
     .pill{font-size:10px;border:1px solid var(--line);border-radius:99px;padding:5px 8px;white-space:nowrap;color:var(--muted)}
     .pill.on{color:var(--green)}.pill.break{color:var(--amber)}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
-    .btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:#202936;font-size:12px;font-weight:750}
+    .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:#202936;font-size:12px;font-weight:750;touch-action:manipulation}
     .primary{background:var(--accent);border-color:var(--accent);color:#211613}.empty,.notice{padding:16px;border:1px dashed #3b4656;border-radius:14px;color:var(--muted);font-size:12px}
     .notice{border-style:solid;border-color:#70483f;background:#291d1b;color:#ffc0b3;margin:14px 0}
     .back{display:inline-block;color:#ffad9c;font-size:12px;margin-bottom:15px}.bottom{position:fixed;left:0;right:0;bottom:0;background:#10151df2;border-top:1px solid var(--line);padding:9px 8px calc(9px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:3px}
-    .nav{display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:10px;padding:6px 2px;color:var(--muted);font-size:10px;font-weight:750}.nav b{font-size:19px}.nav.active{color:#ff9b88;background:#382522}
-    .footer{text-align:center;color:#667487;font-size:10px;margin-top:22px}@media(min-width:620px){.cards{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(3,1fr)}}
+    .nav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;border-radius:10px;padding:6px 2px;color:var(--muted);font-size:10px;font-weight:750;touch-action:manipulation}.nav b{font-size:19px}.nav.active{color:#ff9b88;background:#382522}
+    .footer{text-align:center;color:#667487;font-size:10px;margin-top:22px}@media(min-width:620px){.cards{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(3,1fr)}}@media(max-width:420px){.head{align-items:flex-start}.head-actions{flex-direction:column;align-items:flex-end;gap:6px}.install,.desktop{font-size:11px;padding:7px 9px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+    """
+    install_script = r"""
+    (function () {
+      const button = document.getElementById("installApp");
+      const help = document.getElementById("installHelp");
+
+      if ("serviceWorker" in navigator) {
+        const registerWorker = () => navigator.serviceWorker
+          .register("/mobile/sw.js", { scope: "/mobile" })
+          .catch(() => {});
+        if (document.readyState === "complete") registerWorker();
+        else window.addEventListener("load", registerWorker, { once: true });
+      }
+
+      if (!button || !help) return;
+      const installed = window.matchMedia("(display-mode: standalone)").matches
+        || navigator.standalone === true;
+      if (installed) {
+        button.hidden = true;
+        return;
+      }
+
+      const ua = navigator.userAgent || "";
+      const isAppleMobile = /iPad|iPhone|iPod/.test(ua)
+        || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isAndroid = /Android/i.test(ua);
+      let installPrompt = null;
+
+      button.hidden = false;
+      button.textContent = isAppleMobile ? "Zum Home-Bildschirm" : "App installieren";
+
+      const showHelp = (message) => {
+        help.textContent = message;
+        help.hidden = false;
+      };
+
+      button.addEventListener("click", async () => {
+        if (installPrompt) {
+          try {
+            await installPrompt.prompt();
+            const choice = await installPrompt.userChoice;
+            if (choice && choice.outcome === "accepted") {
+              button.hidden = true;
+              help.hidden = true;
+            }
+          } catch (_) {
+            showHelp("Öffne das Browser-Menü und wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.");
+          } finally {
+            installPrompt = null;
+          }
+          return;
+        }
+
+        if (isAppleMobile) {
+          showHelp("Tippe in Safari auf „Teilen“ und wähle anschließend „Zum Home-Bildschirm“.");
+        } else if (isAndroid) {
+          showHelp("Öffne das Browser-Menü (⋮) und wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.");
+        } else {
+          showHelp("Öffne das Browser-Menü und wähle „Pulse installieren“ oder „App installieren“.");
+        }
+      });
+
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        installPrompt = event;
+        button.textContent = "App installieren";
+        button.hidden = false;
+      });
+
+      window.addEventListener("appinstalled", () => {
+        button.hidden = true;
+        help.hidden = true;
+      });
+    })();
     """
     return HTMLResponse(
         '<!doctype html><html lang="de"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         '<meta name="theme-color" content="#11151d"><meta name="robots" content="noindex,nofollow">'
+        '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Pulse">'
+        '<link rel="manifest" href="/mobile/manifest.webmanifest"><link rel="icon" href="/mobile/icon.svg" type="image/svg+xml">'
+        '<link rel="apple-touch-icon" href="/mobile/icon.svg">'
         f'<title>{e(title)} · Pulse Mobile</title><style>{css}</style></head><body>'
         f'<main class="page"><header class="head"><div class="brand"><div class="logo">P</div><div><div class="brandname">PULSE MOBILE</div>'
-        f'<div class="sub">{e(guild_name)} · {e(user_name)}</div></div></div><a class="desktop" href="/dashboard">Desktop ↗</a></header>'
+        f'<div class="sub">{e(guild_name)} · {e(user_name)}</div></div></div><div class="head-actions"><button id="installApp" class="install" type="button" hidden>App installieren</button><a class="desktop" href="/dashboard">Desktop ↗</a></div></header>'
+        '<div id="installHelp" class="install-help" role="status" aria-live="polite" hidden></div>'
         f'{body}<div class="footer">Pulse TeamOS · Mobile-Oberfläche</div></main>'
-        f'<nav class="bottom" aria-label="Mobile Navigation">{"".join(nav)}</nav></body></html>',
+        f'<nav class="bottom" aria-label="Mobile Navigation">{"".join(nav)}</nav><script>{install_script}</script></body></html>',
         headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"},
     )
 
 
+MOBILE_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="pulse" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a80"/><stop offset="1" stop-color="#eb5f4e"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="#0d1118"/>
+<rect x="34" y="34" width="444" height="444" rx="104" fill="url(#pulse)"/>
+<path d="M170 368V144h105c72 0 112 37 112 97s-40 98-112 98h-42v29h-63zm63-90h43c31 0 47-13 47-37s-16-36-47-36h-43v73z" fill="#211613"/>
+</svg>"""
+
+MOBILE_SERVICE_WORKER = r"""
+const CACHE_NAME = "pulse-mobile-offline-v1";
+const OFFLINE_KEY = "/mobile/__offline__";
+const OFFLINE_HTML = '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#11151d"><title>Pulse – offline</title><body style="margin:0;background:#0d1118;color:#f4f6f9;font:16px/1.5 system-ui,sans-serif;padding:32px"><main style="max-width:420px;margin:12vh auto"><h1>Pulse ist gerade offline.</h1><p>Für Teamdaten und Aktionen wird eine aktive Verbindung benötigt. Sobald du wieder online bist, kannst du Pulse erneut laden.</p><p><a href="/mobile" style="color:#ff9b88">Erneut versuchen</a></p></main></body></html>';
+
+self.addEventListener("install", (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(OFFLINE_KEY, new Response(OFFLINE_HTML, {
+      headers: { "Content-Type": "text/html; charset=utf-8" }
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter((key) => key.startsWith("pulse-mobile-offline-") && key !== CACHE_NAME)
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  const isMobilePath = url.pathname === "/mobile" || url.pathname.startsWith("/mobile/");
+  if (url.origin !== self.location.origin || !isMobilePath) return;
+  if (request.method !== "GET" || request.mode !== "navigate") return;
+
+  // Authenticated HTML and all user data stay network-only; only the generic offline page is cached.
+  event.respondWith(fetch(request).catch(async () => {
+    const cache = await caches.open(CACHE_NAME);
+    return await cache.match(OFFLINE_KEY) || new Response(OFFLINE_HTML, {
+      status: 503,
+      headers: { "Content-Type": "text/html; charset=utf-8" }
+    });
+  }));
+});
+"""
+
+
+def mobile_manifest_payload():
+    """PWA metadata isolated to /mobile; the desktop manifest stays untouched."""
+    return {
+        "id": "/mobile",
+        "name": "Pulse TeamOS – Mobile",
+        "short_name": "Pulse",
+        "description": "Mobiles Team-Dashboard von Pulse TeamOS",
+        "start_url": "/mobile",
+        "scope": "/mobile",
+        "display": "standalone",
+        "display_override": ["standalone", "minimal-ui"],
+        "orientation": "any",
+        "background_color": "#0d1118",
+        "theme_color": "#11151d",
+        "lang": "de",
+        "categories": ["productivity", "business"],
+        "icons": [{
+            "src": "/mobile/icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }],
+    }
+
+
+def mobile_service_worker_source():
+    """Return a path-scoped worker that never caches authenticated content."""
+    return MOBILE_SERVICE_WORKER
+
+
 def register(app):
     import webserver as ws
+
+    @app.get("/mobile/manifest.webmanifest", include_in_schema=False)
+    async def mobile_manifest():
+        return JSONResponse(
+            mobile_manifest_payload(),
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+
+    @app.get("/mobile/sw.js", include_in_schema=False)
+    async def mobile_service_worker():
+        from fastapi.responses import Response
+
+        return Response(
+            mobile_service_worker_source(),
+            media_type="application/javascript",
+            headers={
+                "Cache-Control": "no-cache",
+                "Service-Worker-Allowed": "/mobile",
+            },
+        )
+
+    @app.get("/mobile/icon.svg", include_in_schema=False)
+    async def mobile_icon():
+        from fastapi.responses import Response
+
+        return Response(
+            MOBILE_ICON_SVG,
+            media_type="image/svg+xml",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
 
     @app.get("/mobile", response_class=HTMLResponse)
     async def mobile_dashboard(request: Request, view: str = "home", user_session: str = Cookie(None)):
