@@ -12,7 +12,7 @@ import pulse_paths
 import pulse_sqlite
 import pulse_public_consent
 import pulse_interactions
-from pulse_team_roles import team_role_group, team_role_priority
+from pulse_team_roles import team_role_priority
 
 BASE_DIR = pulse_paths.DATA_DIR  # Phase 13: runtime data (databases, shifts.json) – not the code folder
 DB_NAME = str(BASE_DIR / "teamliste.db")
@@ -354,12 +354,10 @@ class TeamlisteCog(commands.Cog):
         else:
             # 1. Rollen-Objekte laden
             roles = [guild.get_role(rid) for rid in role_ids]
-            # Nur aktuelle Teamrollen der gewählten Ebene anzeigen; gelöschte und
-            # historische Rollenbezeichnungen bleiben aus den Teamlisten heraus.
-            valid_roles = [
-                role for role in roles
-                if role is not None and team_role_group(role.name) == category
-            ]
+            # The category stored by /teamrollen_hinzufuegen is authoritative.
+            # Do not hide explicitly configured roles just because their name is not
+            # part of the current canonical BOCHUM rank catalogue.
+            valid_roles = [role for role in roles if role is not None]
             # Die festgelegte BOCHUM-Rangfolge ist maßgeblich, Discord-Position
             # dient nur als stabiler Tie-Breaker.
             sorted_roles = sorted(
@@ -548,7 +546,8 @@ class TeamlisteCog(commands.Cog):
         name="setup_teamliste",
         description="[Admin] Richtet den Kanal für die Teamlisten ein",
     )
-    @app_commands.checks.has_permissions(administrator=True)
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_guild=True)
     async def setup_teamliste(
         self, interaction: discord.Interaction, kanal: discord.TextChannel
     ):
@@ -567,7 +566,8 @@ class TeamlisteCog(commands.Cog):
         name="teamrollen_hinzufuegen",
         description="[Admin] Fügt bis zu 10 Rollen gleichzeitig hinzu",
     )
-    @app_commands.checks.has_permissions(administrator=True)
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_roles=True)
     @app_commands.choices(
         liste=[
             app_commands.Choice(
@@ -625,7 +625,8 @@ class TeamlisteCog(commands.Cog):
         name="teamrolle_entfernen",
         description="[Admin] Entfernt eine Rolle aus der Teamliste",
     )
-    @app_commands.checks.has_permissions(administrator=True)
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_roles=True)
     async def remove_role(
         self, interaction: discord.Interaction, rolle: discord.Role
     ):
@@ -639,7 +640,8 @@ class TeamlisteCog(commands.Cog):
         name="teamliste_leeren",
         description="[Admin] Löscht alle Rollen aus einer bestimmten Liste",
     )
-    @app_commands.checks.has_permissions(administrator=True)
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_roles=True)
     @app_commands.choices(
         liste=[
             app_commands.Choice(
@@ -663,7 +665,8 @@ class TeamlisteCog(commands.Cog):
         name="update_teamliste",
         description="[Admin] Erzwingt eine sofortige Aktualisierung der Teamliste",
     )
-    @app_commands.checks.has_permissions(administrator=True)
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_roles=True)
     async def force_update_teamliste(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
         await self.update_teamlist(interaction.guild)
