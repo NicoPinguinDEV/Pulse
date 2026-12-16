@@ -189,18 +189,30 @@ class JsonMelonlyRepository:
         rows, _indexes = self._snapshot()
         return copy.deepcopy(rows[-safe_limit:])
 
-    def latest_matching_types(self, log_types: Iterable[str], limit: int = 120) -> list[Any]:
+    def latest_matching_types(
+        self,
+        log_types: Iterable[str],
+        limit: int | None = 120,
+        offset: int = 0,
+    ) -> list[Any]:
+        """Return a newest-first page without imposing a retention or total-history ceiling."""
         allowed = tuple(log_types)
-        safe_limit = max(0, min(int(limit), 10000))
-        if not safe_limit or not allowed:
+        safe_offset = max(0, int(offset))
+        safe_limit = None if limit is None else max(0, int(limit))
+        if not allowed or safe_limit == 0:
             return []
         rows, _indexes = self._snapshot()
         out = []
+        skipped = 0
         for entry in reversed(rows):
-            if isinstance(entry, Mapping) and entry.get("type") in allowed:
-                out.append(copy.deepcopy(entry))
-                if len(out) >= safe_limit:
-                    break
+            if not isinstance(entry, Mapping) or entry.get("type") not in allowed:
+                continue
+            if skipped < safe_offset:
+                skipped += 1
+                continue
+            out.append(copy.deepcopy(entry))
+            if safe_limit is not None and len(out) >= safe_limit:
+                break
         return out
 
     def append(self, entry: Mapping[str, Any]) -> int:

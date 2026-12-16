@@ -167,6 +167,27 @@ class MelonlyRepositoryParityTests(unittest.TestCase):
             self.assertEqual([x["type"] for x in got], ["Kick", "Warn"])
             self.assertEqual(got[0]["target_user"], "AlphaAlt")
 
+    def test_complete_player_history_exceeds_120_entries_and_pages_without_total_cap(self):
+        for repo in (self.json_repo, self.sqlite_repo):
+            for index in range(250):
+                repo.append({
+                    "id": f"long-history-{index}",
+                    "target_user": "ManyEntriesPlayer",
+                    "roblox_id": "555555",
+                    "type": "Warn",
+                    "reason": f"Historieneintrag {index}",
+                })
+
+            first_page = repo.latest_matching_types(("Warn",), limit=120)
+            second_page = repo.latest_matching_types(("Warn",), limit=120, offset=120)
+            third_page = repo.latest_matching_types(("Warn",), limit=120, offset=240)
+            complete = repo.latest_matching_types(("Warn",), limit=None)
+
+            self.assertEqual([len(first_page), len(second_page), len(third_page)], [120, 120, 11])
+            self.assertEqual(first_page + second_page + third_page, complete)
+            self.assertEqual(len(repo.roblox_user_history("555555", "ManyEntriesPlayer")), 250)
+            self.assertEqual(repo.count(), len(self.rows) + 250)
+
     def test_explicit_json_rollback_exports_and_verifies_before_switching_marker(self):
         stale_json = self.root / "logs.json"
         stale_json.write_text(json.dumps([{"id": "stale"}]), encoding="utf-8")
@@ -208,6 +229,7 @@ class MelonlyActiveRouteTests(unittest.TestCase):
             item.start()
             self.addCleanup(item.stop)
         self.ctx = SimpleNamespace(
+            guild_name="BOCHUM RP",
             perms={"can_warn": True, "can_add_notes": True, "can_moderate_kicks": True,
                    "can_moderate_bans": True, "can_moderate_bolo": True, "can_view_analytics": True},
             user={"id": "123", "global_name": "Tester", "username": "tester"},
@@ -281,6 +303,30 @@ class MelonlyActiveRouteTests(unittest.TestCase):
             }, follow_redirects=False)
             self.assertEqual(deleted.status_code, 303, deleted.text)
             self.assertEqual(store.export_all(), [])
+
+    def test_global_history_page_two_shows_records_older_than_the_first_120(self):
+        rows = [
+            {
+                "id": f"pagination-{index}",
+                "created_at": f"16.12.2026 17:{index:02d}",
+                "type": "Warn",
+                "target_user": f"MelonlyPaginationPlayer{index:03d}",
+                "roblox_id": str(100000 + index),
+                "moderator": "Tester",
+                "reason": "Pagination regression test",
+            }
+            for index in range(125)
+        ]
+        self.ws.save_json(str(self.logs_path), rows)
+
+        response = self.client.get("/melonly?page=2")
+
+        self.assertEqual(response.status_code, 200, response.text[:1000])
+        self.assertIn("MelonlyPaginationPlayer000", response.text)
+        self.assertIn("MelonlyPaginationPlayer004", response.text)
+        self.assertNotIn("MelonlyPaginationPlayer005", response.text)
+        self.assertIn("von 125", response.text)
+        self.assertIn("Seite 2 von 2", response.text)
 
     def test_csv_bytes_keep_the_existing_bom_header_columns_and_row_order(self):
         import csv
