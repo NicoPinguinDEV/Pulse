@@ -268,29 +268,56 @@ class MelonlyStore:
             ).fetchall()
             return [json.loads(row["payload"]) for row in reversed(rows)]
 
-    def latest_matching_types(self, log_types: Iterable[str], limit: int = 120) -> list[Any]:
-        """Return matching records newest-first, preserving the legacy page limit."""
+    def latest_matching_types(
+        self,
+        log_types: Iterable[str],
+        limit: int | None = 120,
+        offset: int = 0,
+    ) -> list[Any]:
+        """Return a newest-first page; stored history has no fixed maximum size."""
         raw_allowed = tuple(log_types)
         allowed = tuple(dict.fromkeys(str(value) for value in raw_allowed))
-        safe_limit = max(0, min(int(limit), 10000))
-        if not allowed or not safe_limit:
+        safe_offset = max(0, int(offset))
+        safe_limit = None if limit is None else max(0, int(limit))
+        if not allowed or safe_limit == 0:
             return []
         placeholders = ",".join("?" for _ in allowed)
+
+        # The production action types are strings. Filtering on JSON's actual type
+        # preserves Python equality for legacy rows while SQLite applies pagination
+        # before materializing the page instead of loading the complete history.
+        if all(isinstance(value, str) for value in raw_allowed):
+            with self._read() as con:
+                if safe_limit is None:
+                    rows = con.execute(
+                        f"SELECT payload FROM melonly_logs WHERE action_type IN ({placeholders}) "
+                        "AND json_type(payload, '$.type') = 'text' "
+                        "ORDER BY seq DESC LIMIT -1 OFFSET ?",
+                        (*allowed, safe_offset),
+                    ).fetchall()
+                else:
+                    rows = con.execute(
+                        f"SELECT payload FROM melonly_logs WHERE action_type IN ({placeholders}) "
+                        "AND json_type(payload, '$.type') = 'text' "
+                        "ORDER BY seq DESC LIMIT ? OFFSET ?",
+                        (*allowed, safe_limit, safe_offset),
+                    ).fetchall()
+            return [json.loads(row["payload"]) for row in rows]
+
+        # Preserve the legacy Python equality semantics for non-string action types.
         with self._read() as con:
             rows = con.execute(
                 f"SELECT payload FROM melonly_logs WHERE action_type IN ({placeholders}) "
                 "ORDER BY seq DESC",
                 allowed,
             ).fetchall()
-        # Index columns normalize values to text for efficient lookup. Re-check the
-        # original payload's Python equality to preserve JSON behavior for legacy
-        # rows with non-string action types.
         matched = [
             entry for row in rows
             if isinstance((entry := json.loads(row["payload"])), Mapping)
             and entry.get("type") in raw_allowed
         ]
-        return matched[:safe_limit]
+        end = None if safe_limit is None else safe_offset + safe_limit
+        return matched[safe_offset:end]
 
     def append(self, entry: Mapping[str, Any]) -> int:
         if not isinstance(entry, Mapping):
