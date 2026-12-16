@@ -437,8 +437,8 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| GET | `/mobile` | `pulse_mobile_dashboard.register.<locals>.mobile_dashboard` | pulse_mobile_dashboard.py:113 | can_view_dashboard |
-| POST | `/mobile/shift/action` | `pulse_mobile_dashboard.register.<locals>.mobile_shift_action` | pulse_mobile_dashboard.py:223 | can_view_team_status |
+| GET | `/mobile` | `pulse_mobile_dashboard.register.<locals>.mobile_dashboard` | pulse_mobile_dashboard.py:120 | can_view_dashboard |
+| POST | `/mobile/shift/action` | `pulse_mobile_dashboard.register.<locals>.mobile_shift_action` | pulse_mobile_dashboard.py:231 | can_view_team_status / can_promote / is_admin |
 
 ### `/mod-cases` (7)
 
