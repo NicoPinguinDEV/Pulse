@@ -811,7 +811,7 @@ MOBILE_ICON_PNG_512 = base64.b64decode(
 MOBILE_SERVICE_WORKER = r"""
 const CACHE_NAME = "pulse-mobile-offline-v1";
 const OFFLINE_KEY = "/mobile/__offline__";
-const OFFLINE_HTML = '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#11151d"><title>Pulse – offline</title><body style="margin:0;background:#0d1118;color:#f4f6f9;font:16px/1.5 system-ui,sans-serif;padding:32px"><main style="max-width:420px;margin:12vh auto"><h1>Pulse ist gerade offline.</h1><p>Für Teamdaten und Aktionen wird eine aktive Verbindung benötigt. Sobald du wieder online bist, kannst du Pulse erneut laden.</p><p><a href="/mobile" style="color:#ff9b88">Erneut versuchen</a></p></main></body></html>';
+const OFFLINE_HTML = '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#11151d"><title>Pulse – offline</title><style>:root{color-scheme:dark;background:#0d1118;color:#f4f6f9;font:16px/1.5 system-ui,sans-serif}body{margin:0;padding:32px}.offline-main{max-width:420px;margin:12vh auto}.offline-link{color:#ff9b88}</style></head><body><main class="offline-main"><h1>Pulse ist gerade offline.</h1><p>Für Teamdaten und Aktionen wird eine aktive Verbindung benötigt. Sobald du wieder online bist, kannst du Pulse erneut laden.</p><p><a class="offline-link" href="/mobile">Erneut versuchen</a></p></main></body></html>';
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
