@@ -303,6 +303,30 @@ class MelonlyActiveRouteTests(unittest.TestCase):
             self.assertEqual(deleted.status_code, 303, deleted.text)
             self.assertEqual(store.export_all(), [])
 
+    def test_global_history_page_two_shows_records_older_than_the_first_120(self):
+        rows = [
+            {
+                "id": f"pagination-{index}",
+                "created_at": f"16.12.2026 17:{index:02d}",
+                "type": "Warn",
+                "target_user": f"MelonlyPaginationPlayer{index:03d}",
+                "roblox_id": str(100000 + index),
+                "moderator": "Tester",
+                "reason": "Pagination regression test",
+            }
+            for index in range(125)
+        ]
+        self.ws.save_json(str(self.logs_path), rows)
+
+        response = self.client.get("/melonly?page=2")
+
+        self.assertEqual(response.status_code, 200, response.text[:1000])
+        self.assertIn("MelonlyPaginationPlayer000", response.text)
+        self.assertIn("MelonlyPaginationPlayer004", response.text)
+        self.assertNotIn("MelonlyPaginationPlayer005", response.text)
+        self.assertIn("von 125", response.text)
+        self.assertIn("Seite 2 von 2", response.text)
+
     def test_csv_bytes_keep_the_existing_bom_header_columns_and_row_order(self):
         import csv
         import io
