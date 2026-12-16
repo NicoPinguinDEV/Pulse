@@ -43,8 +43,8 @@ class MobileNavigationTests(unittest.TestCase):
         self.assertEqual(manifest["display"], "standalone")
         self.assertEqual([item["sizes"] for item in manifest["icons"][:2]], ["192x192", "512x512"])
         self.assertEqual(manifest["icons"][0]["src"], "/mobile/icon-192.png")
-        self.assertEqual(MOBILE_ICON_PNG_192[:8], b"\\x89PNG\\r\\n\\x1a\\n")
-        self.assertEqual(MOBILE_ICON_PNG_512[:8], b"\\x89PNG\\r\\n\\x1a\\n")
+        self.assertEqual(MOBILE_ICON_PNG_192[:8], bytes((137, 80, 78, 71, 13, 10, 26, 10)))
+        self.assertEqual(MOBILE_ICON_PNG_512[:8], bytes((137, 80, 78, 71, 13, 10, 26, 10)))
 
     def test_mobile_worker_is_scoped_and_never_caches_private_pages(self):
         source = mobile_service_worker_source()
