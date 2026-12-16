@@ -52,7 +52,7 @@ def _records(ws, ctx):
             "role": str(getattr(role, "name", "Team")),
             "rank": rank,
             "shift": shift if isinstance(shift, dict) else None,
-            "can_manage": admin or bool(ctx.member and ctx.perms.get("can_promote") and actor_rank > rank),
+            "can_manage": bool(ctx.perms.get("can_promote") and (admin or (ctx.member and actor_rank > rank))),
         })
     result.sort(key=lambda item: (-item["rank"], item["name"].casefold()))
     return result, active
