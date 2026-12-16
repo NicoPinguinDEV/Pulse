@@ -3,7 +3,7 @@
 Automatisch erzeugt von `python tools/route_map.py` aus dem laufenden FastAPI-Objekt (nicht von Hand bearbeiten).
 Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, `admin_ctx`, `perm=`) – Hinweis, kein Beweis.
 
-- **Effektive Routen (Methode × Pfad):** 499
+- **Effektive Routen (Methode × Pfad):** 501
 - **Doppelt registriert:** 1 → `GET /ultimate`
 - **Im Quelltext registriert, zur Laufzeit verdrängt:** 5
 - **Ohne erkennbare Prüfung:** 58 (Login/OAuth/Health/Bewerbungsportal/öffentliche Seiten – einzeln prüfen)
@@ -432,6 +432,13 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
 | GET | `/member/{user_id}` | `pulse_pro.register.<locals>.member_v5` | pulse_pro.py:2944 | can_view_dashboard (+ can_add_notes, can_manage_team_warnings, can_promote, is_admin) |
+
+### `/mobile` (2)
+
+| Methode | Pfad | Handler | Ort | Prüfung |
+|---|---|---|---|---|
+| GET | `/mobile` | `pulse_mobile_dashboard.register.<locals>.mobile_dashboard` | pulse_mobile_dashboard.py:120 | can_view_dashboard |
+| POST | `/mobile/shift/action` | `pulse_mobile_dashboard.register.<locals>.mobile_shift_action` | pulse_mobile_dashboard.py:231 | can_view_team_status / can_promote / is_admin |
 
 ### `/mod-cases` (7)
 
