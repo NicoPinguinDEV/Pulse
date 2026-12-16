@@ -127,6 +127,7 @@ class PermissionModelTests(unittest.TestCase):
 
 
 PUBLIC_GET = {"/", "/favicon.ico", "/callback", "/apply", "/health", "/healthz", "/manifest.webmanifest", "/sw.js",
+              "/mobile/manifest.webmanifest", "/mobile/sw.js", "/mobile/icon.svg",
               "/robots.txt", "/sitemap.xml", "/ultimate/status", "/apply/callback", "/apply/login", "/login",
               "/logout",  # U-13: GET /logout only shows a confirmation; logging out is POST
               "/recovery/authorize",  # Public, voluntary Discord OAuth consent page; eligibility is checked at callback
