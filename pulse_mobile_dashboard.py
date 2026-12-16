@@ -3,6 +3,8 @@
 This module adds its own route and compact layout. Existing desktop pages,
 routes, navigation and data stores remain unchanged.
 """
+import base64
+
 from fastapi import Cookie, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
@@ -181,7 +183,7 @@ def _layout(title, active, user_name, guild_name, body, navigation):
         '<meta name="theme-color" content="#11151d"><meta name="robots" content="noindex,nofollow">'
         '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Pulse">'
         '<link rel="manifest" href="/mobile/manifest.webmanifest"><link rel="icon" href="/mobile/icon.svg" type="image/svg+xml">'
-        '<link rel="apple-touch-icon" href="/mobile/icon.svg">'
+        '<link rel="apple-touch-icon" href="/mobile/icon-192.png">'
         f'<title>{e(title)} · Pulse Mobile</title><style>{css}</style></head><body>'
         f'<main class="page"><header class="head"><div class="brand"><div class="logo">P</div><div><div class="brandname">PULSE MOBILE</div>'
         f'<div class="sub">{e(guild_name)} · {e(user_name)}</div></div></div><div class="head-actions"><button id="installApp" class="install" type="button" hidden>App installieren</button><a class="desktop" href="/dashboard">Desktop ↗</a></div></header>'
@@ -198,6 +200,75 @@ MOBILE_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 51
 <rect x="34" y="34" width="444" height="444" rx="104" fill="url(#pulse)"/>
 <path d="M170 368V144h105c72 0 112 37 112 97s-40 98-112 98h-42v29h-63zm63-90h43c31 0 47-13 47-37s-16-36-47-36h-43v73z" fill="#211613"/>
 </svg>"""
+
+MOBILE_ICON_PNG_192 = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAADKUlEQVR42u3csVEyURSGYThDakAm"
+    "RdiJiUWQUBCJRZjQCUVQBgaOM4yB44C79979nqcAWZfz7rnML//6aft8XUGocgsQAAgABAACAAGA"
+    "AEAAIAAQAAgABACLsBn1wi+HV+9eZ3bH03DXvB7lr0ENvCDiAjD0YogLwNCLITIAgy+EFsrwk/y+"
+    "N90ABp/W26AMP8nbYPYNYPDpaRuU4Sd5G5ThJzmCMvwkR1CGn+QIyvCTHEEZfpIjKMNPcgS+EEO0"
+    "GqFSmGq+yvCTHIEjEI5Anv6kboEy/CRH4AiEI5CnP6lbwAbABgABOP4QeAyyAbABQACOPwQeg2wA"
+    "bAAQAAjA+Z+szwE2ADYACAAEAAIAAYAAYOE2bsFq9fL+MdnPPu/fZnvd314LAcw+/N8//3sw53gt"
+    "QQggLrK/vK4YBCBCMfgQzFcMrbaSAIg/mgkA20AA2AYCQAQCwJFIANgGAkAEAkAEAgABYAsIABEI"
+    "ABEIAASALfCPfB+gAy3+Pv+RQb79lpsAGGrwf752+p9EOwI1Gr5enqD3XstSwhFA0FN/xOsSgOF3"
+    "fQIw/D1e5xKOQQIw/NGbQABEE4Cn6UPXPfoxSADYAHj6p34WEAA2ADxi5M8BAsAGAAGAAEAAIAAe"
+    "N/q/kvqf4WDhfCVyQv4l2AYAAYAAQAAgABAACAAEAAIAAYAAQAAgABAACAAEAAIAAYAAQAAgABAA"
+    "CAAEAAIAAYAAQAAgABAACAAEAAJAACAAEAAIAAQAAgABgABAACAAEAAIYCHO+zdTEGzjFojABgAB"
+    "gABAACAAEAAIAARwa3c8uXN05565tAGwAUAAIACfA8g5/9sA2ABuAQJwDCLw+GMDYAO4BQjAMYjA"
+    "448NgA3QQ4XQau6qp4uBuefNEQhHIFuAxKf/JBtABIwy/I5AOAKNUClMNVc10sVi+IcJQASMMEc1"
+    "8sVj+If4ECwCep2bWtIvg+HvNgAR0OOcrJ+2z9cWv+Tl8OqdpvkDspJ+WQx/NxvANqCHB2G5CSS/"
+    "711sANvA4AtADIZeAGIw9AIQhIEXAMzBF2IQAAgABAACAAGAAEAAIAAQAAgAFuQT75T/Ryxn7gQA"
+    "AAAASUVORK5CYII="
+)
+MOBILE_ICON_PNG_512 = base64.b64decode(
+    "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"
+)
 
 MOBILE_SERVICE_WORKER = r"""
 const CACHE_NAME = "pulse-mobile-offline-v1";
@@ -259,12 +330,11 @@ def mobile_manifest_payload():
         "theme_color": "#11151d",
         "lang": "de",
         "categories": ["productivity", "business"],
-        "icons": [{
-            "src": "/mobile/icon.svg",
-            "sizes": "any",
-            "type": "image/svg+xml",
-            "purpose": "any maskable"
-        }],
+        "icons": [
+            {"src": "/mobile/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+            {"src": "/mobile/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+            {"src": "/mobile/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+        ],
     }
 
 
@@ -294,6 +364,26 @@ def register(app):
                 "Cache-Control": "no-cache",
                 "Service-Worker-Allowed": "/mobile",
             },
+        )
+
+    @app.get("/mobile/icon-192.png", include_in_schema=False)
+    async def mobile_icon_192():
+        from fastapi.responses import Response
+
+        return Response(
+            MOBILE_ICON_PNG_192,
+            media_type="image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    @app.get("/mobile/icon-512.png", include_in_schema=False)
+    async def mobile_icon_512():
+        from fastapi.responses import Response
+
+        return Response(
+            MOBILE_ICON_PNG_512,
+            media_type="image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
         )
 
     @app.get("/mobile/icon.svg", include_in_schema=False)
