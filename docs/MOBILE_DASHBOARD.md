@@ -34,6 +34,8 @@ Die Desktop-Startseite, ihre Routen, Navigation, Darstellung und das bestehende 
 - /mobile
 - /mobile/manifest.webmanifest
 - /mobile/sw.js
+- /mobile/icon-192.png
+- /mobile/icon-512.png
 - /mobile/icon.svg
 
 Das normale Dashboard bleibt weiterhin über /dashboard erreichbar und wird durch die mobile Installation nicht ersetzt.
