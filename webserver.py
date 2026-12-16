@@ -3349,3 +3349,9 @@ for _web_module in _PULSE_WEB_MODULES:
     _web_module.__dict__.pop("_load_domain_modules", None)
 del _web_module
 del _load_domain_modules
+
+
+# Separate mobile entry point; all existing desktop routes remain unchanged.
+import pulse_mobile_dashboard as _pulse_mobile_dashboard
+_pulse_mobile_dashboard.register(app)
+del _pulse_mobile_dashboard
