@@ -93,6 +93,8 @@
  "GET /melonly -> pulse_pro.register.<locals>.melonly_page",
  "GET /member/{user_id} -> pulse_pro.register.<locals>.member_v5",
  "GET /mobile -> pulse_mobile_dashboard.register.<locals>.mobile_dashboard",
+ "GET /mobile/icon-192.png -> pulse_mobile_dashboard.register.<locals>.mobile_icon_192",
+ "GET /mobile/icon-512.png -> pulse_mobile_dashboard.register.<locals>.mobile_icon_512",
  "GET /mobile/icon.svg -> pulse_mobile_dashboard.register.<locals>.mobile_icon",
  "GET /mobile/manifest.webmanifest -> pulse_mobile_dashboard.register.<locals>.mobile_manifest",
  "GET /mobile/sw.js -> pulse_mobile_dashboard.register.<locals>.mobile_service_worker",
