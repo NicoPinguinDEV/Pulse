@@ -40,6 +40,13 @@ class HeaderTests(unittest.TestCase):
         self.assertEqual(icon.status_code, 200)
         self.assertTrue(icon.headers.get("content-type", "").startswith("image/svg+xml"))
 
+        for path in ("/mobile/icon-192.png", "/mobile/icon-512.png"):
+            with self.subTest(path=path):
+                raster_icon = self.client.get(path)
+                self.assertEqual(raster_icon.status_code, 200)
+                self.assertEqual(raster_icon.content[:8], b"\\x89PNG\\r\\n\\x1a\\n")
+                self.assertNotEqual(raster_icon.headers.get("Cache-Control"), "no-store")
+
     def test_foreign_origin_and_foreign_referer_are_refused(self):
         evil = self.client.post("/logout", headers={"Origin": "https://evil.example"}, follow_redirects=False)
         self.assertEqual(evil.status_code, 403)
