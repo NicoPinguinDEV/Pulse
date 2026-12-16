@@ -21,7 +21,7 @@ UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 # form-action also governs the redirect after a form POST: the OAuth start /recovery/authorize/start
 # answers with 303 to Discord, which browsers block unless discord.com is allowed.
 CSP = "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://discord.com"
-CACHEABLE_PATHS = {"/sw.js", "/manifest.json", "/manifest.webmanifest", "/favicon.ico", "/robots.txt"}
+CACHEABLE_PATHS = {"/sw.js", "/manifest.json", "/manifest.webmanifest", "/favicon.ico", "/robots.txt", "/mobile/manifest.webmanifest", "/mobile/sw.js", "/mobile/icon.svg"}
 
 
 def _origin_of(url: str) -> str:
