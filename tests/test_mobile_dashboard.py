@@ -3,6 +3,8 @@ import unittest
 
 from pulse_mobile_dashboard import (
     MOBILE_ICON_SVG,
+    MOBILE_ICON_PNG_192,
+    MOBILE_ICON_PNG_512,
     mobile_manifest_payload,
     mobile_navigation,
     mobile_service_worker_source,
@@ -39,7 +41,10 @@ class MobileNavigationTests(unittest.TestCase):
         self.assertEqual(manifest["start_url"], "/mobile")
         self.assertEqual(manifest["scope"], "/mobile")
         self.assertEqual(manifest["display"], "standalone")
-        self.assertEqual(manifest["icons"][0]["src"], "/mobile/icon.svg")
+        self.assertEqual([item["sizes"] for item in manifest["icons"][:2]], ["192x192", "512x512"])
+        self.assertEqual(manifest["icons"][0]["src"], "/mobile/icon-192.png")
+        self.assertEqual(MOBILE_ICON_PNG_192[:8], b"\\x89PNG\\r\\n\\x1a\\n")
+        self.assertEqual(MOBILE_ICON_PNG_512[:8], b"\\x89PNG\\r\\n\\x1a\\n")
 
     def test_mobile_worker_is_scoped_and_never_caches_private_pages(self):
         source = mobile_service_worker_source()
