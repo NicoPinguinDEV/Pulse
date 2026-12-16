@@ -167,6 +167,27 @@ class MelonlyRepositoryParityTests(unittest.TestCase):
             self.assertEqual([x["type"] for x in got], ["Kick", "Warn"])
             self.assertEqual(got[0]["target_user"], "AlphaAlt")
 
+    def test_complete_player_history_exceeds_120_entries_and_pages_without_total_cap(self):
+        for repo in (self.json_repo, self.sqlite_repo):
+            for index in range(250):
+                repo.append({
+                    "id": f"long-history-{index}",
+                    "target_user": "ManyEntriesPlayer",
+                    "roblox_id": "555555",
+                    "type": "Warn",
+                    "reason": f"Historieneintrag {index}",
+                })
+
+            first_page = repo.latest_matching_types(("Warn",), limit=120)
+            second_page = repo.latest_matching_types(("Warn",), limit=120, offset=120)
+            third_page = repo.latest_matching_types(("Warn",), limit=120, offset=240)
+            complete = repo.latest_matching_types(("Warn",), limit=None)
+
+            self.assertEqual([len(first_page), len(second_page), len(third_page)], [120, 120, 11])
+            self.assertEqual(first_page + second_page + third_page, complete)
+            self.assertEqual(len(repo.roblox_user_history("555555", "ManyEntriesPlayer")), 250)
+            self.assertEqual(repo.count(), len(self.rows) + 250)
+
     def test_explicit_json_rollback_exports_and_verifies_before_switching_marker(self):
         stale_json = self.root / "logs.json"
         stale_json.write_text(json.dumps([{"id": "stale"}]), encoding="utf-8")
