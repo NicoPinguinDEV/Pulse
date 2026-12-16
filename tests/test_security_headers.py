@@ -44,7 +44,7 @@ class HeaderTests(unittest.TestCase):
             with self.subTest(path=path):
                 raster_icon = self.client.get(path)
                 self.assertEqual(raster_icon.status_code, 200)
-                self.assertEqual(raster_icon.content[:8], b"\\x89PNG\\r\\n\\x1a\\n")
+                self.assertEqual(raster_icon.content[:8], bytes((137, 80, 78, 71, 13, 10, 26, 10)))
                 self.assertNotEqual(raster_icon.headers.get("Cache-Control"), "no-store")
 
     def test_foreign_origin_and_foreign_referer_are_refused(self):
