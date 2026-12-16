@@ -983,14 +983,18 @@ def register(app):
         """Action types this member may manage - the same rule for the page and the player-file API."""
         return tuple((key,label) for key,label in ALL_MELONLY_TYPES if ws.can_manage_melonly_entry(c,{"type":key}))
 
-    def melonly_entry_html(c, x, melonly_types, edit_log_id, file_id=""):
+    def melonly_entry_html(c, x, melonly_types, edit_log_id, file_id="", page=1):
         """One stored entry (global list or personal file). Edit/delete stay permission-checked per entry."""
         lt=x.get("type","Log")
         log_id=str(x.get("id") or "")
         kind={"Ban":"bad","Kick":"warn","Notiz":"","Ban BOLO":"bad"}.get(lt,"")
-        # Inside a personal file the player file stays open after editing/deleting.
-        back_url="/melonly?player_file="+file_id if file_id else "/melonly"
-        edit_query=("player_file="+file_id+"&" if file_id else "")+"edit_log="+quote(log_id,safe="")
+        # Keep the current global history page open after editing/deleting an entry.
+        current_page=max(1,int(page))
+        back_url=("/melonly?player_file="+file_id if file_id else
+                  (f"/melonly?page={current_page}" if current_page > 1 else "/melonly"))
+        query_prefix=("player_file="+file_id+"&" if file_id else
+                      (f"page={current_page}&" if current_page > 1 else ""))
+        edit_query=query_prefix+"edit_log="+quote(log_id,safe="")
         can_edit=bool(log_id and ws.can_manage_melonly_entry(c,x))
         actions=""
         if can_edit:
@@ -1082,12 +1086,50 @@ def register(app):
         if not melonly_types:
             raise HTTPException(403,"Dafür fehlt dir eine Melonly-Berechtigung. Bitte wende dich an die Führungsebene.")
 
-        relevant=ws.get_melonly_repository().latest_matching_types(
-            ("Warn","Ban","Kick","Notiz","Ban BOLO"), 120
+        repository=ws.get_melonly_repository()
+        visible_log_types=tuple(key for key,_label in melonly_types)
+        type_counts=repository.count_by_type()
+        total_entries=sum(int(type_counts.get(log_type,0)) for log_type in visible_log_types)
+
+        # The total history is unbounded. Only one 120-entry page is rendered at a
+        # time so large moderation logs do not produce multi-megabyte HTML responses.
+        page_size=120
+        try:
+            requested_page=max(1,int(request.query_params.get("page") or 1))
+        except (TypeError,ValueError):
+            requested_page=1
+        total_pages=max(1,(total_entries+page_size-1)//page_size)
+        current_page=min(requested_page,total_pages)
+        offset=(current_page-1)*page_size
+        relevant=repository.latest_matching_types(
+            visible_log_types, page_size, offset=offset
         )
+
         edit_log_id=str(request.query_params.get("edit_log") or "")
-        items=[melonly_entry_html(c,x,melonly_types,edit_log_id) for x in relevant]
+        items=[melonly_entry_html(c,x,melonly_types,edit_log_id,page=current_page) for x in relevant]
         history="".join(items) or '<div class="pulse-empty">Noch keine Spieler-Vorgänge eingetragen.</div>'
+
+        first_entry=offset+1 if relevant else 0
+        last_entry=offset+len(relevant)
+        previous_link=(
+            f'<a href="/melonly?page={current_page-1}" class="pulse-btn ghost">← Neuere</a>'
+            if current_page > 1 else
+            '<span class="pulse-btn ghost opacity-40 pointer-events-none">← Neuere</span>'
+        )
+        next_link=(
+            f'<a href="/melonly?page={current_page+1}" class="pulse-btn ghost">Ältere →</a>'
+            if current_page < total_pages else
+            '<span class="pulse-btn ghost opacity-40 pointer-events-none">Ältere →</span>'
+        )
+        history_navigation=(
+            '<div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-slate-200 dark:border-slate-700">'
+            f'<span class="text-[11px] text-slate-400">Einträge {first_entry}–{last_entry} von {total_entries} · Seite {current_page} von {total_pages}</span>'
+            f'<div class="flex flex-wrap items-center gap-2">{previous_link}{next_link}</div></div>'
+        )
+        history += history_navigation
+        ban_count=sum(int(type_counts.get(key,0)) for key in ("Ban","Ban BOLO") if key in visible_log_types)
+        kick_count=int(type_counts.get("Kick",0)) if "Kick" in visible_log_types else 0
+        note_count=int(type_counts.get("Notiz",0)) if "Notiz" in visible_log_types else 0
 
         # Personal player file: opened by id (e.g. after saving an entry). Without the parameter the global list stays.
         from pulse_melonly import is_player_id
@@ -1132,16 +1174,16 @@ def register(app):
           <a href="/dashboard" class="pulse-btn ghost">← Übersicht</a>
         </div>
         <div class="pulse-stat-grid">
-          <div class="pulse-stat"><div class="icon">🚫</div><div class="label">Bans / BOLOs</div><div class="value">{sum(1 for x in relevant if x.get("type") in ("Ban","Ban BOLO"))}</div></div>
-          <div class="pulse-stat"><div class="icon">🚪</div><div class="label">Kicks</div><div class="value">{sum(1 for x in relevant if x.get("type")=="Kick")}</div></div>
-          <div class="pulse-stat"><div class="icon">📝</div><div class="label">Notizen</div><div class="value">{sum(1 for x in relevant if x.get("type")=="Notiz")}</div></div>
-          <div class="pulse-stat"><div class="icon">📚</div><div class="label">Letzte Einträge</div><div class="value">{len(relevant)}</div></div>
+          <div class="pulse-stat"><div class="icon">🚫</div><div class="label">Bans / BOLOs</div><div class="value">{ban_count}</div></div>
+          <div class="pulse-stat"><div class="icon">🚪</div><div class="label">Kicks</div><div class="value">{kick_count}</div></div>
+          <div class="pulse-stat"><div class="icon">📝</div><div class="label">Notizen</div><div class="value">{note_count}</div></div>
+          <div class="pulse-stat"><div class="icon">📚</div><div class="label">Gesamte Einträge</div><div class="value">{total_entries}</div></div>
         </div>
         <div class="pulse-grid">
           <div>{card("Spieler eintragen",form_html,"🛡️")}</div>
           <div>
             <div id="melonlyFile" class="{'' if file_open else 'hidden'}" aria-live="polite">{file_html}</div>
-            <div id="melonlyGlobal" class="{'hidden' if file_open else ''}"{' data-lazy="1"' if file_open else ''}>{'' if file_open else card("Letzte Spieler-Vorgänge",history,"▣")}</div>
+            <div id="melonlyGlobal" class="{'hidden' if file_open else ''}"{' data-lazy="1"' if file_open else ''}>{'' if file_open else card("Spieler-Vorgänge",history,"▣")}</div>
           </div>
         </div>
         '''
