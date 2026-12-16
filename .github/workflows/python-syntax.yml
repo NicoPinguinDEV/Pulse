@@ -168,7 +168,9 @@ jobs:
     name: Dashboard-E2E (Playwright, lokal mit Fake-Login)
     needs: e2e-scope
     if: needs.e2e-scope.outputs.e2e == 'true'
-    runs-on: ubuntu-latest
+    # Pin a known-supported image: ubuntu-latest moved to 26.04, where the
+    # Microsoft apt feed returns 403 and blocks Playwright's --with-deps setup.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Repository auschecken
