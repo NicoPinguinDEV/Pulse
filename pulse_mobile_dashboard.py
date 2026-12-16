@@ -7,7 +7,14 @@ from fastapi import Cookie, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 
-def mobile_navigation(perms, melonly_allowed, shifts_allowed):
+def can_view_mobile_shifts(perms):
+    """Match the existing /team-status visibility rule."""
+    return bool(perms.get("can_view_team_status") or perms.get("can_promote") or perms.get("is_admin"))
+
+
+def mobile_navigation(perms, melonly_allowed, shifts_allowed=None):
+    if shifts_allowed is None:
+        shifts_allowed = can_view_mobile_shifts(perms)
     items = [
         ("home", "Start", "/mobile", "⌂"),
         ("team", "Team", "/mobile?view=team", "♟"),
@@ -45,7 +52,7 @@ def _records(ws, ctx):
             "role": str(getattr(role, "name", "Team")),
             "rank": rank,
             "shift": shift if isinstance(shift, dict) else None,
-            "can_manage": admin or bool(ctx.member and actor_rank > rank),
+            "can_manage": admin or bool(ctx.member and ctx.perms.get("can_promote") and actor_rank > rank),
         })
     result.sort(key=lambda item: (-item["rank"], item["name"].casefold()))
     return result, active
@@ -115,7 +122,7 @@ def register(app):
         ctx = ws.auth(request, user_session)
         perms = ctx.perms or {}
         melonly_allowed = bool(ws.can_access_melonly(ctx))
-        shifts_allowed = bool(perms.get("can_view_team_status") or perms.get("is_admin"))
+        shifts_allowed = can_view_mobile_shifts(perms)
         navigation = mobile_navigation(perms, melonly_allowed, shifts_allowed)
         records, active_shifts = _records(ws, ctx)
         user_name = ctx.user.get("global_name") or ctx.user.get("username") or "Teammitglied"
@@ -222,7 +229,9 @@ def register(app):
 
     @app.post("/mobile/shift/action")
     async def mobile_shift_action(request: Request, shift_action: str = Form(...), user_session: str = Cookie(None)):
-        ctx = ws.auth(request, user_session, perm="can_view_team_status")
+        ctx = ws.auth(request, user_session)
+        if not can_view_mobile_shifts(ctx.perms):
+            raise HTTPException(status_code=403, detail="Dafür fehlt dir die Berechtigung für die Schichtübersicht.")
         if shift_action not in {"start", "break", "resume", "end"}:
             raise HTTPException(status_code=400, detail="Unbekannte Schichtaktion.")
         ok, message = ws.apply_shift_action(ctx.user["id"], shift_action)
