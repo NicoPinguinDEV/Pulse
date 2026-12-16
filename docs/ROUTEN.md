@@ -433,12 +433,17 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 |---|---|---|---|---|
 | GET | `/member/{user_id}` | `pulse_pro.register.<locals>.member_v5` | pulse_pro.py:2944 | can_view_dashboard (+ can_add_notes, can_manage_team_warnings, can_promote, is_admin) |
 
-### `/mobile` (2)
+### `/mobile` (7)
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| GET | `/mobile` | `pulse_mobile_dashboard.register.<locals>.mobile_dashboard` | pulse_mobile_dashboard.py:120 | can_view_dashboard |
-| POST | `/mobile/shift/action` | `pulse_mobile_dashboard.register.<locals>.mobile_shift_action` | pulse_mobile_dashboard.py:231 | can_view_team_status / can_promote / is_admin |
+| GET | `/mobile` | `pulse_mobile_dashboard.register.<locals>.mobile_dashboard` | pulse_mobile_dashboard.py | can_view_dashboard |
+| GET | `/mobile/icon-192.png` | `pulse_mobile_dashboard.register.<locals>.mobile_icon_192` | pulse_mobile_dashboard.py | öffentlich / PWA-Symbol 192 px |
+| GET | `/mobile/icon-512.png` | `pulse_mobile_dashboard.register.<locals>.mobile_icon_512` | pulse_mobile_dashboard.py | öffentlich / PWA-Symbol 512 px |
+| GET | `/mobile/icon.svg` | `pulse_mobile_dashboard.register.<locals>.mobile_icon` | pulse_mobile_dashboard.py | öffentlich / Vektor-PWA-Symbol |
+| GET | `/mobile/manifest.webmanifest` | `pulse_mobile_dashboard.register.<locals>.mobile_manifest` | pulse_mobile_dashboard.py | öffentlich / PWA-Metadaten |
+| GET | `/mobile/sw.js` | `pulse_mobile_dashboard.register.<locals>.mobile_service_worker` | pulse_mobile_dashboard.py | öffentlich / PWA-Service-Worker |
+| POST | `/mobile/shift/action` | `pulse_mobile_dashboard.register.<locals>.mobile_shift_action` | pulse_mobile_dashboard.py | can_view_team_status / can_promote / is_admin |
 
 ### `/mod-cases` (7)
 
