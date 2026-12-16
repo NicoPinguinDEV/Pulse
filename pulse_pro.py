@@ -1087,7 +1087,9 @@ def register(app):
             raise HTTPException(403,"Dafür fehlt dir eine Melonly-Berechtigung. Bitte wende dich an die Führungsebene.")
 
         repository=ws.get_melonly_repository()
-        visible_log_types=tuple(key for key,_label in melonly_types)
+        # Listing visibility remains the complete historical Melonly log, as before.
+        # Per-action permissions still control create/edit/delete controls below.
+        visible_log_types=tuple(key for key,_label in ALL_MELONLY_TYPES)
         type_counts=repository.count_by_type()
         total_entries=sum(int(type_counts.get(log_type,0)) for log_type in visible_log_types)
 
