@@ -325,6 +325,7 @@ def mobile_manifest_payload():
         "scope": "/mobile",
         "display": "standalone",
         "display_override": ["standalone", "minimal-ui"],
+        "prefer_related_applications": False,
         "orientation": "any",
         "background_color": "#0d1118",
         "theme_color": "#11151d",
