@@ -137,12 +137,12 @@ def get_roles_by_category(category: str) -> list[int]:
 
 
 TEAMLIST_CATEGORIES: tuple[tuple[str, str], ...] = (
-    ("lowteam", "LowTeam-Liste"),
-    ("highteam", "HighTeam-Liste"),
-    ("leitungsebene", "Leitungsebenen-Liste"),
     ("fuehrungsebene", "Führungsebenen-Liste"),
+    ("leitungsebene", "Leitungsebenen-Liste"),
+    ("highteam", "HighTeam-Liste"),
+    ("lowteam", "LowTeam-Liste"),
 )
-TEAMLIST_LAYOUT_VERSION = 2
+TEAMLIST_LAYOUT_VERSION = 3
 _TEAMLIST_FOOTER = "Powered by TeamBot ⚡"
 
 
@@ -253,7 +253,7 @@ class TeamlisteCog(commands.Cog):
 
     def public_team_role_ids(self, member: discord.Member) -> list[int]:
         configured = set()
-        for category in ("lowteam", "highteam", "leitungsebene", "fuehrungsebene"):
+        for category in ("fuehrungsebene", "leitungsebene", "highteam", "lowteam"):
             try:
                 configured.update(int(role_id) for role_id in get_roles_by_category(category))
             except (TypeError, ValueError, sqlite3.Error, OSError):
@@ -638,10 +638,10 @@ class TeamlisteCog(commands.Cog):
     @app_commands.checks.has_permissions(manage_roles=True)
     @app_commands.choices(
         liste=[
-            app_commands.Choice(name="LowTeam-Liste", value="lowteam"),
-            app_commands.Choice(name="HighTeam-Liste", value="highteam"),
-            app_commands.Choice(name="Leitungsebenen-Liste", value="leitungsebene"),
             app_commands.Choice(name="Führungsebenen-Liste", value="fuehrungsebene"),
+            app_commands.Choice(name="Leitungsebenen-Liste", value="leitungsebene"),
+            app_commands.Choice(name="HighTeam-Liste", value="highteam"),
+            app_commands.Choice(name="LowTeam-Liste", value="lowteam"),
         ]
     )
     async def add_roles(
@@ -711,10 +711,10 @@ class TeamlisteCog(commands.Cog):
     @app_commands.checks.has_permissions(manage_roles=True)
     @app_commands.choices(
         liste=[
-            app_commands.Choice(name="LowTeam-Liste", value="lowteam"),
-            app_commands.Choice(name="HighTeam-Liste", value="highteam"),
-            app_commands.Choice(name="Leitungsebenen-Liste", value="leitungsebene"),
             app_commands.Choice(name="Führungsebenen-Liste", value="fuehrungsebene"),
+            app_commands.Choice(name="Leitungsebenen-Liste", value="leitungsebene"),
+            app_commands.Choice(name="HighTeam-Liste", value="highteam"),
+            app_commands.Choice(name="LowTeam-Liste", value="lowteam"),
         ]
     )
     async def clear_roles(
