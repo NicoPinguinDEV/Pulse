@@ -9,16 +9,17 @@ import re
 import unicodedata
 
 TEAM_ROLE_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("lowteam", "LowTeam", (
-        "Sr.Admin",
-        "Admin",
-        "Jr.Admin",
-        "Sr.Moderator",
-        "Moderator",
-        "Jr.Moderator",
-        "Sr.Supporter",
-        "Supporter",
-        "Test Supporter",
+    ("fuehrungsebene", "Führungsebene", (
+        "Founder",
+        "Rechte Hand",
+        "Owner",
+        "Co.Owner",
+    )),
+    ("leitungsebene", "Leitungsebene", (
+        "Projektleitung",
+        "Stv.Projektleitung",
+        "Serverleitung",
+        "Stv.Serverleitung",
     )),
     ("highteam", "HighTeam", (
         "Management",
@@ -29,17 +30,16 @@ TEAM_ROLE_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         "Fraktionsverwaltung",
         "Eventleitung",
     )),
-    ("leitungsebene", "Leitungsebene", (
-        "Projektleitung",
-        "Stv.Projektleitung",
-        "Serverleitung",
-        "Stv.Serverleitung",
-    )),
-    ("fuehrungsebene", "Führungsebene", (
-        "Founder",
-        "Rechte Hand",
-        "Owner",
-        "Co.Owner",
+    ("lowteam", "LowTeam", (
+        "Sr.Admin",
+        "Admin",
+        "Jr.Admin",
+        "Sr.Moderator",
+        "Moderator",
+        "Jr.Moderator",
+        "Sr.Supporter",
+        "Supporter",
+        "Test Supporter",
     )),
 )
 
