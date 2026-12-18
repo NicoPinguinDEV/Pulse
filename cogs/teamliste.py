@@ -711,11 +711,10 @@ class TeamlisteCog(commands.Cog):
     @app_commands.checks.has_permissions(manage_roles=True)
     @app_commands.choices(
         liste=[
-            app_commands.Choice(
-                name="Führungsebenen-Liste", value="fuehrungsebene"
-            ),
-            app_commands.Choice(name="HighTeam-Liste", value="highteam"),
             app_commands.Choice(name="LowTeam-Liste", value="lowteam"),
+            app_commands.Choice(name="HighTeam-Liste", value="highteam"),
+            app_commands.Choice(name="Leitungsebenen-Liste", value="leitungsebene"),
+            app_commands.Choice(name="Führungsebenen-Liste", value="fuehrungsebene"),
         ]
     )
     async def clear_roles(
