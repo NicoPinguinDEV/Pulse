@@ -9,25 +9,6 @@ import re
 import unicodedata
 
 TEAM_ROLE_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("fuehrungsebene", "Führungsebene", (
-        "Founder",
-        "Rechte Hand",
-        "Owner",
-        "Co.Owner",
-        "Projektleitung",
-        "Stv.Projektleitung",
-        "Serverleitung",
-        "Stv.Serverleitung",
-    )),
-    ("highteam", "HighTeam", (
-        "Management",
-        "Stv.Management",
-        "Teamleitung",
-        "Stv.Teamleitung",
-        "Ausbilder",
-        "Fraktionsverwaltung",
-        "Eventleitung",
-    )),
     ("lowteam", "LowTeam", (
         "Sr.Admin",
         "Admin",
@@ -39,12 +20,56 @@ TEAM_ROLE_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         "Supporter",
         "Test Supporter",
     )),
+    ("highteam", "HighTeam", (
+        "Management",
+        "Stv.Management",
+        "Teamleitung",
+        "Stv.Teamleitung",
+        "Ausbilder",
+        "Fraktionsverwaltung",
+        "Eventleitung",
+    )),
+    ("leitungsebene", "Leitungsebene", (
+        "Projektleitung",
+        "Stv.Projektleitung",
+        "Serverleitung",
+        "Stv.Serverleitung",
+    )),
+    ("fuehrungsebene", "Führungsebene", (
+        "Founder",
+        "Rechte Hand",
+        "Owner",
+        "Co.Owner",
+    )),
 )
 
-TEAM_ROLE_ORDER: tuple[str, ...] = tuple(
-    role_name
-    for _group_key, _group_label, role_names in TEAM_ROLE_GROUPS
-    for role_name in role_names
+# Keep canonical rank priority independent from the display order above.
+# Priority 0 remains the highest rank (Founder); larger values are lower ranks.
+TEAM_ROLE_ORDER: tuple[str, ...] = (
+    "Founder",
+    "Rechte Hand",
+    "Owner",
+    "Co.Owner",
+    "Projektleitung",
+    "Stv.Projektleitung",
+    "Serverleitung",
+    "Stv.Serverleitung",
+    "Management",
+    "Stv.Management",
+    "Teamleitung",
+    "Stv.Teamleitung",
+    "Ausbilder",
+    "Fraktionsverwaltung",
+    "Eventleitung",
+    "Sr.Admin",
+    "Admin",
+    "Jr.Admin",
+    "Sr.Moderator",
+    "Moderator",
+    "Jr.Moderator",
+    "Sr.Supporter",
+    "Supporter",
+    "Test Supporter",
 )
 
 TEAM_ROLE_PREFIXES: dict[str, str] = {
@@ -137,7 +162,7 @@ def canonical_team_role_name(role_name: object) -> str | None:
 
 
 def team_role_group(role_name: object) -> str | None:
-    """Return fuehrungsebene/highteam/lowteam for a current role name."""
+    """Return one of the four current team-list categories for a role name."""
     canonical = canonical_team_role_name(role_name)
     return _TEAM_ROLE_GROUP_BY_NAME.get(canonical) if canonical else None
 
@@ -146,3 +171,17 @@ def team_role_priority(role_name: object) -> int | None:
     """Return current hierarchy priority (0 = Founder, larger = lower rank)."""
     canonical = canonical_team_role_name(role_name)
     return _TEAM_ROLE_PRIORITY.get(canonical) if canonical else None
+
+
+def discord_role_sort_key(role: object) -> tuple[int, int]:
+    """Sort Discord roles from highest to lowest using Discord's hierarchy comparator."""
+    try:
+        position = int(getattr(role, "position", 0) or 0)
+    except (TypeError, ValueError):
+        position = 0
+    try:
+        role_id = int(getattr(role, "id", 0) or 0)
+    except (TypeError, ValueError):
+        role_id = 0
+    # discord.py compares roles by position and then by snowflake ID.
+    return (-position, -role_id)

@@ -7,17 +7,19 @@ from pulse_team_roles import (
     canonical_team_role_name,
     team_role_group,
     team_role_priority,
+    discord_role_sort_key,
 )
 
 
 class CurrentTeamRoleTests(unittest.TestCase):
-    def test_exact_three_groups_and_24_current_roles(self):
+    def test_exact_four_groups_and_24_current_roles(self):
         self.assertEqual(
             [(key, label, len(names)) for key, label, names in TEAM_ROLE_GROUPS],
             [
-                ("fuehrungsebene", "Führungsebene", 8),
-                ("highteam", "HighTeam", 7),
                 ("lowteam", "LowTeam", 9),
+                ("highteam", "HighTeam", 7),
+                ("leitungsebene", "Leitungsebene", 4),
+                ("fuehrungsebene", "Führungsebene", 4),
             ],
         )
         self.assertEqual(len(TEAM_ROLE_ORDER), 24)
@@ -45,13 +47,27 @@ class CurrentTeamRoleTests(unittest.TestCase):
                 self.assertIsNone(team_role_priority(prefix))
 
     def test_groups_and_rank_order_are_consistent(self):
-        self.assertEqual(team_role_group("》BORP メ Projektleitung"), "fuehrungsebene")
+        self.assertEqual(team_role_group("》BORP メ Founder"), "fuehrungsebene")
+        self.assertEqual(team_role_group("》BORP メ Projektleitung"), "leitungsebene")
+        self.assertEqual(team_role_group("》BORP メ Stv.Serverleitung"), "leitungsebene")
         self.assertEqual(team_role_group("》BORP メ Eventleitung"), "highteam")
         self.assertEqual(team_role_group("》BORP メ Jr.Admin"), "lowteam")
         self.assertLess(team_role_priority("Founder"), team_role_priority("Management"))
         self.assertLess(team_role_priority("Management"), team_role_priority("Teamleitung"))
         self.assertLess(team_role_priority("Teamleitung"), team_role_priority("Sr.Admin"))
         self.assertLess(team_role_priority("Sr.Admin"), team_role_priority("Test Supporter"))
+
+    def test_discord_role_sort_key_uses_highest_position_then_role_id(self):
+        from types import SimpleNamespace
+        roles = [
+            SimpleNamespace(id=10, position=4),
+            SimpleNamespace(id=20, position=9),
+            SimpleNamespace(id=30, position=9),
+        ]
+        self.assertEqual(
+            sorted(roles, key=discord_role_sort_key),
+            [roles[2], roles[1], roles[0]],
+        )
 
     def test_retired_role_names_are_not_current_aliases(self):
         for raw in (
