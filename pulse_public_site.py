@@ -29,7 +29,7 @@ import pulse_db
 import pulse_public_content as public_content
 import pulse_public_consent as public_team_consent
 import pulse_public_legal as legal
-from pulse_team_roles import TEAM_ROLE_GROUPS, team_role_group, team_role_priority
+from pulse_team_roles import TEAM_ROLE_GROUPS, discord_role_sort_key, team_role_group
 
 ROOT = Path(__file__).resolve().parent
 STATIC_FILES = {"public.css": "text/css", "public.js": "text/javascript"}
@@ -582,38 +582,40 @@ def _discord_team_roster(request: Request) -> tuple[list[str], int]:
         return [], 0
 
     categories = (
-        ("fuehrungsebene", "Führungsebene"),
-        ("highteam", "HighTeam"),
         ("lowteam", "LowTeam"),
+        ("highteam", "HighTeam"),
+        ("leitungsebene", "Leitungsebene"),
+        ("fuehrungsebene", "Führungsebene"),
     )
     configured_groups: list[tuple[str, str, list]] = []
     member_role_ids: dict[int, set[int]] = {}
 
-    # Build the complete current TeamBot role scope before checking any individual consent.
-    for category_key, category_label in categories:
+    # Load all stored categories together. This also handles legacy databases where
+    # the four leadership roles were still stored in the former three-list category.
+    configured_role_ids: set[int] = set()
+    for stored_category, _stored_label in categories:
         try:
-            raw_role_ids = get_roles_by_category(category_key)
+            raw_role_ids = get_roles_by_category(stored_category)
         except (sqlite3.Error, OSError, RuntimeError):
             raw_role_ids = []
-        normalized_ids = []
         for raw_id in raw_role_ids:
             try:
                 role_id = int(raw_id)
             except (TypeError, ValueError):
                 continue
-            if role_id > 0 and role_id not in normalized_ids:
-                normalized_ids.append(role_id)
-        roles = [guild.get_role(role_id) for role_id in normalized_ids]
+            if role_id > 0:
+                configured_role_ids.add(role_id)
+
+    all_configured_roles = [
+        guild.get_role(role_id) for role_id in configured_role_ids
+    ]
+    for category_key, category_label in categories:
         roles = sorted(
             (
-                role for role in roles
+                role for role in all_configured_roles
                 if role is not None and team_role_group(getattr(role, "name", "")) == category_key
             ),
-            key=lambda role: (
-                team_role_priority(getattr(role, "name", "")) is None,
-                team_role_priority(getattr(role, "name", "")) if team_role_priority(getattr(role, "name", "")) is not None else 10_000,
-                -getattr(role, "position", 0),
-            ),
+            key=discord_role_sort_key,
         )
         configured_groups.append((category_key, category_label, roles))
         for role in roles:
@@ -878,7 +880,7 @@ def register(app) -> None:
         <p class="muted">Nur Administratoren können diese Vorschau öffnen. Die öffentliche Website bleibt standardmäßig geschlossen, bis der Veröffentlichungs-Schalter aktiv ist und alle rechtlichen Freigaben vollständig sind.</p>
         <a class="btn btn-primary" href="/admin/website/preview">Startseite privat ansehen</a></div>
         <div class="pulse-card"><h2>Öffentliche Teamvorstellung</h2>
-        <p class="muted">Die Teamseite wird automatisch aus den aktuellen Rollen der TeamBot-Kategorien Führungsebene, HighTeam und LowTeam erzeugt. Rollenänderungen werden direkt bei der nächsten Seitenanfrage übernommen; manuelle Profileinträge sind dafür nicht erforderlich.</p></div>
+        <p class="muted">Die Teamseite wird automatisch aus den aktuellen Rollen der TeamBot-Kategorien LowTeam, HighTeam, Leitungsebene und Führungsebene erzeugt. Rollenänderungen werden direkt bei der nächsten Seitenanfrage übernommen; manuelle Profileinträge sind dafür nicht erforderlich.</p></div>
         <div class="pulse-card"><h2>News veröffentlichen</h2>
         <p class="muted">News werden gespeichert und erst nach der ausdrücklichen Freigabe der öffentlichen Website sichtbar.</p>
         <form method="post" action="/admin/website/news" class="grid gap-3">
