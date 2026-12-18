@@ -582,10 +582,10 @@ def _discord_team_roster(request: Request) -> tuple[list[str], int]:
         return [], 0
 
     categories = (
-        ("lowteam", "LowTeam"),
-        ("highteam", "HighTeam"),
-        ("leitungsebene", "Leitungsebene"),
         ("fuehrungsebene", "Führungsebene"),
+        ("leitungsebene", "Leitungsebene"),
+        ("highteam", "HighTeam"),
+        ("lowteam", "LowTeam"),
     )
     configured_groups: list[tuple[str, str, list]] = []
     member_role_ids: dict[int, set[int]] = {}
@@ -880,7 +880,7 @@ def register(app) -> None:
         <p class="muted">Nur Administratoren können diese Vorschau öffnen. Die öffentliche Website bleibt standardmäßig geschlossen, bis der Veröffentlichungs-Schalter aktiv ist und alle rechtlichen Freigaben vollständig sind.</p>
         <a class="btn btn-primary" href="/admin/website/preview">Startseite privat ansehen</a></div>
         <div class="pulse-card"><h2>Öffentliche Teamvorstellung</h2>
-        <p class="muted">Die Teamseite wird automatisch aus den aktuellen Rollen der TeamBot-Kategorien LowTeam, HighTeam, Leitungsebene und Führungsebene erzeugt. Rollenänderungen werden direkt bei der nächsten Seitenanfrage übernommen; manuelle Profileinträge sind dafür nicht erforderlich.</p></div>
+        <p class="muted">Die Teamseite wird automatisch aus den aktuellen Rollen der TeamBot-Kategorien Führungsebene, Leitungsebene, HighTeam und LowTeam erzeugt. Rollenänderungen werden direkt bei der nächsten Seitenanfrage übernommen; manuelle Profileinträge sind dafür nicht erforderlich.</p></div>
         <div class="pulse-card"><h2>News veröffentlichen</h2>
         <p class="muted">News werden gespeichert und erst nach der ausdrücklichen Freigabe der öffentlichen Website sichtbar.</p>
         <form method="post" action="/admin/website/news" class="grid gap-3">
