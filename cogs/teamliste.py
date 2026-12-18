@@ -12,7 +12,7 @@ import pulse_paths
 import pulse_sqlite
 import pulse_public_consent
 import pulse_interactions
-from pulse_team_roles import team_role_priority
+from pulse_team_roles import discord_role_sort_key, team_role_group
 
 BASE_DIR = pulse_paths.DATA_DIR  # Phase 13: runtime data (databases, shifts.json) – not the code folder
 DB_NAME = str(BASE_DIR / "teamliste.db")
@@ -136,6 +136,35 @@ def get_roles_by_category(category: str) -> list[int]:
     return [r[0] for r in rows]
 
 
+TEAMLIST_CATEGORIES: tuple[tuple[str, str], ...] = (
+    ("lowteam", "LowTeam-Liste"),
+    ("highteam", "HighTeam-Liste"),
+    ("leitungsebene", "Leitungsebenen-Liste"),
+    ("fuehrungsebene", "Führungsebenen-Liste"),
+)
+TEAMLIST_LAYOUT_VERSION = 2
+_TEAMLIST_FOOTER = "Powered by TeamBot ⚡"
+
+
+def reconcile_team_role_categories(guild: discord.Guild) -> None:
+    """Move known BOCHUM ranks into their current list category without touching members."""
+    init_db()
+    with pulse_sqlite.connect(DB_NAME, row_factory=None) as conn:
+        rows = conn.execute("SELECT role_id, category FROM roles").fetchall()
+
+    for raw_role_id, stored_category in rows:
+        try:
+            role_id = int(raw_role_id)
+        except (TypeError, ValueError):
+            continue
+        role = guild.get_role(role_id)
+        if role is None:
+            continue
+        expected_category = team_role_group(getattr(role, "name", ""))
+        if expected_category and expected_category != stored_category:
+            add_role_to_db(role_id, expected_category)
+
+
 # Nachricht-IDs speichern
 def set_msg_id(key: str, msg_id: int):
     init_db()
@@ -224,7 +253,7 @@ class TeamlisteCog(commands.Cog):
 
     def public_team_role_ids(self, member: discord.Member) -> list[int]:
         configured = set()
-        for category in ("fuehrungsebene", "highteam", "lowteam"):
+        for category in ("lowteam", "highteam", "leitungsebene", "fuehrungsebene"):
             try:
                 configured.update(int(role_id) for role_id in get_roles_by_category(category))
             except (TypeError, ValueError, sqlite3.Error, OSError):
@@ -358,16 +387,8 @@ class TeamlisteCog(commands.Cog):
             # Do not hide explicitly configured roles just because their name is not
             # part of the current canonical BOCHUM rank catalogue.
             valid_roles = [role for role in roles if role is not None]
-            # Die festgelegte BOCHUM-Rangfolge ist maßgeblich, Discord-Position
-            # dient nur als stabiler Tie-Breaker.
-            sorted_roles = sorted(
-                valid_roles,
-                key=lambda role: (
-                    team_role_priority(role.name) if team_role_priority(role.name) is not None else 10_000,
-                    -role.position,
-                    role.id,
-                ),
-            )
+            # Discord's live role hierarchy is authoritative: highest role first.
+            sorted_roles = sorted(valid_roles, key=discord_role_sort_key)
 
             # Eine DB-Abfrage statt einer SQLite-Verbindung je Mitglied.
             abmeldungen = self.get_abmeldungen_map()
@@ -416,7 +437,55 @@ class TeamlisteCog(commands.Cog):
         embed.set_footer(text="Powered by TeamBot ⚡")
         return embed
 
-    # Aktualisiert die 3 Embed-Nachrichten
+    async def _ensure_teamlist_layout(self, channel) -> bool:
+        """Recreate only tracked TeamBot list messages once so channel order matches the new layout."""
+        if get_config("teamlist_layout_version") == TEAMLIST_LAYOUT_VERSION:
+            return True
+
+        tracked_messages = []
+        bot_user_id = getattr(getattr(self.bot, "user", None), "id", None)
+        for key, _title in TEAMLIST_CATEGORIES:
+            msg_id = get_msg_id(key)
+            if not msg_id:
+                continue
+            try:
+                message = await channel.fetch_message(msg_id)
+            except discord.NotFound:
+                continue
+            except discord.HTTPException as exc:
+                print(f"⚠️ Teamliste: Alte Nachricht ({key}) konnte nicht geprüft werden: {exc}")
+                return False
+
+            author_id = getattr(getattr(message, "author", None), "id", None)
+            author_is_bot = bool(getattr(getattr(message, "author", None), "bot", False))
+            has_teamlist_footer = any(
+                getattr(getattr(embed, "footer", None), "text", "") == _TEAMLIST_FOOTER
+                for embed in (getattr(message, "embeds", None) or ())
+            )
+            if (bot_user_id is not None and author_id != bot_user_id) or (
+                bot_user_id is None and not author_is_bot
+            ) or not has_teamlist_footer:
+                print(f"⚠️ Teamliste: Nachricht ({key}) passt nicht zur gespeicherten TeamBot-Nachricht; sie wird nicht gelöscht.")
+                return False
+            tracked_messages.append(message)
+
+        # Discord cannot move existing messages. Delete only exact, verified message IDs
+        # managed by Pulse; the regular refresh immediately recreates them in the new order.
+        for message in tracked_messages:
+            try:
+                await message.delete()
+            except discord.NotFound:
+                continue
+            except discord.HTTPException as exc:
+                print(f"⚠️ Teamliste: Alte TeamBot-Nachricht konnte nicht ersetzt werden: {exc}")
+                return False
+
+        for key, _title in TEAMLIST_CATEGORIES:
+            set_msg_id(key, 0)
+        set_config("teamlist_layout_version", TEAMLIST_LAYOUT_VERSION)
+        return True
+
+    # Aktualisiert die vier Embed-Nachrichten in der gewünschten Ebenen-Reihenfolge.
     async def update_teamlist(self, guild: discord.Guild):
         if self._is_updating:
             return
@@ -431,13 +500,11 @@ class TeamlisteCog(commands.Cog):
             if not channel:
                 return
 
-            categories = [
-                ("fuehrungsebene", "Führungsebenen-Liste"),
-                ("highteam", "HighTeam-Liste"),
-                ("lowteam", "LowTeam-Liste"),
-            ]
+            reconcile_team_role_categories(guild)
+            if not await self._ensure_teamlist_layout(channel):
+                return
 
-            for key, title in categories:
+            for key, title in TEAMLIST_CATEGORIES:
                 embed = self.create_team_embed(guild, title, key)
                 msg_id = get_msg_id(key)
 
@@ -551,10 +618,11 @@ class TeamlisteCog(commands.Cog):
     async def setup_teamliste(
         self, interaction: discord.Interaction, kanal: discord.TextChannel
     ):
+        previous_channel_id = get_config("teamlist_channel_id")
         set_config("teamlist_channel_id", kanal.id)
-        set_msg_id("fuehrungsebene", 0)
-        set_msg_id("highteam", 0)
-        set_msg_id("lowteam", 0)
+        if previous_channel_id != kanal.id:
+            for key, _title in TEAMLIST_CATEGORIES:
+                set_msg_id(key, 0)
 
         await interaction.response.send_message(
             f"✅ Teamliste-Kanal auf {kanal.mention} gesetzt! Generiere Embeds...",
@@ -570,11 +638,10 @@ class TeamlisteCog(commands.Cog):
     @app_commands.checks.has_permissions(manage_roles=True)
     @app_commands.choices(
         liste=[
-            app_commands.Choice(
-                name="Führungsebenen-Liste", value="fuehrungsebene"
-            ),
-            app_commands.Choice(name="HighTeam-Liste", value="highteam"),
             app_commands.Choice(name="LowTeam-Liste", value="lowteam"),
+            app_commands.Choice(name="HighTeam-Liste", value="highteam"),
+            app_commands.Choice(name="Leitungsebenen-Liste", value="leitungsebene"),
+            app_commands.Choice(name="Führungsebenen-Liste", value="fuehrungsebene"),
         ]
     )
     async def add_roles(
