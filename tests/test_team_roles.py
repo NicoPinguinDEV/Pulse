@@ -16,10 +16,10 @@ class CurrentTeamRoleTests(unittest.TestCase):
         self.assertEqual(
             [(key, label, len(names)) for key, label, names in TEAM_ROLE_GROUPS],
             [
-                ("lowteam", "LowTeam", 9),
-                ("highteam", "HighTeam", 7),
-                ("leitungsebene", "Leitungsebene", 4),
                 ("fuehrungsebene", "Führungsebene", 4),
+                ("leitungsebene", "Leitungsebene", 4),
+                ("highteam", "HighTeam", 7),
+                ("lowteam", "LowTeam", 9),
             ],
         )
         self.assertEqual(len(TEAM_ROLE_ORDER), 24)
