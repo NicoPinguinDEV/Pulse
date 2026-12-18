@@ -6,10 +6,26 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from cogs.teamliste import (TeamlisteCog, add_role_to_db, get_roles_by_category, reconcile_team_role_categories)
+from cogs.teamliste import (
+    TEAMLIST_CATEGORIES,
+    TEAMLIST_LAYOUT_VERSION,
+    TeamlisteCog,
+    add_role_to_db,
+    get_roles_by_category,
+    reconcile_team_role_categories,
+)
 
 
 class TeamlistRoleConfigurationTests(unittest.TestCase):
+    def test_teamlist_categories_are_ordered_from_leadership_to_low_team(self):
+        self.assertEqual(
+            [category for category, _title in TEAMLIST_CATEGORIES],
+            ["fuehrungsebene", "leitungsebene", "highteam", "lowteam"],
+        )
+        # Bump this whenever existing Discord list messages must be recreated
+        # to apply a changed top-to-bottom message order.
+        self.assertEqual(TEAMLIST_LAYOUT_VERSION, 3)
+
     def test_explicitly_configured_custom_role_is_not_hidden_by_rank_name_filter(self):
         role = SimpleNamespace(
             id=42001,
