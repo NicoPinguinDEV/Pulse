@@ -55,16 +55,16 @@ class Pages(Base):
         self.assertEqual(
             [(number, label) for number, label, _ in site.TEAM_LEVELS],
             [
-                ("01", "LowTeam"),
-                ("02", "HighTeam"),
-                ("03", "Leitungsebene"),
-                ("04", "Führungsebene"),
+                ("01", "Führungsebene"),
+                ("02", "Leitungsebene"),
+                ("03", "HighTeam"),
+                ("04", "LowTeam"),
             ],
         )
-        self.assertEqual(site._team_level({"role_label": "》BORP メ Founder"}), ("04", "Führungsebene"))
-        self.assertEqual(site._team_level({"role_label": "》BORP メ Stv.-Management"}), ("02", "HighTeam"))
-        self.assertEqual(site._team_level({"role_label": "》BORP メ Projektleitung"}), ("03", "Leitungsebene"))
-        self.assertEqual(site._team_level({"role_label": "》BORP メ Test Supporter"}), ("01", "LowTeam"))
+        self.assertEqual(site._team_level({"role_label": "》BORP メ Founder"}), ("01", "Führungsebene"))
+        self.assertEqual(site._team_level({"role_label": "》BORP メ Stv.-Management"}), ("03", "HighTeam"))
+        self.assertEqual(site._team_level({"role_label": "》BORP メ Projektleitung"}), ("02", "Leitungsebene"))
+        self.assertEqual(site._team_level({"role_label": "》BORP メ Test Supporter"}), ("04", "LowTeam"))
         self.assertEqual(site._team_level({"role_label": "》BORP メ Inhaber"}), ("99", "Weitere Teamfunktionen"))
 
     def test_dashboard_head_never_uses_tailwind_play_cdn(self):
