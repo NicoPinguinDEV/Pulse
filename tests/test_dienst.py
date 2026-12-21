@@ -90,6 +90,53 @@ class DutyTests(unittest.TestCase):
         self.assertEqual(sorted(c.custom_id for c in view.children),
                          ["pulse_dienst:break", "pulse_dienst:end", "pulse_dienst:resume", "pulse_dienst:start"])
 
+    def test_panel_embed_uses_pulse_branding_and_semantic_colour(self):
+        import pulse_embed_design
+        from cogs import dienst
+        brand = pulse_embed_design.normalize_branding({})
+        with patch.object(pulse_embed_design, "branding", return_value=brand):
+            embed = dienst.panel_embed("BOCHUM RP")
+        self.assertEqual(embed.colour.value, pulse_embed_design.color_int("brand", brand))
+        self.assertEqual(embed.author.name, "BOCHUM RP · TEAMOPERATIONS")
+        self.assertIn("© BOCHUM RP | V1", embed.footer.text)
+        self.assertIn("DIENST-PANEL", embed.footer.text)
+        self.assertIn("Voice-Support-Bereitschaft", embed.description)
+
+    def test_panel_is_published_as_modern_card_without_changing_persistent_ids(self):
+        import discord
+        import pulse_embed_design
+        from cogs import dienst
+        from pulse_discord_style import send_styled
+
+        class Channel:
+            def __init__(self):
+                self.sent = []
+            async def send(self, **kwargs):
+                self.sent.append(kwargs)
+                return SimpleNamespace(id=123)
+
+        channel = Channel()
+        brand = pulse_embed_design.normalize_branding({"style": "modern"})
+        async def publish():
+            with patch.object(pulse_embed_design, "branding", return_value=brand):
+                await send_styled(
+                    channel,
+                    embed=dienst.panel_embed("BOCHUM RP"),
+                    view=dienst.DutyPanelView(),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+        asyncio.run(publish())
+        sent = channel.sent[0]
+        self.assertNotIn("embed", sent)
+        self.assertIsInstance(sent["view"], discord.ui.LayoutView)
+        ids = sorted(
+            item.custom_id for item in sent["view"].walk_children()
+            if isinstance(item, discord.ui.Button) and item.custom_id
+        )
+        self.assertEqual(ids, [
+            "pulse_dienst:break", "pulse_dienst:end",
+            "pulse_dienst:resume", "pulse_dienst:start",
+        ])
     def test_english_locale_translates_shift_actions_and_status(self):
         from cogs import dienst
         member = interaction()
