@@ -57,7 +57,6 @@ class PanelTests(unittest.TestCase):
         from unittest.mock import AsyncMock
 
         pulse_db.set_setting("duty_panel", {"channel_id": 555, "message_id": 1})
-        previous = FakeChannel().sent
         old_message = SimpleNamespace(id=1)
         self.channel.messages[1] = old_message
         replacement = SimpleNamespace(id=777)
