@@ -15,7 +15,8 @@ Willkommen in der technischen Dokumentation von Pulse. Diese Seite ist der zentr
 | Serverinstallation und Deployment | [VPS_DEPLOYMENT.md](../VPS_DEPLOYMENT.md) |
 | Sicherheitskonzept und Schutzmaßnahmen | [SECURITY_HARDENING.md](SECURITY_HARDENING.md) |
 | GitHub-CI und Merge-/Deployment-Gates | [GITHUB_QUALITY_GATES.md](GITHUB_QUALITY_GATES.md) |
-| Release-, Versions- und Changelog-Prozess | [GITHUB_RELEASE_PROCESS.md](GITHUB_RELEASE_PROCESS.md) |\n| Release-, Versions- und Changelog-Prozess | [GITHUB_RELEASE_PROCESS.md](GITHUB_RELEASE_PROCESS.md) |
+| Release-, Versions- und Changelog-Prozess | [GITHUB_RELEASE_PROCESS.md](GITHUB_RELEASE_PROCESS.md) |
+| Release-, Versions- und Changelog-Prozess | [GITHUB_RELEASE_PROCESS.md](GITHUB_RELEASE_PROCESS.md) |
 
 ## 1. Produkt und Funktionen
 
@@ -56,7 +57,12 @@ Willkommen in der technischen Dokumentation von Pulse. Diese Seite ist der zentr
 - [Security-Dokumente](security/) – ergänzende Sicherheitsunterlagen.
 - [Audit-Berichte](audits/) – technische Prüfberichte und Befunde.
 
-## 5. GitHub-Projektverwaltung und Releases\n\n- [Release- und Versionsprozess](GITHUB_RELEASE_PROCESS.md) – Conventional PR-Titel, Labels, automatische Issue-Zuordnung, Meilensteine und Draft-Releases.\n- [Quality Gates](GITHUB_QUALITY_GATES.md) – verpflichtende CI-Prüfungen und Grenzen der aktuellen Ruleset-Konfiguration.\n\n## 6. Planung und Weiterentwicklung
+## 5. GitHub-Projektverwaltung und Releases
+
+- [Release- und Versionsprozess](GITHUB_RELEASE_PROCESS.md) – Conventional PR-Titel, Labels, automatische Issue-Zuordnung, Meilensteine und Draft-Releases.
+- [Quality Gates](GITHUB_QUALITY_GATES.md) – verpflichtende CI-Prüfungen und Grenzen der aktuellen Ruleset-Konfiguration.
+
+## 6. Planung und Weiterentwicklung
 
 - [Roadmap 2.0](PULSE_ROADMAP_2_0.md) – strategische Entwicklungsplanung.
 - [Roadmap 3.0](PULSE_ROADMAP_3_0.md) – Vorschlag und priorisiertes Backlog; nicht als bereits implementierter Funktionsumfang zu verstehen.
