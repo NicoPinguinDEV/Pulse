@@ -135,6 +135,7 @@ Jede Welle wird in kleine PRs aufgeteilt. Die Reihenfolge darf angepasst werden,
 - [x] Audit wird in der CI-Workflow-Zusammenfassung veröffentlicht.
 - [x] Gemeinsame Status-, Ereignis-, Audit- und Kennzahlen-Builder ergänzt.
 - [x] Dienst-Panel als erste Pilotmigration auf Pulse-Branding und Components V2 umgestellt; vier persistente `custom_id`-Werte unverändert getestet.
+- [x] Das öffentliche Flaggenquiz sendet seine Quiz-Karte über `send_styled()`; `quiz_hint`, `quiz_skip` und die globale persistente View-Registrierung bleiben unverändert.
 - [ ] CI-Inventar auswerten und verbleibende Legacy-Aufrufe den Migrationswellen zuordnen.
 - [ ] Migrationswellen 1–7 schrittweise umsetzen.
 - [ ] Gesamtaudit wiederholen; verbleibende Ausnahmen dokumentieren.
