@@ -81,6 +81,24 @@ def layout_from_embed(embed: discord.Embed, *, content: str | None = "", view=No
     return layout_from_spec(spec, mention_line=truncate(content or "", 1000), action_rows=rows)
 
 
+def layout_from_embeds(embeds) -> ui.LayoutView:
+    """Combine up to ten existing embeds into one Components V2 message without changing their order."""
+    items = list(embeds or ())
+    if not 1 <= len(items) <= 10:
+        raise ValueError("Eine Discord-Nachricht muss zwischen 1 und 10 Karten enthalten.")
+    layout = ui.LayoutView(timeout=None)
+    for embed in items:
+        if not isinstance(embed, discord.Embed):
+            raise TypeError("Alle Einträge müssen discord.Embed-Objekte sein.")
+        single = layout_from_embed(embed)
+        for child in list(single.children):
+            # A component can belong to only one LayoutView. Detach the container before re-parenting it.
+            child._view = None
+            child._parent = None
+            layout.add_item(child)
+    return layout
+
+
 def text_layout(text: str) -> ui.LayoutView:
     layout = ui.LayoutView(timeout=None)
     layout.add_item(ui.Container(ui.TextDisplay(truncate(text, 3900))))
@@ -189,6 +207,27 @@ async def send_styled(destination, *, content: str | None = None, embed: discord
         # former plain-text content pinged, never the embed text.
         extra["allowed_mentions"] = mentions_from_content(content)
     return await destination.send(view=layout or layout_from_embed(embed, content=content, view=view), **extra)
+
+
+async def send_styled_many(destination, *, embeds, allowed_mentions=None, modern: bool | None = None):
+    """Send up to ten embeds as one batch, using one modern container per card when enabled.
+
+    Classic mode keeps Discord's original multi-embed payload. Modern mode preserves the
+    same message count, card order and explicit AllowedMentions policy.
+    """
+    items = list(embeds or ())
+    if not items:
+        return None
+    if len(items) > 10:
+        raise ValueError("Discord erlaubt höchstens 10 Embeds pro Nachricht.")
+    use_modern = is_modern() if modern is None else modern
+    mentions = allowed_mentions if allowed_mentions is not None else discord.AllowedMentions.none()
+    if not use_modern:
+        return await destination.send(embeds=items, allowed_mentions=mentions)
+    return await destination.send(
+        view=layout_from_embeds(items),
+        allowed_mentions=mentions,
+    )
 
 
 def mentions_from_content(content: str | None) -> discord.AllowedMentions:
