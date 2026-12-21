@@ -48,7 +48,7 @@ class GitHubQualityGateContractTests(unittest.TestCase):
 
     def test_gitleaks_does_not_require_pr_write_permissions(self):
         workflow = read(".github/workflows/python-syntax.yml")
-        secret_job = workflow.split("  secret-scan:", 1)[1].split("\\n\\n  dependency-audit:", 1)[0]
+        secret_job = workflow.split("  secret-scan:", 1)[1].split("\n\n  dependency-audit:", 1)[0]
         self.assertIn('GITLEAKS_ENABLE_COMMENTS: "false"', secret_job)
         self.assertIn("      contents: read", secret_job)
         self.assertNotIn("pull-requests: write", secret_job)
