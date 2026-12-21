@@ -1,0 +1,137 @@
+[
+  {
+    "name": "type:feature",
+    "color": "0e8a16",
+    "description": "Neue Funktion oder fachliche Erweiterung; erscheint unter Neue Funktionen in Release Notes."
+  },
+  {
+    "name": "type:bug",
+    "color": "d73a4a",
+    "description": "Fehlerbehebung; erscheint unter Fehlerbehebungen in Release Notes."
+  },
+  {
+    "name": "type:security",
+    "color": "b60205",
+    "description": "Sicherheitsrelevante Änderung oder Härtung."
+  },
+  {
+    "name": "type:performance",
+    "color": "1d76db",
+    "description": "Performance- und Skalierungsverbesserung."
+  },
+  {
+    "name": "type:maintenance",
+    "color": "5319e7",
+    "description": "Wartung, Refactoring oder interne technische Verbesserung."
+  },
+  {
+    "name": "type:documentation",
+    "color": "0075ca",
+    "description": "Dokumentationsänderung."
+  },
+  {
+    "name": "type:testing",
+    "color": "c5def5",
+    "description": "Testabdeckung, Regressionstests und Qualitätssicherung."
+  },
+  {
+    "name": "area:discord",
+    "color": "5865f2",
+    "description": "Discord-Bot, Commands, Events und Serverintegrationen."
+  },
+  {
+    "name": "area:dashboard",
+    "color": "6f42c1",
+    "description": "FastAPI-Webserver, Dashboard und Weboberflächen."
+  },
+  {
+    "name": "area:team",
+    "color": "0052cc",
+    "description": "Teamverwaltung, Personalprozesse, Schichten und Activity Checks."
+  },
+  {
+    "name": "area:recruiting",
+    "color": "ff9f1c",
+    "description": "Bewerbungen, Recruiting und Interviews."
+  },
+  {
+    "name": "area:support",
+    "color": "0e8a16",
+    "description": "Tickets, Voice-Support und Supportprozesse."
+  },
+  {
+    "name": "area:security",
+    "color": "b60205",
+    "description": "Moderation, Berechtigungen und Serversicherheit."
+  },
+  {
+    "name": "area:collaboration",
+    "color": "0366d6",
+    "description": "Aufgaben, Schulungen, Kalender, Wiki und Zusammenarbeit."
+  },
+  {
+    "name": "area:automation",
+    "color": "5319e7",
+    "description": "Workflows, Analytics und Pulse Intelligence."
+  },
+  {
+    "name": "area:operations",
+    "color": "1d76db",
+    "description": "Deployment, Docker, VPS, Monitoring und Datenbetrieb."
+  },
+  {
+    "name": "area:documentation",
+    "color": "0075ca",
+    "description": "README, technische Dokumentation und Projektkommunikation."
+  },
+  {
+    "name": "priority:critical",
+    "color": "8b0000",
+    "description": "Kritischer Fehler mit unmittelbarer Auswirkung; wird nach Prüfung vergeben."
+  },
+  {
+    "name": "priority:high",
+    "color": "d93f0b",
+    "description": "Hohe Priorität; wird nach Prüfung vergeben."
+  },
+  {
+    "name": "priority:normal",
+    "color": "fbca04",
+    "description": "Normale Priorität; wird nach Prüfung vergeben."
+  },
+  {
+    "name": "priority:low",
+    "color": "c2e0c6",
+    "description": "Niedrige Priorität; wird nach Prüfung vergeben."
+  },
+  {
+    "name": "status:needs-triage",
+    "color": "f9d0c4",
+    "description": "Neue Meldung, die noch fachlich eingeordnet werden muss."
+  },
+  {
+    "name": "status:blocked",
+    "color": "5319e7",
+    "description": "Bearbeitung hängt von einer externen Entscheidung oder Abhängigkeit ab."
+  },
+  {
+    "name": "size:small",
+    "color": "c2e0c6",
+    "description": "Kleiner Pull Request mit geringem Änderungsumfang."
+  },
+  {
+    "name": "size:medium",
+    "color": "fbca04",
+    "description": "Mittlerer Pull Request."
+  },
+  {
+    "name": "size:large",
+    "color": "d93f0b",
+    "description": "Großer Pull Request; besonders sorgfältig prüfen."
+  },
+  {
+    "name": "skip-changelog",
+    "color": "eeeeee",
+    "description": "Pull Request soll nicht in automatisch generierten Release Notes erscheinen."
+  }
+]

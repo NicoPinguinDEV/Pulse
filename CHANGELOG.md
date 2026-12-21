@@ -1,5 +1,7 @@
 # Pulse TeamOS – Änderungsprotokoll
 
+> **Release-Übersicht:** Veröffentlichte Versionen und automatisch kategorisierte Release Notes findest du unter [GitHub Releases](https://github.com/NicoPinguinDEV/Pulse/releases). Der Workflow **Pulse Release** erstellt nach erfolgreicher Main-CI einen überprüfbaren Draft mit automatisch generierten Notizen aus den Labels der gemergten Pull Requests. Dieser Eintrag ersetzt nicht das nachfolgende, ausführliche technische Änderungsprotokoll.
+
 ## Befehls-Hilfe: Rechte verschachtelter Slash-Commands (21.11.2026)
 
 - Die Befehls-Hilfe wertet Rechte anhand des tatsächlichen Unterbefehls aus, statt bei gewöhnlichen Gruppen-Unterbefehlen versehentlich den Gruppennamen als Rechteschlüssel zu verwenden.

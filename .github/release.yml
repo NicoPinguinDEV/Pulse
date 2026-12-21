@@ -7,19 +7,30 @@ changelog:
   categories:
     - title: Sicherheitsupdates
       labels:
-        - security
+        - type:security
     - title: Neue Funktionen
       labels:
-        - feature
+        - type:feature
         - enhancement
+        - feature
     - title: Fehlerbehebungen
       labels:
+        - type:bug
         - bug
         - bugfix
+    - title: Performance und Skalierung
+      labels:
+        - type:performance
+    - title: Dokumentation
+      labels:
+        - type:documentation
+        - documentation
     - title: Wartung und Abhängigkeiten
       labels:
+        - type:maintenance
         - dependencies
-        - maintenance
+        - github_actions
+        - python
     - title: Weitere Änderungen
       labels:
         - "*"
