@@ -181,6 +181,6 @@ Die GitHub-Verbindung kann das Ruleset lesen, bietet aber keine Schreiboperation
 
 ### CI/CD-Verifikation
 
-Der Deployment-Workflow prüft beide erfolgreichen Push-Workflows auf exakt derselben vollständigen Commit-SHA und bewertet zusätzlich ihre Pflichtjobs. Fehlende, unvollständige, fehlgeschlagene oder unerwartet übersprungene Jobs blockieren das Deployment. Die Workflows verwenden minimale `GITHUB_TOKEN`-Berechtigungen; externe GitHub Actions sind auf vollständige Commit-SHAs gepinnt.
+Der Deployment-Workflow prüft beide erfolgreichen Push-Workflows auf exakt derselben vollständigen Commit-SHA und bewertet zusätzlich ihre Pflichtjobs. Fehlende, unvollständige, fehlgeschlagene oder unerwartet übersprungene Jobs blockieren das Deployment. Die Workflows verwenden minimale `GITHUB_TOKEN`-Berechtigungen; der Gitleaks-Job hat nur `contents: read` und deaktiviert PR-Kommentare (`GITLEAKS_ENABLE_COMMENTS=false`), damit Fork-PRs keine Schreibrechte benötigen. Ein Secret-Fund lässt den Scan-Job weiterhin fehlschlagen. Externe GitHub Actions sind auf vollständige Commit-SHAs gepinnt.
 
 Die vollständige Konfiguration, die Job-Ausnahmen und die dokumentierten Gitleaks-Läufe stehen in [GITHUB_QUALITY_GATES.md](GITHUB_QUALITY_GATES.md).
