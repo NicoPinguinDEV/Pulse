@@ -23,6 +23,16 @@ PULSE_EMH_SERVER_NAME=Bochum RP
 
 Der Bot benötigt im Zielkanal die Berechtigungen „Kanal ansehen“, „Nachrichten senden“, „Links einbetten“ und „Nachrichten verwalten“ (zum Bearbeiten der eigenen Dashboard-Nachricht).
 
+
+## Darstellung in Discord
+
+Das Dashboard nutzt Pulse's zentrales Discord-Designsystem (`pulse_embed_design.py` und `pulse_discord_style.py`):
+- Im Stil **Modern** wird es als Components-V2-Karte mit Pulse-Branding, Bot-Avatar, klar getrennten Informationsbereichen und Spieler-Auslastungsbalken angezeigt.
+- Im Stil **Classic** bleibt es ein gebrandetes Embed mit derselben Informationsstruktur.
+- Farben und Footer folgen der Konfiguration unter **Verwaltung → Discord-Auftritt → Embed-Design**.
+- Der Roblox-Beitrittsbutton bleibt in beiden Darstellungsarten erhalten.
+- Wenn der Administrator den Nachrichten-Stil ändert, ersetzt Pulse die bestehende Dashboard-Nachricht einmalig und speichert die neue Nachrichten-ID. Anschließend wird wieder dieselbe Nachricht aktualisiert.
+
 ## Datenquelle und Grenzen
 
 Die Implementierung nutzt `https://api.emergency-hamburg.com/public/servers`. Das ist eine in Community-Projekten verwendete, nicht offiziell dokumentierte öffentliche Schnittstelle. Ein veröffentlichter Wrapper liefert die Serverliste als Array; seine zusätzliche getTop-Funktion begrenzt lediglich sortierte Top-Ergebnisse auf maximal 100. Eine feste Obergrenze für die vollständige /servers-Antwort ist aus diesem Wrapper allein nicht ableitbar. Pulse fragt deshalb konservativ nur alle 10 Minuten ab.
