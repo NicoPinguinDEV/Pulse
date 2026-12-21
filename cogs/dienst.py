@@ -13,6 +13,8 @@ from discord import app_commands
 from discord.ext import commands
 
 import pulse_db
+from pulse_embed_design import color as _pulse_color, footer_text as _brand_footer_text
+from pulse_discord_style import send_styled
 from pulse_interactions import PulseView
 
 PANEL_SETTING = "duty_panel"  # {"channel_id": …, "message_id": …} – also shown in the panel overview (BOT-14)
@@ -206,14 +208,22 @@ class DutyPanelView(PulseView):
 
 
 def panel_embed(guild_name: str = "") -> discord.Embed:
+    """Brand-consistent shift-control card; interaction IDs remain in DutyPanelView."""
     embed = discord.Embed(
-        title="⏱ Dienst",
-        description=("Starte, pausiere und beende deine Schicht direkt hier – genau wie im Dashboard.\n"
-                     "Die Zeit wird gleich gezählt, die Voice-Support-Bereitschaft folgt automatisch.\n\n"
-                     "Deinen Stand siehst du mit `/dienst status`."),
-        color=discord.Color.from_rgb(91, 92, 240),
+        title="⏱ DIENSTVERWALTUNG",
+        description=(
+            "**Deine Schicht – direkt in Discord**\n"
+            "Starte, pausiere oder beende deine Arbeitszeit mit den Schaltflächen unter dieser Karte.\n\n"
+            "**Schichtsteuerung**\n"
+            "Startet die Erfassung, setzt Pausen und Fortsetzungen korrekt zusammen und beendet die Schicht mit der gewohnten Zeitgutschrift.\n\n"
+            "**Synchronisierung**\n"
+            "Die Schichtdaten entsprechen dem TeamOS-Dashboard. Die Voice-Support-Bereitschaft wird nach einer erfolgreichen Aktion automatisch abgeglichen.\n\n"
+            "Deinen persönlichen Stand kannst du jederzeit mit `/dienst status` abrufen."
+        ),
+        color=_pulse_color("brand"),
     )
-    embed.set_footer(text=f"Pulse TeamOS{' · ' + guild_name if guild_name else ''}")
+    embed.set_author(name="BOCHUM RP · TEAMOPERATIONS")
+    embed.set_footer(text=_brand_footer_text(f"DIENST-PANEL{(' · ' + guild_name) if guild_name else ''}"))
     return embed
 
 
@@ -261,7 +271,12 @@ class Dienst(commands.GroupCog, group_name="dienst", group_description="Eigene S
             await interaction.response.send_message(_t(interaction, "duty_panel_admin_only"), ephemeral=True)
             return
         try:
-            message = await interaction.channel.send(embed=panel_embed(interaction.guild.name), view=DutyPanelView())
+            message = await send_styled(
+                interaction.channel,
+                embed=panel_embed(interaction.guild.name),
+                view=DutyPanelView(),
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
         except discord.HTTPException as exc:
             await interaction.response.send_message(_t(interaction, "duty_panel_send_error", error_type=type(exc).__name__), ephemeral=True)
             return
