@@ -73,7 +73,7 @@ Workflow: `.github/workflows/pull-request-quality.yml`
 
 Der Job-Check heißt **`PR-Titelkonvention, Syntax und automatische Einordnung`**. Er verlangt Conventional-Commit-Titel, ergänzt Typ-/Bereichs-/Größenlabels anhand von Titel und Dateien und prüft geänderte `.mjs`-Dateien mit `node --check`, ohne sie auszuführen.
 
-Der Workflow verwendet `pull_request_target` nur für vertrauenswürdige Metadatenautomation. Er checkt ausschließlich den Basisbranch aus, liest PR-Dateien über die GitHub-API und führt keinen PR-Code aus. Die Berechtigungen beschränken sich auf `contents: read`, `issues: write` und `pull-requests: write`.
+Der Workflow verwendet das weniger privilegierte `pull_request`-Ereignis. Er checkt ausschließlich den vertrauenswürdigen Basisbranch aus, lädt geänderte `.mjs`-Dateien anhand der unveränderlichen PR-Head-SHA nur als Rohdaten von GitHub und führt darauf ausschließlich `node --check` aus. Kein PR-Code wird ausgeführt. Label-Synchronisierung und Labeländerungen werden nur mit schreibberechtigtem Token versucht; bei Fork-/Dependabot-PRs werden sie nachvollziehbar übersprungen, während Titel- und Syntaxprüfung weiterlaufen.
 
 ### 3.4 Automatische Issue-Einordnung
 
