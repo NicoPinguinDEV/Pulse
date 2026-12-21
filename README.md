@@ -153,6 +153,7 @@ Der Dokumentationsordner enthält Architekturunterlagen, Betriebsanleitungen, Si
 | Mobiles Dashboard | [Mobile Dashboard](docs/MOBILE_DASHBOARD.md) |
 | Funktionsdetails | [Funktionskatalog](docs/FUNKTIONEN.md) |
 | Einheitliche Projektbereiche | [Projektbereiche](docs/PROJEKTBEREICHE.md) |
+| GitHub-Profil und Topics | [Repository-Profil](docs/REPOSITORY_PROFIL.md) |
 | Strategische Planung | [Roadmap 2.0](docs/PULSE_ROADMAP_2_0.md) |
 | Feature-Inventar | [Feature-Audit](docs/PULSE_FEATURE_AUDIT_177.md) |
 
