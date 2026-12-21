@@ -2,7 +2,7 @@ import asyncio
 import time
 
 import discord
-from pulse_discord_style import send_styled
+from pulse_discord_style import send_styled, send_styled_many
 from pulse_embed_design import color as _pulse_color
 from discord.ext import commands
 
@@ -117,7 +117,11 @@ class AdvancedLogs(commands.Cog):
                     if len(batch) == 1:
                         await send_styled(channel, embed=batch[0])
                     else:
-                        await channel.send(embeds=batch, allowed_mentions=discord.AllowedMentions.none())
+                        await send_styled_many(
+                            channel,
+                            embeds=batch,
+                            allowed_mentions=discord.AllowedMentions.none(),
+                        )
                 except discord.HTTPException as exc:
                     if getattr(exc, "status", None) == 429:
                         self.buffer.push_front(channel.id, batch)
