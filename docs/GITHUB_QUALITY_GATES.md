@@ -73,7 +73,7 @@ Workflow: `.github/workflows/pull-request-quality.yml`
 
 Der Job-Check heißt **`PR-Titelkonvention, Syntax und automatische Einordnung`**. Er verlangt Conventional-Commit-Titel, ergänzt Typ-/Bereichs-/Größenlabels anhand von Titel und Dateien und prüft geänderte `.mjs`-Dateien mit `node --check`, ohne sie auszuführen.
 
-Der Workflow verwendet `pull_request_target` nur für vertrauenswürdige Metadatenautomation. Er checkt ausschließlich den Basisbranch aus, liest PR-Dateien über die GitHub-API und führt keinen PR-Code aus. Die Berechtigungen beschränken sich auf `contents: read`, `issues: write` und `pull-requests: write`.
+Der Workflow verwendet das weniger privilegierte `pull_request`-Ereignis. Er checkt ausschließlich den vertrauenswürdigen Basisbranch aus, lädt geänderte `.mjs`-Dateien anhand der unveränderlichen PR-Head-SHA nur als Rohdaten von GitHub und führt darauf ausschließlich `node --check` aus. Kein PR-Code wird ausgeführt. Label-Synchronisierung und Labeländerungen werden nur mit schreibberechtigtem Token versucht; bei Fork-/Dependabot-PRs werden sie nachvollziehbar übersprungen, während Titel- und Syntaxprüfung weiterlaufen.
 
 ### 3.4 Automatische Issue-Einordnung
 
@@ -127,7 +127,7 @@ Der VPS-Prüfer `scripts/verify_github_ci.py` wiederholt diese Prüfung unabhän
 - Der Gitleaks-Job erhält nur `contents: read`. PR-Kommentare sind mit `GITLEAKS_ENABLE_COMMENTS=false` deaktiviert, damit Fork-PRs keine Schreibrechte benötigen. Der Scanner-Fehler selbst bleibt ein fehlgeschlagener Pflichtjob.
 - Deploy und Bootstrap erhalten `actions: read` und `contents: read`; VPS-Zugriff erfolgt über die vorgesehenen Environment-Secrets und SSH.
 - Externe Actions in den geprüften Workflows sind auf vollständige 40-stellige Commit-SHAs gepinnt; es wurde kein beweglicher Action-Tag gefunden.
-- Die Anwendungs- und Security-CI nutzen `pull_request`. Ausschließlich der Metadatenworkflow `Pulse Pull Request Quality` nutzt `pull_request_target`; er checkt nur den Basisbranch aus und führt keinen PR-Code aus.
+- Die Anwendungs-, Security- und PR-Metadaten-CI nutzen `pull_request`. Der PR-Metadatenworkflow checkt ausschließlich den vertrauenswürdigen Basisbranch aus; geänderte Dateien werden als Daten gelesen und nur syntaktisch geprüft, niemals ausgeführt.
 - Job-Limits begrenzen Laufzeiten. Der Lock-Audit und der VPS-Deploy haben 30 Minuten Laufzeitlimit.
 
 ## 7. Letzter erfolgreicher Qualitätsnachweis
