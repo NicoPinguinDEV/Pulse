@@ -53,6 +53,27 @@ class PanelTests(unittest.TestCase):
         checked = {i["key"]: i["state"] for i in asyncio.run(pp.check(self.guild, items))}
         self.assertEqual(checked, {"a": "not_set_up", "b": "missing_channel", "c": "missing_message", "d": "ok"})
 
+    def test_duty_panel_republish_uses_styled_upsert_and_persists_replacement_id(self):
+        from unittest.mock import AsyncMock
+
+        pulse_db.set_setting("duty_panel", {"channel_id": 555, "message_id": 1})
+        old_message = SimpleNamespace(id=1)
+        self.channel.messages[1] = old_message
+        replacement = SimpleNamespace(id=777)
+        with patch.object(pp, "upsert_styled", AsyncMock(return_value=replacement)) as upsert:
+            text = asyncio.run(pp.republish(SimpleNamespace(cogs={}), self.guild, "duty"))
+
+        self.assertEqual(text, "Dienst-Panel wurde aktualisiert.")
+        upsert.assert_awaited_once()
+        args = upsert.await_args.args
+        kwargs = upsert.await_args.kwargs
+        self.assertIs(args[0], self.channel)
+        self.assertIs(args[1], old_message)
+        self.assertIsInstance(kwargs["embed"], discord.Embed)
+        self.assertFalse(kwargs["allowed_mentions"].users)
+        self.assertFalse(kwargs["allowed_mentions"].roles)
+        self.assertEqual(pulse_db.get_setting("duty_panel")["message_id"], 777)
+
     def test_duty_panel_republish(self):
         pulse_db.set_setting("duty_panel", {"channel_id": 555, "message_id": 1})
         text = asyncio.run(pp.republish(SimpleNamespace(cogs={}), self.guild, "duty"))
