@@ -21,7 +21,7 @@ Ruleset **Pulse – main absichern**, ID `27350563`:
 | Non-Fast-Forward / Force-Push verboten | Ja |
 | Bypass-Akteure | Keine |
 | Administrator-Bypass | `current_user_can_bypass: never` |
-| Required Status Checks | **Leer (`[]`) – Merge-Sperre unvollständig** |
+| Required Status Checks | **Leer (`[]`)** |
 | Strict Status Checks | Aus |
 | Erforderliche Approvals | 0 |
 | Review-Thread-Auflösung | Aus |
@@ -54,48 +54,87 @@ Der Job `Required CI gate (merge + deploy)` hat `if: always()` und wartet auf:
 - Secret-Scan (Gitleaks).
 - Dependency-Audit gegen `requirements.lock`.
 - Ruff-Lint, Python-Syntax und Feature-/Regressionstests.
+- Regressionstests mit der Python-Version des Produktionsimages.
+- E2E-Pfadfilter.
+- Docker-Image-Build und Read-only-Container-Test.
+- Docker-Compose-Integration.
+
+Der Gate schlägt fehl, sobald ein Pflichtjob fehlt oder nicht `success` zurückgibt. Der E2E-Test darf nur dann `skipped` sein, wenn der erfolgreiche Pfadfilter `e2e=false` ausgegeben hat. Der optionale Schichthistorie-Benchmark läuft nur bei manuellem Start oder auf dem vorgesehenen Feature-Branch; nur dort ist ein Skip außerhalb des Pflichtumfangs.
 
 ### 3.2 `Pulse Sicherheit & Abdeckung`
 
 Workflow: `.github/workflows/security.yml`
 
-Der Job `Required security gate (merge + deploy)` bewertet den Lockfile-Audit und die vollständige Testabdeckung. Beide stabilen Gate-Namen müssen im Ruleset verlangt werden, damit ein fehlender oder fehlgeschlagener Pflichtlauf das Mergen verhindert.
+Der Job `Required security gate (merge + deploy)` akzeptiert ausschließlich einen erfolgreichen `Lock-Datei (Hashes) + pip-audit`-Job. Dieser prüft die hash-geprüfte Runtime-Lockdatei, bekannte Dependency-Schwachstellen und die Tests mit Coverage.
 
 ### 3.3 `Pulse Pull Request Quality`
 
 Workflow: `.github/workflows/pull-request-quality.yml`
 
-Der Check **PR-Titelkonvention, Syntax und automatische Einordnung**:
+Der Job-Check heißt **`PR-Titelkonvention, Syntax und automatische Einordnung`**. Er verlangt Conventional-Commit-Titel, ergänzt Typ-/Bereichs-/Größenlabels anhand von Titel und Dateien und prüft geänderte `.mjs`-Dateien mit `node --check`, ohne sie auszuführen.
 
-- erzwingt Conventional-Commit-PR-Titel, die auch als Release-Notiz-Überschriften verwendbar sind;
-- ordnet Typ-, Bereichs- und Größenlabels anhand von Titel und geänderten Dateien zu;
-- prüft geänderte `.mjs`-Dateien mit `node --check`, ohne sie auszuführen;
-- läuft für Pull Requests gegen `main`, einschließlich Fork-PRs.
-
-Die Metadatenautomation wird als `pull_request_target` aus dem vertrauenswürdigen Basisbranch ausgeführt. Sie lädt geänderte Dateien ausschließlich über die GitHub-API und führt keinen Pull-Request-Code aus.
+Der Workflow verwendet `pull_request_target` nur für vertrauenswürdige Metadatenautomation. Er checkt ausschließlich den Basisbranch aus, liest PR-Dateien über die GitHub-API und führt keinen PR-Code aus. Die Berechtigungen beschränken sich auf `contents: read`, `issues: write` und `pull-requests: write`.
 
 ### 3.4 Automatische Issue-Einordnung
 
 Workflow: `.github/workflows/repository-automation.yml`
 
 - synchronisiert Labels aus `.github/labels.json` und Meilensteine aus `.github/milestones.json`;
-- weist neue Issues nur dann dem Repository-Eigentümer zu, wenn noch kein Assignee gesetzt ist;
-- ordnet neue Issues dem Meilenstein **Backlog** zu, sofern keine Meilensteinentscheidung existiert;
-- erkennt die Auswahl aus den Issue-Formularen und ergänzt Bereichs-/Typ-Labels;
-- überschreibt keine bereits vorhandene Assignee- oder Meilensteinentscheidung.
+- ordnet neue Issues anhand ihrer Formularauswahl einem Produktbereich zu und ergänzt Typ-/`status:needs-triage`-Labels;
+- setzt den Repository-Eigentümer nur dann als Assignee, wenn noch niemand zugewiesen ist;
+- ordnet neue Issues dem Meilenstein **Backlog** nur dann zu, wenn noch kein Meilenstein gesetzt ist.
 
-### 3.5 Release-Veröffentlichung
+Bestehende Assignees, Meilensteinentscheidungen und manuell vergebene Prioritäten werden nicht automatisch überschrieben.
+
+### 3.5 Release- und Versionsverwaltung
 
 Workflow: `.github/workflows/publish-release.yml`
 
-Die Release-Automation läuft nur nach manueller Bestätigung auf `main`. Sie liest die einzige Versionsquelle `pulse_version.py`, verweigert doppelte Tags und verlangt erfolgreiche Push-CI für exakt denselben Commit. Anschließend entsteht ein Draft-Release mit den in `.github/release.yml` definierten Kategorien.
+Der manuell bestätigte Workflow liest die einzige Versionsquelle `pulse_version.py`, prüft SemVer und doppelte Tags, verlangt erfolgreiche Main-CI für exakt denselben Commit und erstellt ein annotiertes Tag sowie einen Draft-Release mit automatisch generierten Release Notes. Der Release wird nicht automatisch veröffentlicht.
 
-## 4. Deployment-Gate
+## 4. Gitleaks
 
-Der VPS-Deployment-Workflow akzeptiert ausschließlich erfolgreiche Main-CI-Läufe für denselben Commit. Er prüft beide Workflow-Ergebnisse und verwendet den tatsächlich geprüften Commit-SHA. Ein grüner PR-Lauf ist noch keine Produktionsfreigabe; Deployment-Regeln und Freigabe bleiben maßgeblich.
+Gitleaks läuft im Job `Repository auf offengelegte Geheimnisse prüfen` mit der per Commit-SHA gepinnten Action.
 
-## 5. Verwandte Dokumentation
+- **Push:** Der Action-Log zeigt `--first-parent <before>^..<sha>`; damit wird der neue First-Parent-Bereich gescannt, nicht die gesamte Historie.
+- **Pull Request:** Der Log zeigt den PR-Commit-Bereich; bei PR #354 wurden 17 Commits gescannt.
+- **Schedule:** `actions/checkout` verwendet `fetch-depth: 0`; der Wochenlauf scannt die vollständige erreichbare Historie. Run 50808432509 zählte 3.309 Commits.
 
-- [GitHub-Release- und Versionsprozess](GITHUB_RELEASE_PROCESS.md)
-- [Repository-Struktur](REPOSITORY_STRUKTUR.md)
-- [Betriebshandbuch](BETRIEB.md)
+Der fehlgeschlagene Wochenlauf vom 21.12.2026 wurde durch einen historischen Fehlalarm in der Ignore-Datei verursacht: `9e972bfd7b27f4a19c6b9b0cd0771d5033399286:.gitleaksignore:generic-api-key:10`. Es handelt sich um den erklärenden Test-Kommentar zu einer Anfrageart, nicht um ein Secret. Die Ausnahme ist ausschließlich dieser Fingerprint; keine Regel, Datei oder Verzeichnis wird pauschal ignoriert. Der separate Fingerprint für `tests/test_privacy_requests.py` war bereits korrekt behandelt.
+
+**Nachweis der Läufe:**
+- Vollhistorischer Wochenlauf mit Fehlalarm: [50808432509](https://github.com/NicoPinguinDEV/Pulse/actions/runs/50808432509).
+- Aktueller main-Push mit erfolgreichem Gitleaks-Job: [50898887042](https://github.com/NicoPinguinDEV/Pulse/actions/runs/50898887042).
+- PR-Scan #354 mit 17 Commit-Prüfungen: [50898056031](https://github.com/NicoPinguinDEV/Pulse/actions/runs/50898056031).
+
+Der vollständige Historien-Scan ist wöchentlich aktiv. Die Korrektur des historischen Fingerprints muss nach Merge durch den nächsten Schedule bestätigt werden; Push- und PR-Diff-Scans allein sind dafür kein Ersatz.
+
+## 5. Deployment-Gate
+
+`.github/workflows/deploy-vps.yml` startet automatisch nur bei erfolgreich abgeschlossenen Push-Workflows auf `main` und nur, wenn `PULSE_AUTO_DEPLOY=true` gesetzt ist. Vor dem Deployment werden:
+
+- beide Workflow-Läufe auf dieselbe vollständige Commit-SHA geprüft,
+- die erwarteten Pflichtjobs verlangt,
+- fehlende oder unvollständige Joblisten abgewiesen,
+- nur ausdrücklich zugelassene bedingte Skips akzeptiert,
+- ein inzwischen überholter `main`-Commit abgewiesen.
+
+Der VPS-Prüfer `scripts/verify_github_ci.py` wiederholt diese Prüfung unabhängig und blockiert fehlende, alte oder nicht erfolgreiche CI-Ergebnisse. Der Deployment-Job hat ein 30-Minuten-Limit.
+
+## 6. Workflow-Berechtigungen und Supply Chain
+
+- Standardberechtigung der CI-Workflows: `contents: read`.
+- Der Gitleaks-Job erhält nur `contents: read`. PR-Kommentare sind mit `GITLEAKS_ENABLE_COMMENTS=false` deaktiviert, damit Fork-PRs keine Schreibrechte benötigen. Der Scanner-Fehler selbst bleibt ein fehlgeschlagener Pflichtjob.
+- Deploy und Bootstrap erhalten `actions: read` und `contents: read`; VPS-Zugriff erfolgt über die vorgesehenen Environment-Secrets und SSH.
+- Externe Actions in den geprüften Workflows sind auf vollständige 40-stellige Commit-SHAs gepinnt; es wurde kein beweglicher Action-Tag gefunden.
+- Die Anwendungs- und Security-CI nutzen `pull_request`. Ausschließlich der Metadatenworkflow `Pulse Pull Request Quality` nutzt `pull_request_target`; er checkt nur den Basisbranch aus und führt keinen PR-Code aus.
+- Job-Limits begrenzen Laufzeiten. Der Lock-Audit und der VPS-Deploy haben 30 Minuten Laufzeitlimit.
+
+## 7. Letzter erfolgreicher Qualitätsnachweis
+
+Main-Commit: `b20c892b67759554fdfbf1f37bc51ce8c294115d` (21.12.2026).
+
+- [Pulse Quality and Security Checks – 50898887042](https://github.com/NicoPinguinDEV/Pulse/actions/runs/50898887042): erfolgreich, einschließlich Gitleaks, Regressionstests, E2E, Docker und Required-CI-Gate.
+- [Pulse Sicherheit & Abdeckung – 50898887470](https://github.com/NicoPinguinDEV/Pulse/actions/runs/50898887470): erfolgreich, einschließlich pip-audit und Required-Security-Gate.
+
+Diese Erfolge sind ein Nachweis der CI-Ausführung. Solange die beiden Check-Namen nicht im aktiven Ruleset als Required Status Checks eingetragen sind, verhindern sie einen Merge nicht automatisch.
