@@ -25,7 +25,7 @@ Der Bot benötigt im Zielkanal die Berechtigungen „Kanal ansehen“, „Nachri
 
 ## Datenquelle und Grenzen
 
-Die Implementierung nutzt `https://api.emergency-hamburg.com/public/servers`. Das ist eine in Community-Projekten verwendete, nicht offiziell dokumentierte öffentliche Schnittstelle. Ein veröffentlichter Wrapper beschreibt eine Begrenzung auf die aktuell vorderen 100 Server und bittet um wenige Anfragen pro Minute. Pulse fragt daher nur alle 10 Minuten ab.
+Die Implementierung nutzt `https://api.emergency-hamburg.com/public/servers`. Das ist eine in Community-Projekten verwendete, nicht offiziell dokumentierte öffentliche Schnittstelle. Ein veröffentlichter Wrapper liefert die Serverliste als Array; seine zusätzliche getTop-Funktion begrenzt lediglich sortierte Top-Ergebnisse auf maximal 100. Eine feste Obergrenze für die vollständige /servers-Antwort ist aus diesem Wrapper allein nicht ableitbar. Pulse fragt deshalb konservativ nur alle 10 Minuten ab.
 
 Emergency Hamburg dokumentiert, dass nur öffentlich gelistete private Server auf der öffentlichen Liste erscheinen. Die Liste kann außerdem von Spielerzahl und Plattform-/Altersgruppen abhängig sein. Deshalb gilt:
 
