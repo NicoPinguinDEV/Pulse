@@ -75,7 +75,7 @@ class NotrufHamburgDashboardDesignTests(unittest.TestCase):
         self.assertIn("SERVER ONLINE", embed.description)
         self.assertEqual(embed.fields[0].name, "👥 LIVE-SPIELERSTAND")
         self.assertIn("46 / 50", embed.fields[0].value)
-        self.assertIn("92% Auslastung", embed.fields[0].value)
+        self.assertIn("92% AUSLASTUNG", embed.fields[0].value)
         self.assertEqual(embed.author.name, "BOCHUM RP · SERVERMONITORING")
         self.assertEqual(embed.thumbnail.url, "https://cdn.example.test/pulse-avatar.png")
         self.assertIn("© BOCHUM RP | V1", embed.footer.text)
