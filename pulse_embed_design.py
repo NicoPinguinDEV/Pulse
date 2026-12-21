@@ -275,7 +275,9 @@ def _card_fields(items, *, inline_default: bool) -> list[tuple[str, str, bool]]:
             raise ValueError("Kartenfelder müssen aus (Name, Wert) oder (Name, Wert, Inline) bestehen.")
         name, value = item[0], item[1]
         inline = bool(item[2]) if len(item) == 3 else inline_default
-        result.append((neutralize_mentions(name), neutralize_mentions(value), inline))
+        safe_name = neutralize_mentions(name if name not in (None, "") else "–")
+        safe_value = neutralize_mentions(value if value not in (None, "") else "–")
+        result.append((safe_name, safe_value, inline))
     return result
 
 
