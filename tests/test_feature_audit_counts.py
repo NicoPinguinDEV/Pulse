@@ -26,13 +26,13 @@ class AuditCountTests(unittest.TestCase):
         self.assertEqual(audit_counts.rewrite(AUDIT), AUDIT, "python tools/audit_counts.py --write ausführen")
 
     def test_headline_states_the_counted_numbers(self):
-        match = re.search(r"(?:Stand mit #99:|Branch-Stand:) \*\*(\d+) fertig / (\d+) teilweise / (\d+) offen\*\*", AUDIT)
+        match = re.search(r"(?:Stand mit #99:|Main-Stand:) \*\*(\d+) fertig / (\d+) teilweise / (\d+) offen\*\*", AUDIT)
         self.assertIsNotNone(match)
         self.assertEqual(tuple(map(int, match.groups())), (self.totals["Fertig"], self.totals["Teilweise"], self.totals["Offen"]))
 
     def test_progress_table_matches_the_rows(self):
         match = re.search(
-            r"\\| Fertig \\| (\\d+) \\|\\n\\| Teilweise \\| (\\d+) \\|\\n\\| Offen \\| (\\d+) \\|",
+            r"\| Fertig \| (\d+) \|\n\| Teilweise \| (\d+) \|\n\| Offen \| (\d+) \|",
             PROGRESS,
         )
         self.assertIsNotNone(match)
