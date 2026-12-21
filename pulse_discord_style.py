@@ -226,18 +226,32 @@ async def send_styled_many(destination, *, embeds, allowed_mentions=None, modern
     mentions = allowed_mentions if allowed_mentions is not None else discord.AllowedMentions.none()
     if not use_modern:
         return await destination.send(embeds=items, allowed_mentions=mentions)
-    rendered = [layout_text_blocks(embed_to_spec(embed)) for embed in items]
-    rendered_chars = sum(
-        len(block["main"]) + sum(len(field) for field in block["fields"]) + len(block["footer"])
-        for block in rendered
-    )
-    if rendered_chars > 4000:
-        # Keep the existing single-message grouping if Components V2's shared text limit would be exceeded.
+    raw_text_chars = 0
+    for embed in items:
+        spec = embed_to_spec(embed)
+        title = f"### {spec['title']}" if spec.get("title") else ""
+        body = str(spec.get("description") or "")
+        fields = sum(
+            len(f"**{name or chr(0x200b)}**\\n{value or '–'}")
+            for name, value, _inline in spec.get("fields", [])
+        )
+        footer = str(spec.get("footer") or "")
+        if footer or spec.get("timestamp"):
+            # Reserve enough room for the rendered timestamp and Markdown separators.
+            footer += " " * (40 if spec.get("timestamp") else 3)
+        raw_text_chars += len(title) + len(body) + fields + len(footer) + 8
+    if raw_text_chars > 4000:
+        # Check the untruncated source: layout_text_blocks() intentionally truncates descriptions.
         return await destination.send(embeds=items, allowed_mentions=mentions)
-    return await destination.send(
-        view=layout_from_embeds(items),
-        allowed_mentions=mentions,
-    )
+    try:
+        layout = layout_from_embeds(items)
+        # Keep a generous guard for Discord's message-wide component budget.
+        if sum(1 for _ in layout.walk_children()) > 40:
+            return await destination.send(embeds=items, allowed_mentions=mentions)
+    except ValueError:
+        # A modern component tree that exceeds a platform limit falls back without dropping cards.
+        return await destination.send(embeds=items, allowed_mentions=mentions)
+    return await destination.send(view=layout, allowed_mentions=mentions)
 
 
 def mentions_from_content(content: str | None) -> discord.AllowedMentions:
