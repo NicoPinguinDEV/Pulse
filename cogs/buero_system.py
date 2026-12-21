@@ -7,6 +7,7 @@ import unicodedata
 import discord
 from pulse_interactions import PulseView, defer_ephemeral, reply_ephemeral  # BOT-01: error IDs, double-click guard, timeout
 from pulse_embed_design import color as _pulse_color
+from pulse_discord_style import send_styled
 from discord import app_commands
 from discord.ext import commands
 import pulse_ids as _pulse_ids  # A-09: fixed Discord IDs live in one place
@@ -636,7 +637,8 @@ class BueroSelect(discord.ui.Select):
             target_voice_id=target_vc_id,
         )
         try:
-            ping_message = await ping_channel.send(
+            ping_message = await send_styled(
+                ping_channel,
                 content=content,
                 embed=embed,
                 view=view,
@@ -733,7 +735,8 @@ class BueroSystemCog(commands.Cog):
             (arrival_role.mention + " ") if arrival_role else ""
         ) + "🔔 **Neue Büro-Anfrage**"
         try:
-            ping_message = await ping_channel.send(
+            ping_message = await send_styled(
+                ping_channel,
                 content=content,
                 embed=embed,
                 view=view,
@@ -816,7 +819,12 @@ class BueroSystemCog(commands.Cog):
                     description=f"Willkommen im Warteraum auf **{member.guild.name}**!\nBitte wähle unten aus, in welches Büro du möchtest.",
                     color=_pulse_color("info")
                 )
-                await member.send(embed=embed, view=DMSelectView(office_channels, member.guild.id))
+                await send_styled(
+                    member,
+                    embed=embed,
+                    view=DMSelectView(office_channels, member.guild.id),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
             except discord.Forbidden:
                 print(f"⚠️ Konnte {member.display_name} keine DM senden (DMs geschlossen).")
             except discord.HTTPException as exc:
