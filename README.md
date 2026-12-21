@@ -1,5 +1,9 @@
 # Pulse TeamOS
 
+<p align="center">
+  <img src="assets/pulse-team-os-banner.jpg" alt="Pulse TeamOS – Discord-Bot, Web-Dashboard und Teamautomatisierung" width="100%">
+</p>
+
 **Ein zentraler Arbeitsplatz für Discord-Teams – vom täglichen Dienst bis zur Administration.**
 
 Pulse verbindet einen leistungsfähigen Discord-Bot mit einem webbasierten Team-Dashboard. Teamverwaltung, Recruiting, Tickets, Moderation, Automatisierung und Systembetrieb greifen dabei auf gemeinsame Abläufe und Daten zu.
@@ -148,6 +152,7 @@ Der Dokumentationsordner enthält Architekturunterlagen, Betriebsanleitungen, Si
 | Backup-Recovery und Datenschutz | [Backup-Recovery & IP-Audit](docs/BACKUP_RECOVERY_AND_IP_AUDIT.md) |
 | Mobiles Dashboard | [Mobile Dashboard](docs/MOBILE_DASHBOARD.md) |
 | Funktionsdetails | [Funktionskatalog](docs/FUNKTIONEN.md) |
+| Einheitliche Projektbereiche | [Projektbereiche](docs/PROJEKTBEREICHE.md) |
 | Strategische Planung | [Roadmap 2.0](docs/PULSE_ROADMAP_2_0.md) |
 | Feature-Inventar | [Feature-Audit](docs/PULSE_FEATURE_AUDIT_177.md) |
 
