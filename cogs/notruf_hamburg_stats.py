@@ -178,7 +178,6 @@ def build_dashboard_embed(
             value=_safe_text(shown.get("server_name") or server_name, 100),
             inline=True,
         )
-        embed.add_field(name="🕒 Letzter erfolgreicher Abruf", value=_timestamp(checked_at), inline=False)
     else:
         embed.add_field(name="👥 Aktuelle Spieler", value="**Nicht verfügbar**", inline=True)
         embed.add_field(name="👑 Besitzer", value=f"`{_safe_text(owner_name, 80)}`", inline=True)
@@ -190,7 +189,7 @@ def build_dashboard_embed(
                 name="📌 Letzter bekannter Stand",
                 value=(
                     f"**{last_success.get('current_players', '?')} / {old_max_text}** Spieler · "
-                    f"{_timestamp(last_success.get('fetched_at'))}"
+                    f"zuletzt erfolgreich {_timestamp(last_success.get('fetched_at'))}"
                 ),
                 inline=False,
             )
@@ -199,6 +198,7 @@ def build_dashboard_embed(
 
     embed.add_field(name="🔑 Servercode", value=f"`{_safe_text(server_code, 32)}`", inline=True)
     embed.add_field(name="📻 Funkcode", value=f"`{_safe_text(radio_code, 32)}`", inline=True)
+    embed.add_field(name="🕒 Letzte Prüfung", value=_timestamp(checked_at), inline=False)
     embed.set_footer(
         text="Pulse · Emergency Hamburg Public Server API · Spielerstand kann bei Nichtlistung veraltet sein"
     )
