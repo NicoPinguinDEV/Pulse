@@ -122,7 +122,20 @@ class SendTests(unittest.TestCase):
         with style(CLASSIC):
             asyncio.run(st.send_styled_many(channel, embeds=batch, allowed_mentions=discord.AllowedMentions.none()))
         self.assertEqual(len(channel.sent), 1)
-        self.assertIs(channel.sent[0]["embeds"], batch)
+        self.assertEqual(channel.sent[0]["embeds"], batch)
+        self.assertIs(channel.sent[0]["embeds"][0], batch[0])
+        self.assertNotIn("view", channel.sent[0])
+
+    def test_modern_batch_falls_back_to_one_classic_message_above_v2_text_limit(self):
+        channel = FakeChannel()
+        batch = [
+            discord.Embed(title="Großer Eintrag 1", description="A" * 2100),
+            discord.Embed(title="Großer Eintrag 2", description="B" * 2100),
+        ]
+        with style(MODERN):
+            asyncio.run(st.send_styled_many(channel, embeds=batch, allowed_mentions=discord.AllowedMentions.none()))
+        self.assertEqual(len(channel.sent), 1)
+        self.assertEqual(channel.sent[0]["embeds"], batch)
         self.assertNotIn("view", channel.sent[0])
 
     def test_styled_batch_rejects_more_than_discords_ten_embeds(self):
