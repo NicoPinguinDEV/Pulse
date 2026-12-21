@@ -69,6 +69,7 @@ function addAreaForPath(filePath) {
   if (/intel|workflow|analytics|forecast|report|metrics/.test(p))
     desiredLabels.add("area:automation");
   if (
+    p.startsWith(".github/") ||
     p.startsWith("deploy/") ||
     p.startsWith("systemd/") ||
     p.startsWith("scripts/") ||
