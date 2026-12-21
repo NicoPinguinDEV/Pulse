@@ -11,6 +11,7 @@ import sqlite3
 
 import pulse_db
 import pulse_paths
+from pulse_discord_style import upsert_styled
 
 BASE_DIR = pulse_paths.DATA_DIR  # Phase 13: the cogs' SQLite files live in the data directory
 REPUBLISH = ("tickets", "duty")
@@ -128,14 +129,20 @@ async def republish(bot, guild, key: str) -> str:
         if channel is None:
             raise ValueError("Für das Dienst-Panel ist kein Kanal gespeichert – einmal /dienst panel im Zielkanal ausführen.")
         import discord
+        old = None
         if stored.get("message_id"):
             try:
                 old = await channel.fetch_message(int(stored["message_id"]))
-                await old.edit(embed=panel_embed(guild.name), view=DutyPanelView())
-                return "Dienst-Panel wurde aktualisiert."
             except discord.NotFound:
-                pass
-        message = await channel.send(embed=panel_embed(guild.name), view=DutyPanelView())
+                old = None
+        message = await upsert_styled(
+            channel,
+            old,
+            embed=panel_embed(guild.name),
+            view=DutyPanelView(),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        # upsert_styled may replace a Classic message after a style change; always persist the returned ID.
         pulse_db.set_setting(PANEL_SETTING, {"channel_id": channel.id, "message_id": message.id})
-        return "Dienst-Panel wurde neu veröffentlicht."
+        return "Dienst-Panel wurde aktualisiert." if old is not None else "Dienst-Panel wurde neu veröffentlicht."
     raise ValueError("Für dieses Panel gibt es kein automatisches Neuveröffentlichen – bitte den genannten Befehl nutzen.")
