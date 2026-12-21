@@ -46,6 +46,8 @@ Pulse ist als gemeinsames TeamOS konzipiert: Der Discord-Bot übernimmt Interakt
 | **Auswertung & Automatisierung** | Live-Serverstatistiken, Berichte, Exporte, Workflows, Performance-Übersichten und Pulse Intelligence. |
 | **Betrieb & Sicherheit** | Systemstatus, Ressourcenüberwachung, Backup und Restore, Diagnose, Wiederherstellungstests und kontrollierte VPS-Deployments. |
 
+Eine ausführlichere Beschreibung der Module, Abläufe und Sicherheitsgrenzen findest du im [Funktionskatalog](docs/FUNKTIONEN.md).
+
 ### Besondere Funktionen
 
 - **Pulse Intelligence:** lokaler, regelbasierter Copilot ohne externe KI-API. Dazu gehören Systemübersichten, Auswirkungen, rein lesende Was-wäre-wenn-Simulationen und eine Workflow-Sandbox mit Schema-Prüfung.
@@ -145,6 +147,7 @@ Der Dokumentationsordner enthält Architekturunterlagen, Betriebsanleitungen, Si
 | GitHub-Prüfungen und Quality Gates | [GitHub Quality Gates](docs/GITHUB_QUALITY_GATES.md) |
 | Backup-Recovery und Datenschutz | [Backup-Recovery & IP-Audit](docs/BACKUP_RECOVERY_AND_IP_AUDIT.md) |
 | Mobiles Dashboard | [Mobile Dashboard](docs/MOBILE_DASHBOARD.md) |
+| Funktionsdetails | [Funktionskatalog](docs/FUNKTIONEN.md) |
 | Strategische Planung | [Roadmap 2.0](docs/PULSE_ROADMAP_2_0.md) |
 | Feature-Inventar | [Feature-Audit](docs/PULSE_FEATURE_AUDIT_177.md) |
 
