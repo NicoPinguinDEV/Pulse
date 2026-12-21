@@ -1,4 +1,6 @@
-# Pulse TeamOS – Security Night Audit (2026-11-17)
+# Pulse TeamOS – Security Night Audit (historischer Snapshot vom 2026-11-17)
+
+> Die ursprünglichen Befunde sind eine Momentaufnahme. Der aktuelle CI/CD- und Ruleset-Stand ist in Abschnitt H nachgeprüft.
 
 Basis: `origin/main` @ `0c639cc` (Version 7.17.0, inkl. PR #274), Branch `security/night-hardening-v2`.
 Vorgänger: `docs/SECURITY_HARDENING.md` (Stand 2026-10-30, dort stehen Architektur, Bedrohungsmodell und SEC-01..16).
@@ -91,3 +93,45 @@ Separat zu testen: Container-Laufzeit/Caddy-Härtung, VPS-Konfiguration, GitHub-
 
 Wird nach dem letzten Lauf auf diesem Branch im Abschlussbericht/PR ergänzt (Windows-Läufe zeigen Datei-Sperr-Fehler `WinError 32` in den SQLite-/Melonly-Modulen, die auch auf `main` bestehen; Linux-CI ist maßgeblich).
 Neue Tests: `tests/test_security_night.py` (Body-Limit, Workflow/Deploy/Caddy-Konfiguration), `LeaderRankRuleNightTests` in `tests/test_security_hardening.py` (Profil-Update, fremdes Schichtende, LOA, Übergaben).
+
+
+## H. CI/CD- und Ruleset-Nachprüfung (2026-12-21)
+
+### Ruleset für main
+
+Die Ruleset-API liefert das aktive Repository-Ruleset `Pulse – main absichern` (ID `27350563`) für `refs/heads/main`. Es verlangt Pull Requests und blockiert Löschung sowie Non-Fast-Forward-Updates. Bypass-Akteure sind nicht eingetragen (`current_user_can_bypass: never`).
+
+Die Regeln sind trotzdem **nicht vollständig**: `required_status_checks` enthält `[]`, `required_approving_review_count` ist 0 und `required_review_thread_resolution` ist `false`. Damit wird das Bestehen der CI-Gates aktuell nicht vom Ruleset als Merge-Voraussetzung verlangt. Die klassischen Branch-Protection-Einstellungen waren über die verbundene GitHub-Integration nicht lesbar (HTTP 403); daraus wird keine Aussage über deren Zustand abgeleitet.
+
+Die zwei tatsächlichen Check-Run-Namen sind `Required CI gate (merge + deploy)` und `Required security gate (merge + deploy)`. Für das Solo-Maintainer-Repository bleibt die Zahl erforderlicher Approvals auf 0, bis ein unabhängiger Reviewer verfügbar ist. Die Review-Thread-Auflösung sollte unabhängig davon aktiviert werden.
+
+### Gitleaks – Ursache des fehlgeschlagenen Wochenlaufs
+
+Workflow-Run [50808432509](https://github.com/NicoPinguinDEV/Pulse/actions/runs/50808432509) (21.12.2026, Schedule) hat **3.309 Commits** untersucht. Er scheiterte an genau diesem historischen Treffer:
+
+`9e972bfd7b27f4a19c6b9b0cd0771d5033399286:.gitleaksignore:generic-api-key:10`
+
+Ursache ist ein beschreibender Kommentar in der damaligen `.gitleaksignore`-Datei, der einen Testaufruf mit `self.make("access", received_at=...)` zitiert. Der Wert `access` bezeichnet dort eine Auskunftsanfrage, keinen Zugangsschlüssel. Es ist ein Fehlalarm, kein echtes Secret. Der vermutete Treffer in `tests/test_privacy_requests.py` war bereits eng per Fingerprint ausgenommen und wurde im Log ausdrücklich als übersprungen gemeldet.
+
+Die Ausnahme wird deshalb ausschließlich um den oben genannten exakten Commit-/Datei-/Regel-/Zeilen-Fingerprint erweitert. Es gibt keine Regel-, Datei- oder Pfad-Ausnahme. Der wöchentliche vollständige Historien-Scan bleibt unverändert.
+
+Der Unterschied zwischen den Scan-Modi ist im Actions-Log nachgewiesen:
+- Schedule: 3.309 historische Commits.
+- Push auf `main` (Run [50898887042](https://github.com/NicoPinguinDEV/Pulse/actions/runs/50898887042)): 1 Commit im First-Parent-Bereich.
+- PR #354 (Run [50898056031](https://github.com/NicoPinguinDEV/Pulse/actions/runs/50898056031)): 17 PR-Commits.
+
+Damit prüft ein normaler Push nicht die gesamte Git-Historie. Pull Requests prüfen den Commit-Bereich des PRs; der wöchentliche Schedule prüft die erreichbare Historie.
+
+### Aktueller CI- und Deployment-Stand
+
+Auf `main`-Commit `b20c892b67759554fdfbf1f37bc51ce8c294115d` waren am 21.12.2026 beide Workflows erfolgreich:
+- [Pulse Quality and Security Checks – Run 50898887042](https://github.com/NicoPinguinDEV/Pulse/actions/runs/50898887042)
+- [Pulse Sicherheit & Abdeckung – Run 50898887470](https://github.com/NicoPinguinDEV/Pulse/actions/runs/50898887470)
+
+Der erfolgreiche CI-Status beweist die Ausführung, **nicht** die Durchsetzung als Required Checks. Diese bleibt bis zur Anpassung des Rulesets offen.
+
+Zusätzlich wurden Job-Timeouts für den Security-Lock-Audit und den produktiven Deploy-Job ergänzt. Die Deployment-Workflow-Berechtigungen bleiben auf `actions: read` und `contents: read` begrenzt.
+
+### Abgleich ausgewählter älterer Befunde
+
+Im aktuellen Code sind mehrere offene Punkte aus der Tabelle in Abschnitt D inzwischen erkennbar adressiert: Restore-Archive haben Größen- und Eintragslimits und werden während des Stagings erneut gehasht (N-02/N-03); Teamnotizen validieren das Zielmitglied und verwenden den Merge-Tracker (AC-04); `/team-ping` hat einen persönlichen 60-Sekunden-Cooldown (AC-05). Die übrigen historischen Befunde sind durch diesen CI/CD-Auftrag nicht vollständig neu auditiert und bleiben bis zu einer gesonderten Prüfung als historische Hinweise gekennzeichnet.
