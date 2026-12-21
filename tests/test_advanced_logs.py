@@ -1,12 +1,12 @@
 """K-12: the moderation log (edits, voice, roles) uses the channel configured in the dashboard."""
 import asyncio
 import tempfile
-
-import discord
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+
+import discord
 
 from fastapi.testclient import TestClient
 
