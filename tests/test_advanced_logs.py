@@ -1,6 +1,8 @@
 """K-12: the moderation log (edits, voice, roles) uses the channel configured in the dashboard."""
 import asyncio
 import tempfile
+
+import discord
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -35,9 +37,15 @@ class AdvancedLogsTests(unittest.TestCase):
             self.sent.append((channel, kwargs))
         self.send_patch = patch.object(advanced_logs, "send_styled", fake_send)
         self.send_patch.start()
+
+        async def fake_send_many(channel, **kwargs):
+            self.sent.append((channel, kwargs))
+        self.send_many_patch = patch.object(advanced_logs, "send_styled_many", fake_send_many)
+        self.send_many_patch.start()
         self.cog = advanced_logs.AdvancedLogs(SimpleNamespace())
 
     def tearDown(self):
+        self.send_many_patch.stop()
         self.send_patch.stop()
         for p in reversed(self.patches):
             p.stop()
@@ -56,6 +64,24 @@ class AdvancedLogsTests(unittest.TestCase):
         self.edit()
         self.assertEqual(len(self.sent), 1)
         self.assertIs(self.sent[0][0], CHANNEL)
+
+    def test_multiple_buffered_entries_use_styled_batch_without_changing_grouping(self):
+        pulse_db.set_setting(advanced_logs.LOG_SETTING_KEY, str(CHANNEL.id))
+        batch = [
+            discord.Embed(title="Eintrag 1", description="Erste Aktion"),
+            discord.Embed(title="Eintrag 2", description="Zweite Aktion"),
+        ]
+        for embed in batch:
+            self.cog.buffer.add(CHANNEL.id, embed)
+
+        asyncio.run(self.cog._flush(CHANNEL))
+
+        self.assertEqual(len(self.sent), 1)
+        self.assertIs(self.sent[0][0], CHANNEL)
+        self.assertEqual(self.sent[0][1]["embeds"], batch)
+        self.assertFalse(self.sent[0][1]["allowed_mentions"].users)
+        self.assertFalse(self.sent[0][1]["allowed_mentions"].roles)
+        self.assertEqual(self.cog.buffer.pending(CHANNEL.id), 0)
 
     def test_unload_cancels_scheduled_flush(self):
         pulse_db.set_setting(advanced_logs.LOG_SETTING_KEY, str(CHANNEL.id))
