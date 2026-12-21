@@ -18,6 +18,8 @@ from discord.ext import commands, tasks
 import pulse_db
 import pulse_jobs
 import pulse_ids as _pulse_ids
+from pulse_embed_design import footer_text as _brand_footer_text, make_embed as _make_brand_embed
+from pulse_discord_style import send_styled, upsert_styled
 
 API_URL = "https://api.emergency-hamburg.com/public/servers"
 POLL_INTERVAL_SECONDS = 600
@@ -131,6 +133,28 @@ def _save_state(state: dict) -> None:
     pulse_db.set_setting(STATE_KEY, state)
 
 
+def _occupancy_display(current: int, maximum: int | None, *, width: int = 20) -> str:
+    """Return a clearly segmented capacity meter with occupancy-aware colours."""
+    try:
+        current_value = max(0, int(current))
+        maximum_value = int(maximum) if maximum is not None else 0
+    except (TypeError, ValueError, OverflowError):
+        return ""
+    if maximum_value < 1:
+        return ""
+
+    percent = min(100, max(0, int(round(100 * current_value / maximum_value))))
+    filled = max(0, min(width, int(round(width * percent / 100))))
+    # Traffic-light colours show how close the server is to full capacity.
+    marker = "🟥" if percent >= 90 else "🟨" if percent >= 70 else "🟩"
+    bar = marker * filled + "▫️" * (width - filled)
+    free_slots = max(0, maximum_value - current_value)
+    return (
+        f"{bar}\n"
+        f"**{percent}% AUSLASTUNG** · **{free_slots} Plätze frei**"
+    )
+
+
 def build_dashboard_embed(
     *,
     status: str,
@@ -142,69 +166,107 @@ def build_dashboard_embed(
     server_code: str = DEFAULT_SERVER_CODE,
     radio_code: str = DEFAULT_RADIO_CODE,
     error_hint: str = "",
+    thumbnail_url: str = "",
 ) -> discord.Embed:
-    """Build a truthful dashboard; stale values are labelled as the last known state."""
-    labels = {
-        "online": ("🟢 Online · in der Serverliste gefunden", discord.Color.green()),
-        "not_listed": ("🟠 Nicht in der öffentlichen Serverliste gefunden", discord.Color.orange()),
-        "error": ("🔴 Datenquelle nicht erreichbar", discord.Color.red()),
-        "starting": ("🟡 Daten werden abgefragt", discord.Color.gold()),
-    }
-    status_text, color = labels.get(status, labels["error"])
-    shown = current if current is not None else None
-    embed = discord.Embed(
-        title=f"🚨 NOTRUF HAMBURG · {_safe_text(server_name, 80)}",
-        description=(
-            f"**Serverstatus:** {status_text}\n"
-            "Automatische Aktualisierung alle **10 Minuten**."
+    """Build the Notruf-Hamburg card using Pulse's configurable Discord design system."""
+    states = {
+        "online": (
+            "success",
+            "🟢 SERVER ONLINE",
+            "Der private Server wurde bei der letzten Abfrage in der Serverliste gefunden.",
         ),
-        color=color,
+        "not_listed": (
+            "warning",
+            "🟠 SERVER NICHT GELISTET",
+            "Der Server ist aktuell nicht in der öffentlichen Liste sichtbar. Das bedeutet nicht automatisch, dass er offline ist.",
+        ),
+        "error": (
+            "danger",
+            "🔴 DATENQUELLE NICHT ERREICHBAR",
+            "Die aktuelle Spielerabfrage ist fehlgeschlagen. Vorhandene ältere Werte werden separat als letzter bekannter Stand angezeigt.",
+        ),
+        "starting": (
+            "info",
+            "🟡 SERVERABFRAGE STARTET",
+            "Pulse bereitet die erste Live-Abfrage für diesen Server vor.",
+        ),
+    }
+    kind, status_title, status_description = states.get(status, states["error"])
+    shown = current if isinstance(current, dict) else None
+    previous = last_success if isinstance(last_success, dict) else None
+
+    display_server = (shown or previous or {}).get("server_name") or server_name
+    display_owner = (shown or previous or {}).get("owner_name") or owner_name
+    description = (
+        f"**{_safe_text(display_server, 80)}**\n"
+        f"{status_title}\n"
+        f"{status_description}\n\n"
+        "Automatische Aktualisierung alle **10 Minuten**."
+    )
+
+    fields: list[tuple[str, str, bool]] = []
+    if shown is not None:
+        players = shown.get("current_players", 0)
+        maximum = shown.get("max_players")
+        maximum_text = str(maximum) if maximum is not None else "–"
+        player_value = f"# {players} / {maximum_text}\n**SPIELER ONLINE**"
+        occupancy = _occupancy_display(players, maximum)
+        if occupancy:
+            player_value += f"\n{occupancy}"
+        fields.append(("👥 LIVE-SPIELERSTAND", player_value, False))
+    else:
+        fields.append((
+            "👥 LIVE-SPIELERSTAND",
+            "**Aktuell nicht verfügbar**\nPulse zeigt keine erfundene Null-Spielerzahl an.",
+            False,
+        ))
+        if previous is not None:
+            old_players = previous.get("current_players", "–")
+            old_maximum = previous.get("max_players")
+            old_maximum_text = str(old_maximum) if old_maximum is not None else "–"
+            previous_value = (
+                f"**{old_players} / {old_maximum_text} Spieler**\n"
+                f"Zuletzt erfolgreich {_timestamp(previous.get('fetched_at'))}"
+            )
+            old_occupancy = _occupancy_display(old_players, old_maximum)
+            if old_occupancy:
+                previous_value += f"\n{old_occupancy}"
+            fields.append(("📌 LETZTER BEKANNTER STAND", previous_value, False))
+
+    fields.extend((
+        (
+            "🖥️ SERVERINFORMATIONEN",
+            f"**Servername**\n{_safe_text(display_server, 100)}\n\n"
+            f"**Besitzer**\n`{_safe_text(display_owner, 80)}`",
+            True,
+        ),
+        (
+            "🔐 SERVERKENNUNGEN",
+            f"**Servercode**\n`{_safe_text(server_code, 32)}`\n\n"
+            f"**Funkcode**\n`{_safe_text(radio_code, 32)}`",
+            True,
+        ),
+        (
+            "🕒 ÜBERWACHUNG",
+            f"**Letzte Prüfung**\n{_timestamp(checked_at)}\n\n"
+            "**Aktualisierungsintervall**\nAlle 10 Minuten",
+            False,
+        ),
+    ))
+    if error_hint:
+        fields.append(("⚠️ HINWEIS", _safe_text(error_hint, 250), False))
+
+    return _make_brand_embed(
+        kind,
+        title="🚨 NOTRUF HAMBURG",
+        description=description,
+        fields=fields,
+        author_name="BOCHUM RP · SERVERMONITORING",
+        author_icon_url=thumbnail_url,
+        thumbnail_url=thumbnail_url,
+        footer=_brand_footer_text("NOTRUF HAMBURG · LIVE-ÜBERWACHUNG"),
         timestamp=_parse_iso(checked_at) or datetime.now(timezone.utc),
     )
-
-    if shown is not None:
-        maximum = str(shown["max_players"]) if shown.get("max_players") is not None else "?"
-        embed.add_field(
-            name="👥 Aktuelle Spieler",
-            value=f"**{shown['current_players']} / {maximum}**",
-            inline=True,
-        )
-        embed.add_field(
-            name="👑 Besitzer",
-            value=f"`{_safe_text(shown.get('owner_name') or owner_name, 80)}`",
-            inline=True,
-        )
-        embed.add_field(
-            name="🖥️ Servername",
-            value=_safe_text(shown.get("server_name") or server_name, 100),
-            inline=True,
-        )
-    else:
-        embed.add_field(name="👥 Aktuelle Spieler", value="**Nicht verfügbar**", inline=True)
-        embed.add_field(name="👑 Besitzer", value=f"`{_safe_text(owner_name, 80)}`", inline=True)
-        embed.add_field(name="🖥️ Servername", value=_safe_text(server_name, 100), inline=True)
-        if last_success:
-            old_max = last_success.get("max_players")
-            old_max_text = str(old_max) if old_max is not None else "?"
-            embed.add_field(
-                name="📌 Letzter bekannter Stand",
-                value=(
-                    f"**{last_success.get('current_players', '?')} / {old_max_text}** Spieler · "
-                    f"zuletzt erfolgreich {_timestamp(last_success.get('fetched_at'))}"
-                ),
-                inline=False,
-            )
-        if error_hint:
-            embed.add_field(name="Hinweis", value=_safe_text(error_hint, 250), inline=False)
-
-    embed.add_field(name="🔑 Servercode", value=f"`{_safe_text(server_code, 32)}`", inline=True)
-    embed.add_field(name="📻 Funkcode", value=f"`{_safe_text(radio_code, 32)}`", inline=True)
-    embed.add_field(name="🕒 Letzte Prüfung", value=_timestamp(checked_at), inline=False)
-    embed.set_footer(
-        text="Pulse · Emergency Hamburg Public Server API · Spielerstand kann bei Nichtlistung veraltet sein"
-    )
-    return embed
-
 
 class NotrufHamburgStats(commands.Cog):
     """Maintains one persistent Discord message for the configured private server."""
@@ -261,6 +323,10 @@ class NotrufHamburgStats(commands.Cog):
         )
         return view
 
+    def _bot_avatar_url(self) -> str:
+        avatar = getattr(self.bot.user, "display_avatar", None)
+        return str(getattr(avatar, "url", "") or "")
+
     async def _get_or_create_message(self, channel):
         state = _load_state()
         raw_id = state.get("message_id")
@@ -279,8 +345,10 @@ class NotrufHamburgStats(commands.Cog):
             owner_name=self.owner_name,
             server_code=self.server_code,
             radio_code=self.radio_code,
+            thumbnail_url=self._bot_avatar_url(),
         )
-        message = await channel.send(
+        message = await send_styled(
+            channel,
             embed=initial,
             view=self._join_view(),
             allowed_mentions=discord.AllowedMentions.none(),
@@ -342,13 +410,18 @@ class NotrufHamburgStats(commands.Cog):
             server_code=self.server_code,
             radio_code=self.radio_code,
             error_hint=error_hint,
+            thumbnail_url=self._bot_avatar_url(),
         )
-        await message.edit(
-            content=None,
+        updated_message = await upsert_styled(
+            channel,
+            message,
             embed=embed,
             view=self._join_view(),
             allowed_mentions=discord.AllowedMentions.none(),
         )
+        if updated_message.id != state.get("message_id"):
+            state["message_id"] = updated_message.id
+            _save_state(state)
 
     @tasks.loop(minutes=10)
     @pulse_jobs.tracked(JOB_NAME, POLL_INTERVAL_SECONDS, pausable=False)
