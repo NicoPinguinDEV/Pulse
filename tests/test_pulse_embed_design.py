@@ -83,6 +83,93 @@ class LimitAndSafetyTests(unittest.TestCase):
         self.assertTrue(embed.footer.text)
 
 
+class StandardCardTemplateTests(unittest.TestCase):
+    def setUp(self):
+        self.brand = d.normalize_branding({})
+        self.branding_patch = patch.object(d, "branding", return_value=self.brand)
+        self.branding_patch.start()
+
+    def tearDown(self):
+        self.branding_patch.stop()
+
+    def test_status_card_uses_semantic_colour_and_primary_metric_order(self):
+        embed = d.make_status_card(
+            "success",
+            title="Dienststatus",
+            status="ONLINE",
+            description="Der Dienst ist verfügbar.",
+            metrics=[("AKTIVE TEAMLER", "12", True)],
+            details=[("LETZTE PRÜFUNG", "vor 1 Minute")],
+            footer_extra="DIENST-MONITORING",
+        )
+        self.assertEqual(embed.colour.value, d.color_int("success", self.brand))
+        self.assertIn("ONLINE", embed.description)
+        self.assertEqual(embed.fields[0].name, "AKTIVE TEAMLER")
+        self.assertTrue(embed.fields[0].inline)
+        self.assertFalse(embed.fields[1].inline)
+        self.assertIn("DIENST-MONITORING", embed.footer.text)
+
+    def test_event_card_groups_actor_target_and_reason_without_pinging(self):
+        embed = d.make_event_card(
+            "highlight",
+            title="Rollenänderung",
+            event="Eine Teamrolle wurde geändert.",
+            actor="@everyone",
+            target="<@&123456789012345678>",
+            reason="Beförderung bestätigt.",
+            details=[("ROLLE", "Projektleitung")],
+        )
+        self.assertEqual([field.name for field in embed.fields], [
+            "AUSGEFÜHRT VON", "BETROFFEN", "BEGRÜNDUNG", "ROLLE"
+        ])
+        self.assertIn("@\\u200beveryone", embed.fields[0].value)
+        self.assertNotIn("<@&123456789012345678>", embed.fields[1].value)
+        self.assertEqual(embed.colour.value, d.color_int("highlight", self.brand))
+
+    def test_audit_card_has_actor_target_reason_and_reference(self):
+        embed = d.make_audit_card(
+            title="Moderationsereignis",
+            action="Verwarnung wurde dokumentiert.",
+            actor="Moderator A",
+            target="Mitglied B",
+            reason="Regelverstoß",
+            reference="BM:1234",
+        )
+        self.assertEqual([field.name for field in embed.fields], [
+            "AKTEUR", "ZIEL", "GRUND", "REFERENZ"
+        ])
+        self.assertIn("AUDIT-PROTOKOLL", embed.footer.text)
+
+    def test_metrics_card_puts_period_before_detail_fields(self):
+        embed = d.make_metrics_card(
+            title="Wochenübersicht",
+            summary="Aktivität im aktuellen Zeitraum.",
+            metrics=[("SCHICHTSTUNDEN", "24 h")],
+            details=[("TEAMMITGLIEDER", "12")],
+            period="Diese Woche",
+        )
+        self.assertEqual([field.name for field in embed.fields], [
+            "SCHICHTSTUNDEN", "ZEITRAUM", "TEAMMITGLIEDER"
+        ])
+        self.assertTrue(embed.fields[0].inline)
+        self.assertFalse(embed.fields[1].inline)
+
+    def test_progress_bar_uses_occupancy_thresholds_and_rejects_unknown_totals(self):
+        low = d.progress_bar(10, 50)
+        medium = d.progress_bar(40, 50)
+        high = d.progress_bar(46, 50)
+        self.assertIn("20%", low)
+        self.assertEqual(low.count("🟩"), 4)
+        self.assertIn("80%", medium)
+        self.assertEqual(medium.count("🟨"), 16)
+        self.assertIn("92%", high)
+        self.assertEqual(high.count("🟥"), 18)
+        self.assertEqual(high.count("▫️"), 2)
+        self.assertEqual(d.progress_bar(1, None), "")
+        self.assertEqual(d.progress_bar(-1, 50), "")
+        self.assertEqual(d.progress_bar(1, 0), "")
+        self.assertEqual(d.progress_bar(60, 50).count("🟥"), 20)
+
 class ModernLayoutTests(unittest.TestCase):
     def test_style_defaults_and_validation(self):
         self.assertEqual(d.normalize_branding({})["style"], "modern")
