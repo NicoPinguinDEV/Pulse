@@ -63,6 +63,16 @@ Fortschritts-, Auslastungs- und Kapazitätsleisten sind nur dann zulässig, wenn
 - Eine Leiste muss immer zusätzlich Prozent bzw. Zähler/Nenner als Text zeigen.
 - Farbschwellen müssen fachlich sinnvoll sein und im jeweiligen Kontext dokumentiert werden.
 
+### Zentrale Builder
+
+`pulse_embed_design.py` stellt für neue und migrierte Nachrichten diese wiederverwendbaren Vorlagen bereit:
+- `make_status_card()`: Status zuerst, danach primäre Kennzahlen und operative Details.
+- `make_event_card()`: Ereignis mit Akteur, betroffenem Ziel und Begründung.
+- `make_audit_card()`: nachvollziehbarer Audit-Eintrag mit Akteur, Ziel, Grund und Referenz.
+- `make_metrics_card()`: Kennzahlen mit Zeitraum und ergänzendem Kontext.
+- `progress_bar()`: segmentierte, farbabhängige Auslastungs-/Fortschrittsanzeige; unbekannte oder ungültige Bezugsgrößen erzeugen bewusst keine Leiste.
+
+Alle Builder verwenden die konfigurierte semantische Farbpalette, den BOCHUM-RP-/Pulse-Footer und die gemeinsamen Discord-Limits. Für moderne Container werden ihre Embeds über `send_styled()` gerendert.
 ## 5. Verhalten und Kompatibilität
 
 Bei jeder Migration bleiben unverändert:
@@ -121,9 +131,11 @@ Jede Welle wird in kleine PRs aufgeteilt. Die Reihenfolge darf angepasst werden,
 ## 9. Fortschritt
 
 - [x] Übergreifendes Vorhaben in Issue #353 angelegt.
-- [x] Read-only Audit-Werkzeug und Tests begonnen.
-- [ ] Audit in CI-Zusammenfassung veröffentlichen und erste Baseline auswerten.
-- [ ] Gemeinsame Kartenmuster in den zentralen Buildern ergänzen.
+- [x] Read-only Audit-Werkzeug und Regressionstests ergänzt.
+- [x] Audit wird in der CI-Workflow-Zusammenfassung veröffentlicht.
+- [x] Gemeinsame Status-, Ereignis-, Audit- und Kennzahlen-Builder ergänzt.
+- [x] Dienst-Panel als erste Pilotmigration auf Pulse-Branding und Components V2 umgestellt; vier persistente `custom_id`-Werte unverändert getestet.
+- [ ] CI-Inventar auswerten und verbleibende Legacy-Aufrufe den Migrationswellen zuordnen.
 - [ ] Migrationswellen 1–7 schrittweise umsetzen.
 - [ ] Gesamtaudit wiederholen; verbleibende Ausnahmen dokumentieren.
 
