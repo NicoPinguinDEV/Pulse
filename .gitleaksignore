@@ -9,3 +9,5 @@
 f392d6a0838a0437e7d2f4eb7b7485d043b0b4d1:cogs/support_assistant.py:generic-api-key:252
 # Tests zu Auskunftsanfragen – kein Zugangsschlüssel:
 9dc6be9271e25b9d84e23b8425acad825ccad8a8:tests/test_privacy_requests.py:generic-api-key:155
+# Historischer Fehlalarm: beschreibender Test-Kommentar in der Ignore-Datei selbst; kein Secret.
+9e972bfd7b27f4a19c6b9b0cd0771d5033399286:.gitleaksignore:generic-api-key:10
