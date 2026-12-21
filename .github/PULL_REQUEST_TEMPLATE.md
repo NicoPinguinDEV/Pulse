@@ -1,3 +1,5 @@
+> **PR-Titel im Conventional-Commit-Format:** zum Beispiel `feat(team): Schichtübersicht verbessern`, `fix(tickets): Fehler beim Schließen beheben` oder `docs(readme): Schnellstart aktualisieren`. Der Titel wird automatisch geprüft und für Release Notes verwendet.
+
 ## Zusammenfassung
 
 <!-- Was ändert dieser Pull Request und warum? -->
@@ -48,6 +50,11 @@
 - [ ] Keine produktiven Daten verändert oder migriert.
 - [ ] Datenbankänderungen enthalten Backup-, Restore- und Rückweg-Nachweise.
 - [ ] Kritische Aktionen und Fehlerpfade sind nachvollziehbar behandelt.
+
+## Changelog und Release
+
+- [ ] Der PR-Titel beschreibt die Änderung für automatisch generierte Release Notes.
+- [ ] `CHANGELOG.md` wurde bei einer relevanten, nutzerseitigen Änderung aktualisiert oder die Aktualisierung ist nicht erforderlich.
 
 ## Verknüpfte Issues
 
