@@ -1,7 +1,7 @@
 name: Pulse Pull Request Quality
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, edited, ready_for_review]
 
@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # pull_request_target is used only for trusted metadata automation.
-      # The checkout is always the base branch; no code from the PR is executed.
+      # Only the trusted base branch is checked out.
+      # PR source files are read as data and parsed with node --check; nothing is executed.
       - name: Vertrauenswürdigen main-Stand auschecken
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
