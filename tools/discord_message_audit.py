@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXCLUDED_PARTS = {
-    ".git", ".venv", "venv", "node_modules", "__pycache__", "tests",
+    ".git", ".venv", "venv", "node_modules", "__pycache__", "tests", "tools", ".claude",
     "dist", "build", ".mypy_cache", ".ruff_cache",
 }
 SOURCE_SUFFIXES = {".py"}
