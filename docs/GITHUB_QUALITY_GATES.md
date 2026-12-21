@@ -98,7 +98,7 @@ Der VPS-Prüfer `scripts/verify_github_ci.py` wiederholt diese Prüfung unabhän
 ## 6. Workflow-Berechtigungen und Supply Chain
 
 - Standardberechtigung der CI-Workflows: `contents: read`.
-- Nur der Gitleaks-Job erweitert dies auf `pull-requests: read` und `security-events: write` für die SARIF-/Security-Integration.
+- Der Gitleaks-Job erhält nur `contents: read`. PR-Kommentare sind mit `GITLEAKS_ENABLE_COMMENTS=false` deaktiviert, damit Fork-PRs keine Schreibrechte benötigen. Der Scanner-Fehler selbst bleibt ein fehlgeschlagener Pflichtjob.
 - Deploy und Bootstrap erhalten `actions: read` und `contents: read`; VPS-Zugriff erfolgt über die vorgesehenen Environment-Secrets und SSH.
 - Externe Actions in den geprüften Workflows sind auf vollständige 40-stellige Commit-SHAs gepinnt; es wurde kein beweglicher Action-Tag gefunden.
 - Die Workflows nutzen `pull_request`, nicht `pull_request_target`.

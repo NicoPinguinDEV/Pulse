@@ -46,6 +46,15 @@ class GitHubQualityGateContractTests(unittest.TestCase):
         self.assertIn("  pull_request:", workflow)
         self.assertIn("  schedule:", workflow)
 
+    def test_gitleaks_does_not_require_pr_write_permissions(self):
+        workflow = read(".github/workflows/python-syntax.yml")
+        secret_job = workflow.split("  secret-scan:", 1)[1].split("\\n\\n  dependency-audit:", 1)[0]
+        self.assertIn('GITLEAKS_ENABLE_COMMENTS: "false"', secret_job)
+        self.assertIn("      contents: read", secret_job)
+        self.assertNotIn("pull-requests: write", secret_job)
+        self.assertNotIn("pull-requests: read", secret_job)
+        self.assertNotIn("security-events: write", secret_job)
+
     def test_historical_gitleaks_exception_is_one_exact_fingerprint(self):
         fingerprint = (
             "9e972bfd7b27f4a19c6b9b0cd0771d5033399286:"
