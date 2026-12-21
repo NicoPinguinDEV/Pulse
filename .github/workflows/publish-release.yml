@@ -1,0 +1,100 @@
+name: Pulse Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_release:
+        description: "Ich habe Version, CI und Release-Inhalt geprüft und möchte einen Draft-Release anlegen."
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: pulse-release
+  cancel-in-progress: false
+
+jobs:
+  publish-draft:
+    name: Version prüfen und Draft-Release vorbereiten
+    if: github.ref == 'refs/heads/main' && inputs.confirm_release == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: main inklusive Tags auschecken
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Version und CI-Nachweise prüfen
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          VERSION="$(python - <<'PY'
+          import re
+          from pathlib import Path
+
+          source = Path("pulse_version.py").read_text(encoding="utf-8")
+          match = re.search(r'^PULSE_VERSION\s*=\s*["\']([^"\']+)["\']\s*$', source, re.MULTILINE)
+          if not match:
+              raise SystemExit("PULSE_VERSION wurde in pulse_version.py nicht eindeutig gefunden.")
+          version = match.group(1)
+          if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", version):
+              raise SystemExit(f"Ungültiges Release-Semver: {version}")
+          print(version)
+          PY
+          )"
+
+          TAG="v${VERSION}"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::Tag ${TAG} existiert bereits. Version zuerst bewusst erhöhen."
+            exit 1
+          fi
+
+          for WORKFLOW in python-syntax.yml security.yml; do
+            COUNT="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${WORKFLOW}/runs?head_sha=${GITHUB_SHA}&event=push&per_page=100" --jq "[.workflow_runs[] | select(.head_branch == \"main\" and .head_sha == \"${GITHUB_SHA}\" and .event == \"push\" and .status == \"completed\" and .conclusion == \"success\")] | length")"
+            if [ "${COUNT}" -lt 1 ]; then
+              echo "::error::Keine erfolgreiche Main-CI für exakt ${GITHUB_SHA} gefunden: ${WORKFLOW}"
+              exit 1
+            fi
+          done
+
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "Release-Version ${VERSION} und beide Main-CI-Gates sind bestätigt."
+
+      - name: Annotiertes Versions-Tag über die GitHub-API erstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          TAG_OBJECT="$(gh api --method POST "repos/${GITHUB_REPOSITORY}/git/tags" \
+            -f tag="${TAG}" \
+            -f message="Pulse TeamOS ${TAG}" \
+            -f object="${GITHUB_SHA}" \
+            -f type=commit \
+            --jq '.sha')"
+
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f ref="refs/tags/${TAG}" \
+            -f sha="${TAG_OBJECT}" >/dev/null
+
+      - name: Draft-Release mit automatisch generierten Release Notes erstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.verify.outputs.tag }}
+        run: |
+          gh release create "${TAG}" \
+            --verify-tag \
+            --draft \
+            --title "Pulse TeamOS ${TAG}" \
+            --generate-notes

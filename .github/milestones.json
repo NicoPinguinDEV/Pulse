@@ -1,0 +1,14 @@
+[
+  {
+    "title": "Backlog",
+    "description": "Eingegangene und noch nicht einem konkreten Release zugewiesene Aufgaben. Neue Issues werden hier zunächst einsortiert."
+  },
+  {
+    "title": "Next Release",
+    "description": "Geprüfte und für die nächste Pulse-Version eingeplante Änderungen."
+  },
+  {
+    "title": "Maintenance & Security",
+    "description": "Wartungs-, Qualitäts- und Sicherheitsarbeiten, die nicht an eine einzelne Produktversion gebunden sind."
+  }
+]

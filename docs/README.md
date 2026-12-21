@@ -15,6 +15,8 @@ Willkommen in der technischen Dokumentation von Pulse. Diese Seite ist der zentr
 | Serverinstallation und Deployment | [VPS_DEPLOYMENT.md](../VPS_DEPLOYMENT.md) |
 | Sicherheitskonzept und Schutzmaßnahmen | [SECURITY_HARDENING.md](SECURITY_HARDENING.md) |
 | GitHub-CI und Merge-/Deployment-Gates | [GITHUB_QUALITY_GATES.md](GITHUB_QUALITY_GATES.md) |
+| Release-, Versions- und Changelog-Prozess | [GITHUB_RELEASE_PROCESS.md](GITHUB_RELEASE_PROCESS.md) |
+| Release-, Versions- und Changelog-Prozess | [GITHUB_RELEASE_PROCESS.md](GITHUB_RELEASE_PROCESS.md) |
 
 ## 1. Produkt und Funktionen
 
@@ -55,7 +57,12 @@ Willkommen in der technischen Dokumentation von Pulse. Diese Seite ist der zentr
 - [Security-Dokumente](security/) – ergänzende Sicherheitsunterlagen.
 - [Audit-Berichte](audits/) – technische Prüfberichte und Befunde.
 
-## 5. Planung und Weiterentwicklung
+## 5. GitHub-Projektverwaltung und Releases
+
+- [Release- und Versionsprozess](GITHUB_RELEASE_PROCESS.md) – Conventional PR-Titel, Labels, automatische Issue-Zuordnung, Meilensteine und Draft-Releases.
+- [Quality Gates](GITHUB_QUALITY_GATES.md) – verpflichtende CI-Prüfungen und Grenzen der aktuellen Ruleset-Konfiguration.
+
+## 6. Planung und Weiterentwicklung
 
 - [Roadmap 2.0](PULSE_ROADMAP_2_0.md) – strategische Entwicklungsplanung.
 - [Roadmap 3.0](PULSE_ROADMAP_3_0.md) – Vorschlag und priorisiertes Backlog; nicht als bereits implementierter Funktionsumfang zu verstehen.
@@ -63,7 +70,7 @@ Willkommen in der technischen Dokumentation von Pulse. Diese Seite ist der zentr
 - [Innovations-Roadmap](PULSE_INNOVATION_ROADMAP.md) – Sammlung strategischer Produktideen.
 - [Verbesserungsplan](VERBESSERUNGSPLAN.md) – dokumentierte Aufgaben und offene Punkte.
 
-## 6. Phasenberichte und historische Nachweise
+## 7. Phasenberichte und historische Nachweise
 
 Dateien mit Namen wie `PHASE*_BERICHT.md`, `PHASE*_PLAN.md` oder `PHASE*_REVIEW.md` dokumentieren einzelne Arbeits- und Prüfzeitpunkte. Sie sind als historische Nachweise gedacht. Ein dort als offen, geplant oder abgeschlossen bezeichneter Punkt kann durch spätere Commits überholt sein.
 

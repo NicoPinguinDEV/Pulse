@@ -32,9 +32,10 @@ Die klassische Branch-Protection-Abfrage lieferte HTTP 403 für die verbundene G
 
 Unter **Repository → Settings → Rules → Rulesets → Pulse – main absichern**:
 
-1. Required Status Checks aktivieren und exakt diese zwei Check-Namen auswählen:
+1. Required Status Checks aktivieren und exakt diese drei Check-Namen auswählen:
    - `Required CI gate (merge + deploy)`
    - `Required security gate (merge + deploy)`
+   - `PR-Titelkonvention, Syntax und automatische Einordnung` aus **Pulse Pull Request Quality**.
 2. „Require branches to be up to date“ aktivieren.
 3. Review-Thread-Auflösung aktivieren.
 4. Approval-Anforderung bei 0 belassen, solange kein unabhängiger Reviewer verfügbar ist. Erst nach Einrichtung eines zweiten berechtigten Reviewers auf 1 erhöhen.
@@ -65,6 +66,31 @@ Der Gate schlägt fehl, sobald ein Pflichtjob fehlt oder nicht `success` zurück
 Workflow: `.github/workflows/security.yml`
 
 Der Job `Required security gate (merge + deploy)` akzeptiert ausschließlich einen erfolgreichen `Lock-Datei (Hashes) + pip-audit`-Job. Dieser prüft die hash-geprüfte Runtime-Lockdatei, bekannte Dependency-Schwachstellen und die Tests mit Coverage.
+
+### 3.3 `Pulse Pull Request Quality`
+
+Workflow: `.github/workflows/pull-request-quality.yml`
+
+Der Job-Check heißt **`PR-Titelkonvention, Syntax und automatische Einordnung`**. Er verlangt Conventional-Commit-Titel, ergänzt Typ-/Bereichs-/Größenlabels anhand von Titel und Dateien und prüft geänderte `.mjs`-Dateien mit `node --check`, ohne sie auszuführen.
+
+Der Workflow verwendet `pull_request_target` nur für vertrauenswürdige Metadatenautomation. Er checkt ausschließlich den Basisbranch aus, liest PR-Dateien über die GitHub-API und führt keinen PR-Code aus. Die Berechtigungen beschränken sich auf `contents: read`, `issues: write` und `pull-requests: write`.
+
+### 3.4 Automatische Issue-Einordnung
+
+Workflow: `.github/workflows/repository-automation.yml`
+
+- synchronisiert Labels aus `.github/labels.json` und Meilensteine aus `.github/milestones.json`;
+- ordnet neue Issues anhand ihrer Formularauswahl einem Produktbereich zu und ergänzt Typ-/`status:needs-triage`-Labels;
+- setzt den Repository-Eigentümer nur dann als Assignee, wenn noch niemand zugewiesen ist;
+- ordnet neue Issues dem Meilenstein **Backlog** nur dann zu, wenn noch kein Meilenstein gesetzt ist.
+
+Bestehende Assignees, Meilensteinentscheidungen und manuell vergebene Prioritäten werden nicht automatisch überschrieben.
+
+### 3.5 Release- und Versionsverwaltung
+
+Workflow: `.github/workflows/publish-release.yml`
+
+Der manuell bestätigte Workflow liest die einzige Versionsquelle `pulse_version.py`, prüft SemVer und doppelte Tags, verlangt erfolgreiche Main-CI für exakt denselben Commit und erstellt ein annotiertes Tag sowie einen Draft-Release mit automatisch generierten Release Notes. Der Release wird nicht automatisch veröffentlicht.
 
 ## 4. Gitleaks
 
@@ -101,7 +127,7 @@ Der VPS-Prüfer `scripts/verify_github_ci.py` wiederholt diese Prüfung unabhän
 - Der Gitleaks-Job erhält nur `contents: read`. PR-Kommentare sind mit `GITLEAKS_ENABLE_COMMENTS=false` deaktiviert, damit Fork-PRs keine Schreibrechte benötigen. Der Scanner-Fehler selbst bleibt ein fehlgeschlagener Pflichtjob.
 - Deploy und Bootstrap erhalten `actions: read` und `contents: read`; VPS-Zugriff erfolgt über die vorgesehenen Environment-Secrets und SSH.
 - Externe Actions in den geprüften Workflows sind auf vollständige 40-stellige Commit-SHAs gepinnt; es wurde kein beweglicher Action-Tag gefunden.
-- Die Workflows nutzen `pull_request`, nicht `pull_request_target`.
+- Die Anwendungs- und Security-CI nutzen `pull_request`. Ausschließlich der Metadatenworkflow `Pulse Pull Request Quality` nutzt `pull_request_target`; er checkt nur den Basisbranch aus und führt keinen PR-Code aus.
 - Job-Limits begrenzen Laufzeiten. Der Lock-Audit und der VPS-Deploy haben 30 Minuten Laufzeitlimit.
 
 ## 7. Letzter erfolgreicher Qualitätsnachweis
