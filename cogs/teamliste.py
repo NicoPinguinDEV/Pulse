@@ -3,6 +3,7 @@ import json
 import sqlite3
 import discord
 from pulse_embed_design import color as _pulse_color
+from pulse_discord_style import edit_styled, send_styled
 from discord import app_commands
 from discord.ext import commands, tasks
 
@@ -515,11 +516,11 @@ class TeamlisteCog(commands.Cog):
                         if len(msg.embeds) == 1 and _embed_signature(msg.embeds[0]) == _embed_signature(embed):
                             continue
 
-                        await msg.edit(embed=embed)
+                        await edit_styled(msg, embed=embed)
                         await asyncio.sleep(2)
 
                     except discord.NotFound:
-                        new_msg = await channel.send(embed=embed)
+                        new_msg = await send_styled(channel, embed=embed)
                         set_msg_id(key, new_msg.id)
                         await asyncio.sleep(2)
 
@@ -533,10 +534,10 @@ class TeamlisteCog(commands.Cog):
                             try:
                                 if msg is None:
                                     msg = await channel.fetch_message(msg_id)
-                                await msg.edit(embed=embed)
+                                await edit_styled(msg, embed=embed)
                                 await asyncio.sleep(2)
                             except discord.NotFound:
-                                new_msg = await channel.send(embed=embed)
+                                new_msg = await send_styled(channel, embed=embed)
                                 set_msg_id(key, new_msg.id)
                                 await asyncio.sleep(2)
                             except discord.HTTPException as retry_error:
@@ -547,13 +548,13 @@ class TeamlisteCog(commands.Cog):
                                 await channel.purge(limit=1, check=lambda m: m.id == msg_id)
                             except discord.HTTPException:
                                 pass
-                            new_msg = await channel.send(embed=embed)
+                            new_msg = await send_styled(channel, embed=embed)
                             set_msg_id(key, new_msg.id)
                             await asyncio.sleep(2)
                         else:
                             print(f"HTTP-Fehler beim Aktualisieren der Teamliste ({key}): {e}")
                 else:
-                    new_msg = await channel.send(embed=embed)
+                    new_msg = await send_styled(channel, embed=embed)
                     set_msg_id(key, new_msg.id)
                     await asyncio.sleep(2)
 
