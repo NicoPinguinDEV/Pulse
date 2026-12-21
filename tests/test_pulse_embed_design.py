@@ -112,7 +112,7 @@ class StandardCardTemplateTests(unittest.TestCase):
     def test_event_card_groups_actor_target_and_reason_without_pinging(self):
         embed = d.make_event_card(
             "highlight",
-            title="Rollenänderung",
+            title="Rollenänderung @everyone",
             event="Eine Teamrolle wurde geändert.",
             actor="@everyone",
             target="<@&123456789012345678>",
@@ -123,6 +123,7 @@ class StandardCardTemplateTests(unittest.TestCase):
             "AUSGEFÜHRT VON", "BETROFFEN", "BEGRÜNDUNG", "ROLLE"
         ])
         self.assertIn("@" + chr(0x200B) + "everyone", embed.fields[0].value)
+        self.assertIn("@" + chr(0x200B) + "everyone", embed.title)
         self.assertNotIn("<@&123456789012345678>", embed.fields[1].value)
         self.assertEqual(embed.colour.value, d.color_int("highlight", self.brand))
 
@@ -130,14 +131,17 @@ class StandardCardTemplateTests(unittest.TestCase):
         embed = d.make_audit_card(
             title="Moderationsereignis",
             action="Verwarnung wurde dokumentiert.",
-            actor="Moderator A",
-            target="Mitglied B",
-            reason="Regelverstoß",
+            actor="@here",
+            target="<@&123456789012345678>",
+            reason="@everyone",
             reference="BM:1234",
         )
         self.assertEqual([field.name for field in embed.fields], [
             "AKTEUR", "ZIEL", "GRUND", "REFERENZ"
         ])
+        self.assertIn("@" + chr(0x200B) + "here", embed.fields[0].value)
+        self.assertNotIn("<@&123456789012345678>", embed.fields[1].value)
+        self.assertIn("@" + chr(0x200B) + "everyone", embed.fields[2].value)
         self.assertIn("AUDIT-PROTOKOLL", embed.footer.text)
 
     def test_metrics_card_puts_period_before_detail_fields(self):
