@@ -4,6 +4,7 @@ import time
 
 import discord
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
+from pulse_discord_style import send_styled
 from pulse_embed_design import color as _pulse_color
 from discord import app_commands
 from discord.ext import commands
@@ -279,7 +280,12 @@ class RPVerwaltungCog(commands.Cog):
         if interaction.guild.icon:
             embed.set_thumbnail(url=interaction.guild.icon.url)
 
-        await interaction.channel.send(embed=embed, view=RPView())
+        await send_styled(
+            interaction.channel,
+            embed=embed,
+            view=RPView(),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
         await interaction.response.send_message(
             f"✅ RP-Verwaltungs-Panel wurde erstellt!\n📢 Ankündigungen werden in {target_ch.mention} gesendet.\n"
             "🔐 Bedienen dürfen Admins, Leitung (Beförderungsrecht) und die in der Verwaltung freigegebenen Rollen.",
