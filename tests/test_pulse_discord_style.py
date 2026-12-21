@@ -138,6 +138,19 @@ class SendTests(unittest.TestCase):
         self.assertEqual(channel.sent[0]["embeds"], batch)
         self.assertNotIn("view", channel.sent[0])
 
+    def test_modern_batch_falls_back_when_one_card_would_be_truncated(self):
+        channel = FakeChannel()
+        batch = [discord.Embed(title="Großer Einzelpost", description="X" * 4096)]
+        with style(MODERN):
+            asyncio.run(st.send_styled_many(
+                channel,
+                embeds=batch,
+                allowed_mentions=discord.AllowedMentions.none(),
+            ))
+        self.assertEqual(len(channel.sent), 1)
+        self.assertEqual(channel.sent[0]["embeds"], batch)
+        self.assertNotIn("view", channel.sent[0])
+
     def test_styled_batch_rejects_more_than_discords_ten_embeds(self):
         channel = FakeChannel()
         batch = [sample_embed() for _ in range(11)]
