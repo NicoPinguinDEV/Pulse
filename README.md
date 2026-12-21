@@ -1,132 +1,158 @@
-# ⚡ Pulse TeamOS
+# Pulse TeamOS
 
-Pulse ist eine Discord-Teamverwaltung mit Web-Dashboard für Moderation, Dienstzeit, Activity Checks, Tickets, Recruiting, Aufgaben, Schulungen und Audit-Funktionen.
+**Ein zentraler Arbeitsplatz für Discord-Teams – vom täglichen Dienst bis zur Administration.**
 
-**Entwicklungsplanung:** [Pulse Roadmap 2.0](docs/PULSE_ROADMAP_2_0.md) – strategische Entwicklungsphasen, Prioritäten und Abnahmekriterien.
-**Technische Architektur:** [Architektur und Refactoring-Leitlinien](docs/ARCHITECTURE.md) – Schichten, Abhängigkeitsregeln und sichere Migrationsstrategie.
+Pulse verbindet einen leistungsfähigen Discord-Bot mit einem webbasierten Team-Dashboard. Teamverwaltung, Recruiting, Tickets, Moderation, Automatisierung und Systembetrieb greifen dabei auf gemeinsame Abläufe und Daten zu.
 
-## Kernfunktionen
+<p align="center">
+  <a href="https://github.com/NicoPinguinDEV/Pulse/actions/workflows/python-syntax.yml">
+    <img alt="Quality and Security Checks" src="https://github.com/NicoPinguinDEV/Pulse/actions/workflows/python-syntax.yml/badge.svg?branch=main">
+  </a>
+  <a href="https://github.com/NicoPinguinDEV/Pulse/actions/workflows/security.yml">
+    <img alt="Security and Coverage" src="https://github.com/NicoPinguinDEV/Pulse/actions/workflows/security.yml/badge.svg?branch=main">
+  </a>
+</p>
 
-- Discord-OAuth-Dashboard mit signierten Sessions
-- Konfigurierbarer Voice-Support mit gemeinsamem Warteraum zu jeder Uhrzeit (ohne neue Kanäle beim Beitritt), einmaliger Eröffnungsansage pro Supportfall und anschließender Endlosschleife der im Dashboard ausgewählten Wartemusik-Datei, automatischer Wiederherstellung aus untätigen Voice-Verbindungen, persistentem Live-Status für Öffnungszeiten/Warteschlange/laufende Gespräche/Bereitschaft, einmaliger Ansage bei geschlossener Supportzeit, Fall-Buttons zum Übernehmen/Übertragen/Beenden, temporären Voice-Rechten, automatischer Bereinigung bei freiwilligem Verlassen und Abschlussprotokoll in Kanal `1531443370172485703`.
-- Honeypot-Schutzkanal `1560397792751657053`: auffälliges Warn-Embed und automatischer Ban bei Nachrichten im verbotenen Kanal
-- Konfigurierbares AutoMod im Adminpanel: Spam/Nachrichtenflut, Massen-Erwähnungen, Discord-Einladungen sowie eigene Wort- und Domainfilter; die erste Regelverletzung wird gelöscht und per DM verwarnt, eine Wiederholung innerhalb einer Stunde führt zu einem 10-Minuten-Timeout. Für die Spam-Erkennung bleiben Nachrichteninhalte ausschließlich kurzzeitig im begrenzten Arbeitsspeicher; sie werden nicht dauerhaft gespeichert oder in Moderationsmeldungen ausgegeben. Maßnahmen werden mit Regel, IDs und Ergebnis ohne Nachrichteninhalt im Pulse-Aktivitätsprotokoll festgehalten.
-- Anti-Nuke im Adminpanel: überwacht ausgewählte Audit-Log-Ereignisse wie Massenbans/-kicks, Löschungen, kritische Rollenberechtigungs-/Positionsänderungen, Kanalberechtigungen, Webhooks und neue Bots; harmlose Kanalnamen- oder Themenänderungen lösen keinen Sperrversuch aus. Bei konfigurierbarer Aktionsschwelle alarmiert Pulse und sperrt den Akteur automatisch. Serverinhaber, Pulse und ausdrücklich freigestellte Nutzer/Rollen sind geschützt. Erfasste Aktionen und erfolgreiche Sperren erscheinen im Aktivitätsprotokoll. Standardmäßig deaktiviert; benötigt „Audit-Log ansehen“ und „Mitglieder bannen“. Anti-Nuke reagiert auf Audit-Logs nach der Discord-Aktion, verhindert sie nicht im Voraus und kann gelöschte Inhalte oder Strukturen nicht wiederherstellen.
-- Geführter Admin-Einrichtungsassistent unter `/setup` mit sicheren Prüfschritten für Discord/OAuth, Rollen, AutoMod, Anti-Nuke und Backups; Änderungen bleiben immer eine bewusste Administratoraktion
-- Notfall-Backup-Server für verifizierte Mitglieder: Nach der normalen Verifikation können Nutzer den zusätzlichen Discord-OAuth-Zugang `identify guilds.join` ausdrücklich und freiwillig freigeben. `/recovery-sync` kann diese Nutzer später einem getrennten Backup-Server hinzufügen; neue Mitglieder erhalten ausschließlich die konfigurierte und auf gefährliche Berechtigungen geprüfte Bürgerrolle. OAuth-Recovery-Tokens liegen verschlüsselt in SQLite, `/recovery-abmelden` löscht die gespeicherte Freigabe. Einrichtung: [Backup-Recovery & IP-Audit](docs/BACKUP_RECOVERY_AND_IP_AUDIT.md).
-- Datenschutzbewusstes Dashboard-IP-Audit: Protokolliert erfolgreiche Team-Dashboard-Anmeldungen (IP, Zeitpunkt und gekürzte Browserkennung), nicht normale Seitenaufrufe oder Bewerbungs-Logins. Die letzten 100 Einträge sind ausschließlich für Administratoren unter Verwaltung → Datenschutz sichtbar; Lesezugriffe werden auditiert, alte Einträge beim nächsten Login/Öffnen der Ansicht nach 30 Tagen bereinigt und die Tabelle ist auf 10.000 Einträge begrenzt. Keine automatische Länderblockierung oder externe IP-Geolokation.
-- Live-Serverstatistiken als nicht betretbare Sprachkanäle: Mitglieder, Boosts, Bots und Rollen werden in einer bestehenden Kategorie automatisch aktualisiert
-- Teamler-Schutz: erkennt massenhafte manuelle Warnungen, sperrt Warn-/Teamaktionen vorübergehend, protokolliert Vorfälle und entfernt bei wiederholtem Missbrauch automatisch Teamrollen (kein Server-Kick)
-- Automatische Discord-Namenspräfixe: die feste Pulse-Teamhierarchie entscheidet über den höchsten Rang (auch wenn Bürger-/VIP-Rollen in Discord höher einsortiert sind); Labels u. a. `PL ✗`, `Stv.PL ✗`, `L.DK ✗`, `Stv.SL ✗`, `L.MA ✗`, `L.Supervisor ✗`, `Sr.Mod ✗`; standardmäßig `Bürger ✗`, individuelle Präfixe für VIP- und andere Rollen, automatische Aktualisierung bei Rollenwechseln und Synchronisierung bestehender Mitglieder; manuelle Präfixe bleiben möglich
-- Teamliste mit Wochenstunden, Dienststatus, LOA, Warnungen und aktuellem Discord-Presence-Status
-- Schichtstart und Activity-Check-Bestätigung bleiben auch während einer eingetragenen Abmeldung möglich. Eine gestartete Schicht beendet die Abmeldung nicht; die Teamliste zeigt den tatsächlichen Dienststatus zusätzlich zur hinterlegten Abmeldung. Nicht bestätigte Activity Checks während einer aktiven Abmeldung führen weiterhin nicht zu einer automatischen Warnung.
-- Activity Check mit eingefrorenem Teilnehmer-Snapshot
-- Warnsystem 1/2/3/4/5 inklusive Discord-Warnrollen und Rücknahme-Historie
-- Beförderungen mit Pflicht-Probezeit (3 oder 7 Tage), automatische Rückstufung auf die vorherige Teamrolle bei Warn während der Probezeit und Team-Kick bei Warn für Test Supporter
-- Team-Warnungen mit konfigurierbarer Laufzeit (1–365 Tage), automatischem Ablauf und Warnrollen-Synchronisierung; temporäre Sperrrollen, normale Warn-4-Downranks und Warn-5-Team-Kicks werden aufgehoben, sobald keine aktiven Warnungen mehr bestehen (Test-Supporter-Kick in der Probezeit bleibt bestehen)
-- Roblox-Spielersuche mit ID-Autovervollständigung
-- Tickets mit Kategorien, Zuständigkeiten, Prioritäten und Transkripten
-- Bewerbungen mit laufbahnspezifischen Online-Eignungstests (Low Team: 12 Fragen/75 %, High Team: 22 Fragen/82 %, Leitungsebene: 30 Fragen/90 %), anspruchsvollen Fallbeispielen zu IC-/RP- und Discord-Regelwerk sowie serverseitiger Bewertung
-- Einstellungen, Besprechungen und Team-News
-- Aufgabenverwaltung, Pulse Inbox und Benachrichtigungen
-- Pulse Suite mit Teamakten, Dienstplan, Recruiting, Audit und Sicherheitsprüfungen
-- TeamOS 2.0 mit Mitarbeiter-Timeline, Score-Verlauf, Achievements und On-/Offboarding
-- 4-Augen-Freigaben für Beförderungen inklusive optionaler Discord-Rollen-Synchronisierung
-- Team-News mit Lesebestätigung, Ideenboard, Team-Ziele und globale Suche
-- Support/SLA-Übersicht, Aufgaben-2.0-Board und Performance-Leaderboards
-- Monatsberichte, CSV/JSON-Export und detailliertes Health/Security Center mit RAM-, KI-Cache- und Warteschlangen-Monitoring
-- Wiederverwendete HTTP-Verbindungspools für KI-/Social-Integrationen und Größenlimits beim Feed-Streaming
-- Vollständige Discord-Struktur- und Pulse-Backups mit Rollen/Kanalberechtigungen, Servereinstellungen, Mitgliedsrollen, SQLite/JSON-Daten, Ticket-Transkripten, validiertem JSON-Download/-Upload, automatischer Sicherheitskopie, sicherem additive Restore-Modus und optionaler exakter Wiederherstellung; automatische isolierte Restore-Tests prüfen mindestens wöchentlich die Sicherbarkeit
-- Sprach-Support: Teamler mit konfigurierter Supportrolle können wartende Fälle auch außerhalb einer aktiven Dienstschicht übernehmen; für die Fallübernahme müssen sie weiterhin einem geeigneten Support-Sprachkanal beitreten.
-- Team-Kalender mit Monatsraster, Monatsnavigation und dauerhafter Event-Erstellung (Titel, Beginn/Ende, Kategorie, Ort und Beschreibung); vorhandene Meetings und Abmeldungen werden ebenfalls angezeigt.
-- Pulse Intelligence (seit 7.9.0): lokaler regelbasierter Copilot ohne externe KI-API, System-Zwilling mit Abhängigkeits-/Auswirkungsübersicht, read-only Was-wäre-wenn-Simulationen für Ticketlast/Team-Ausfall/RAM sowie Workflow-Release-Sandbox mit JSON-Schema-Prüfung ohne Ausführung.
-- Digitale Dashboard-Zwischenrollen direkt in den Pulse-Pro-Einstellungen: interne Rechteprofile erstellen, konfigurieren und vorhandenen Discord-Teamrollen zuordnen, ohne Discord-Rollen oder Serverrechte zu ändern; plus granulare Permission-Overrides und Workflow Center mit Bedingungen/Aktionsketten
+<p align="center">
+  <a href="#funktionen">Funktionen</a> ·
+  <a href="#schnellstart">Schnellstart</a> ·
+  <a href="#dokumentation">Dokumentation</a> ·
+  <a href="#entwicklung--qualität">Entwicklung</a>
+</p>
 
-## Automatisches GitHub-Update beim VPS-Neustart
+---
 
-Nach einmaliger Installation des systemd-Dienstes `pulse-github-update.service` lädt der VPS bei jedem Systemstart den aktuellen Stand von `origin/main`, prüft auf einen sicheren Fast-Forward, sichert die lokalen Runtime-Dateien, baut Pulse bei Codeänderungen neu und wartet auf den Healthcheck. Docker startet den Container nicht vorher mit möglicherweise altem Code. Die eigene Wartemusik `assets/support_wait.mp3` bleibt lokal und wird nicht durch GitHub ersetzt.
+## Überblick
 
-- Status: `systemctl status pulse-github-update.service`
-- Manuell aktualisieren und neu starten: `systemctl restart pulse-github-update.service`
-- Letztes Protokoll: `journalctl -u pulse-github-update.service -n 100 --no-pager`
+Pulse ist als gemeinsames TeamOS konzipiert: Der Discord-Bot übernimmt Interaktionen und Automatisierungen direkt auf dem Server. Das FastAPI-Web-Dashboard stellt Teammitgliedern, Führungskräften und Administratoren die passenden Verwaltungsoberflächen bereit.
 
-Bei nicht erreichbarem GitHub wird der vorhandene Code gestartet, sofern möglich; der Update-Dienst meldet den Fehler und versucht es beim nächsten VPS-Start erneut. Lokale versionierte Änderungen verhindern ein automatisches Überschreiben.
+**Die wichtigsten Ziele:**
 
-## Ressourcen- und RAM-Schutz
+- **Zentrale Verwaltung:** Teamprozesse und wichtige Informationen an einem Ort bündeln.
+- **Nachvollziehbare Abläufe:** Kritische Aktionen, Freigaben und Änderungen protokollieren.
+- **Sichere Berechtigungen:** Zugriffe serverseitig anhand der vorhandenen Team- und Discord-Rechte prüfen.
+- **Zuverlässiger Betrieb:** Backups, Gesundheitsprüfungen, Monitoring und kontrollierte Deployments unterstützen.
+- **Schrittweise Weiterentwicklung:** Bestehende Funktionen und Datenverträge schützen, statt sie durch große Komplettumbauten zu gefährden.
 
-Für den aktuellen VPS mit 2 GiB Host-RAM ist das Pulse-Containerbudget bewusst größer als die früheren 250 MB ausgelegt:
+## Funktionen
 
-- **768 MiB RAM** als Docker-Hard-Limit für Pulse
-- **bis zu 256 MiB zusätzlicher Swap** (höchstens 1.024 MiB zusammen aus RAM und Swap)
-- **500 MB:** Warnung
-- **620 MB:** kritisch; entbehrlicher Roblox-Lookup-Cache wird geleert und Garbage Collection ausgeführt
-- **700 MB:** Notfallwarnung
-- **650 MB:** Notfallstufe fällt zurück; **560 MB:** kritische Stufe fällt zurück; **unter 450 MB:** Normalzustand
+| Bereich | Was Pulse bereitstellt |
+| --- | --- |
+| **Teamverwaltung** | Teamübersicht, Personalakten, Dienstzeiten, Schichten, Abmeldungen, Activity Checks, Warnungen, Beförderungen und On-/Offboarding. |
+| **Recruiting** | Bewerbungsportal, laufbahnspezifische Eignungstests, Fallbeispiele, Recruiting-Übersicht und dokumentierte Bewerbungsgespräche. |
+| **Tickets & Support** | Native Discord-Tickets, Zuständigkeiten, Prioritäten, Transkripte, Voice-Support mit Warteschlange und SLA-Übersichten. |
+| **Moderation & Schutz** | Konfigurierbares AutoMod, Anti-Nuke, Honeypot-Schutz, Team-Schutzmechanismen und nachvollziehbare Audit-Einträge. |
+| **Dashboard & Zusammenarbeit** | Discord-OAuth-Anmeldung, rollenbasierte Verwaltungsbereiche, mobile Teamansicht, Kalender, Team-News, Aufgaben, Inbox und Benachrichtigungen. |
+| **Auswertung & Automatisierung** | Live-Serverstatistiken, Berichte, Exporte, Workflows, Performance-Übersichten und Pulse Intelligence. |
+| **Betrieb & Sicherheit** | Systemstatus, Ressourcenüberwachung, Backup und Restore, Diagnose, Wiederherstellungstests und kontrollierte VPS-Deployments. |
 
-Der Laufzeitmonitor misst den Containerverbrauch einschließlich verfügbarer cgroup-Werte für Kindprozesse wie ffmpeg; die Diagnosen zeigen zusätzlich Prozess-RSS und Prozessspitze. Warnschwellen geben Zeit zum Reagieren, garantieren aber nicht, dass jede Lastspitze unter dem Docker-Limit bleibt. Pulse teilt sich die 2 GiB mit Ubuntu, Docker und ggf. Caddy. Wenn die gemessene Host-Auslastung dauerhaft hoch ist, ist ein Upgrade auf mindestens 4 GiB RAM die zuverlässigere Lösung.
+### Besondere Funktionen
 
-Der RAM-Schutz nutzt die bereits laufende Automationsschleife und startet keinen zusätzlichen Hintergrundprozess. Der begrenzte RAM-Trend-Messring erkennt anhaltendes Wachstum (mindestens 20 MB/Stunde) und meldet es höchstens einmal pro Stunde. Der Roblox-Lookup-Cache ist auf 300 Einträge und fünf Minuten Lebensdauer begrenzt; sein HTTP-Verbindungspool wird wiederverwendet und beim Shutdown geschlossen.
+- **Pulse Intelligence:** lokaler, regelbasierter Copilot ohne externe KI-API. Dazu gehören Systemübersichten, Auswirkungen, rein lesende Was-wäre-wenn-Simulationen und eine Workflow-Sandbox mit Schema-Prüfung.
+- **Mobiles Dashboard:** eigener mobiler Einstieg unter `/mobile`, der dieselbe Anmeldung, Rechteprüfung und Datenbasis wie das Haupt-Dashboard nutzt.
+- **Backup & Wiederherstellung:** Sicherung zentraler Laufzeitdaten mit Manifest und Prüfsummen sowie Validierung und kontrolliertem Restore.
+- **Zwei-Personen-Freigaben:** Kritische Personalaktionen können eine zusätzliche Freigabe erfordern.
+- **Betriebsdiagnose:** Health-Endpunkt, Job-Überwachung, Ressourcenmessung und nachvollziehbare Systemmeldungen.
 
-Der optionale Wert `PULSE_SYSTEM_ALERT_CHANNEL_ID` in der `.env` kann auf einen Textkanal zeigen, in dem Pulse einmalig beim Wechsel der RAM-Warnstufe meldet. Bleibt der Wert leer, werden die Meldungen nur in der Hosting-Konsole protokolliert.
+> **Sicherheitshinweis:** AutoMod und Anti-Nuke sind standardmäßig deaktiviert. Vor dem Aktivieren müssen Schwellenwerte, Ausnahmen, Alarmkanäle und die benötigten Discord-Berechtigungen geprüft werden. Anti-Nuke wertet Discord-Audit-Logs nach einer Aktion aus – es verhindert die ursprüngliche Aktion nicht und kann gelöschte Inhalte oder Strukturen nicht wiederherstellen.
 
-Administratoren können in Discord `/pulse-diagnose` verwenden, um RAM, Datenbanken, Warnrollen und die wichtigsten Team-, Büro- und Social-Kanäle zu prüfen. Der Befehl verändert keine Teamdaten.
+## Technologie
 
-## Kritische Teamaktionen
+| Komponente | Einsatz |
+| --- | --- |
+| Python | Anwendungslogik und Bot-Laufzeit |
+| discord.py | Discord-Commands, Events und Interaktionen |
+| FastAPI | Web-Dashboard und HTTP-Schnittstellen |
+| SQLite / JSON | Lokale Persistenz der Laufzeitdaten |
+| Docker | Reproduzierbare Container-Ausführung |
+| GitHub Actions | Automatisierte Qualitäts-, Sicherheits- und Deployment-Prüfungen |
 
-- `/team-kick` und `/team-exit` entziehen nur die konfigurierten Teamrollen. Die Person bleibt im Discord-Server.
-- `/kick` und `/server-exit` führen einen echten Server-Kick erst nach einer zweiten, anderen berechtigten Führungskraft aus.
-- Server-Kick und Team-Offboarding prüfen Gründe, Berechtigungen und Rollenhierarchie. Vorgänge werden vor Ausführung atomar beansprucht, um doppelte Freigaben zu vermeiden.
-- `/promote` und `/demote` ersetzen konfigurierte Rangrollen durch genau eine Zielrangrolle und erhalten alle anderen Rollen.
-- Die Kernregeln sind in `pulse_safety.py` ohne externe Abhängigkeiten testbar; `tests/test_pulse_safety.py` prüft Hysterese, Rangrollenplanung sowie die Trennung zwischen Server-Kick und Team-Offboarding.
-- AutoMod und Anti-Nuke sind standardmäßig deaktiviert. Vor dem Aktivieren Ausnahmen und Alarmkanal prüfen; automatische Anti-Nuke-Sperren können bei legitimen Massenaktionen auslösen. Die Schwelle, Zeitspanne, Ereignisse und Vertrauensrollen sind konfigurierbar.
+Das Produktionsimage verwendet die Python-Version, die im `Dockerfile` festgelegt ist (derzeit Python 3.15). Die Architektur ist ein gemeinsamer Prozess für Discord-Bot und Dashboard – kein Microservice-System.
 
-## Start
+## Schnellstart
 
-1. Python 3.14+ installieren.
-2. Abhängigkeiten installieren:
-   `pip install -r requirements.txt`
-3. `.env.example` nach `.env` kopieren und Discord-/Dashboard-Werte setzen.
-4. Den Bot starten:
-   `python main.py`
+### Voraussetzungen
 
-Der Webserver wird vom Bot-Prozess gestartet. Für Hosting hinter einem Reverse Proxy sollte `PUBLIC_BASE_URL` auf die öffentliche HTTPS-Adresse zeigen.
+- Python in der Version des aktuellen Dockerfiles
+- Ein Discord-Bot mit den benötigten Gateway-Intents
+- Eine Discord-Anwendung für OAuth2 und Dashboard-Anmeldung
+- Eine öffentliche HTTPS-Adresse, wenn das Dashboard extern erreichbar sein soll
 
-## Öffentliches Bewerbungsportal
+### 1. Repository herunterladen
 
-- Die externe Bewerbungsseite ist unter `/apply` erreichbar. Bewerber müssen sich per Discord verifizieren und die konfigurierte Serverrolle besitzen.
-- Der Zugang wird bei Formularaufruf und erneut beim Absenden serverseitig geprüft.
-- Neue Bewerbungen erscheinen unter `/applications` und lösen eine Benachrichtigung im konfigurierten Recruiting-Kanal mit gezieltem Rollen-Ping aus.
-- Bei der ersten Annahme einer Bewerbung vergibt Pulse ausschließlich die Bewerberolle `1496070682126188604` und lädt zum verpflichtenden Bewerbungsgespräch ein. Die Team-Einstiegsrolle wird erst nach dokumentiertem Gespräch vergeben; anschließend wird die Bewerberolle entfernt.
-- `DISCORD_REDIRECT_URI` muss exakt einer im Discord Developer Portal unter **OAuth2 → Redirects** gespeicherten Adresse entsprechen (typischer Callback-Pfad: `/callback`). Der Bewerbungslogin verwendet diese vorhandene Adresse ebenfalls, statt standardmäßig eine neue `/apply/callback`-Adresse vorauszusetzen.
-- `PUBLIC_BASE_URL` sollte die öffentlich erreichbare kanonische HTTPS-Adresse ohne Pfad sein. `DISCORD_APPLICATION_REDIRECT_URI` ist nur ein Fallback, wenn `DISCORD_REDIRECT_URI` leer ist; nach einer Domain- oder HTTPS-Änderung müssen Hosting-Variable und registrierte Discord-Redirect-URI übereinstimmen.
+```bash
+git clone https://github.com/NicoPinguinDEV/Pulse.git
+cd Pulse
+```
 
-## Pulse-eigenes Ticketsystem
+### 2. Konfiguration vorbereiten
 
-- `/ticketpanels_setup` richtet native Pulse-Ticketpanels in sechs konfigurierten Discord-Kanälen ein.
-- Öffnungen werden in Kanal `1543914075308818503`, Übernahmen in Kanal `1535025111722098778` protokolliert.
-- Das eigene Dashboard `/tickets` zeigt offene, übernommene und geschlossene Pulse-Tickets und erlaubt berechtigten Teammitgliedern, Tickets zu übernehmen, freizugeben oder mit Pflichtgrund zu schließen.
-- Die bestehenden Ticketfunktionen in Discord bleiben aktiv: private Ticketkanäle, Rollenberechtigungen, Priorität, Übernahme, Freigabe, Transkript und Schließen.
-- Alle Ticketdaten liegen in der Pulse-Datenbank. Dafür wird kein externer Ticketbot benötigt.
+```bash
+cp .env.example .env
+```
 
-## Discord-Voraussetzungen
+Trage die Discord-Zugangsdaten und die benötigten Dashboard-Werte in `.env` ein. Wichtig:
 
-Der Bot benötigt je nach aktivierten Modulen unter anderem die Intent-Berechtigungen für Members, Presences und Message Content. Für automatische Rollenänderungen muss die Bot-Rolle über den Team- und Warnrollen stehen und über „Rollen verwalten“ verfügen.
+- `DISCORD_TOKEN`, `DISCORD_CLIENT_ID` und `DISCORD_CLIENT_SECRET` müssen gesetzt werden.
+- `DISCORD_REDIRECT_URI` muss exakt mit einer OAuth2-Redirect-URL im Discord Developer Portal übereinstimmen.
+- `PUBLIC_BASE_URL` muss auf die öffentliche HTTPS-Adresse zeigen.
+- `SESSION_SECRET` muss ein eigener, zufälliger Wert mit mindestens 32 Zeichen sein.
 
-## Daten
+Eine vollständige Beschreibung der Variablen und Betriebsabläufe steht im [Betriebshandbuch](docs/BETRIEB.md). **Die echte `.env`-Datei, Tokens, Schlüssel, Datenbanken und Backups gehören niemals in Git.**
 
-Laufzeitdaten werden lokal in SQLite-Datenbanken und JSON-Dateien gespeichert. Diese Dateien sind absichtlich nicht für das Git-Repository vorgesehen. Regelmäßige Backups sollten außerhalb des Containers bzw. Hosts aufbewahrt werden.
+### 3. Abhängigkeiten installieren und starten
 
-## Eigenes VPS-Hosting
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python main.py
+```
 
-Die Docker-Konfiguration und sichere Umzugs-Checkliste liegen in [`VPS_DEPLOYMENT.md`](VPS_DEPLOYMENT.md). Der VPS nutzt weiterhin dieses GitHub-Repository als Codequelle; GitHub Actions kann exakt den Commit ausrollen, für den die Sicherheits- und Qualitätstests auf `main` erfolgreich waren. Manuelle Deployments prüfen ebenfalls den erfolgreichen CI-Lauf. Deployments laufen nacheinander, brechen bei lokalen versionierten VPS-Änderungen ab, verhindern automatische Rücksetzungen auf ältere Commits und stellen nach einem fehlgeschlagenen Gesundheitscheck den vorherigen Stand wieder her. Docker zeigt den Zustand über `/healthz` an; die Prüfung bestätigt Dashboard, Datenbank, Discord-Bot und Serververbindung. Runtime-Konfiguration, Mitglieder-/Teamdaten, Datenbanken, Backups und Transkripte müssen separat übertragen und gesichert werden.
+Unter Windows PowerShell wird die virtuelle Umgebung mit `\.venv\Scripts\Activate.ps1` aktiviert.
 
-## Projektstruktur
+Der Webserver wird gemeinsam mit dem Bot-Prozess gestartet. Für einen Betrieb hinter einem Reverse Proxy muss `PUBLIC_BASE_URL` auf die öffentliche HTTPS-Adresse zeigen.
 
-Die Ordner- und Modulübersicht steht in [`docs/REPOSITORY_STRUKTUR.md`](docs/REPOSITORY_STRUKTUR.md). Gemeinsam genutzte Hilfsfunktionen liegen im Paket `pulse_shared/utils/`; bisherige `pulse_*.py`-Importnamen bleiben als kompatible Zugänge erhalten. Laufzeit-Wissensdateien und VPS-Betriebsdateien behalten ihre benötigten Root-Pfade.
+### Docker / VPS
 
-## Entwicklung
+Für den Containerbetrieb:
 
-Vor dem Deploy:
+```bash
+docker compose up -d --build
+```
+
+Mit dem vorgesehenen HTTPS-Profil:
+
+```bash
+docker compose --profile https up -d --build
+```
+
+Für die Einrichtung eines Servers, sichere Updates, Backups und Rollbacks nutze die separate [VPS-Deployment-Anleitung](VPS_DEPLOYMENT.md). Für den laufenden Betrieb gibt es zusätzlich das [Betriebshandbuch](docs/BETRIEB.md).
+
+## Dokumentation
+
+Der Dokumentationsordner enthält Architekturunterlagen, Betriebsanleitungen, Sicherheitsprüfungen, Roadmaps und zahlreiche technische Phasenberichte.
+
+**Der beste Einstieg ist der neue [Dokumentationsindex](docs/README.md).** Dort sind die wichtigsten Unterlagen nach Themen sortiert.
+
+| Thema | Dokument |
+| --- | --- |
+| Architektur und technische Grenzen | [Architektur](docs/ARCHITECTURE.md) |
+| Module und Ordnerstruktur | [Repository-Struktur](docs/REPOSITORY_STRUKTUR.md) |
+| Betrieb und Diagnose | [Betriebshandbuch](docs/BETRIEB.md) |
+| Installation auf einem VPS | [VPS Deployment](VPS_DEPLOYMENT.md) |
+| Sicherheitskonzept | [Security Hardening](docs/SECURITY_HARDENING.md) |
+| GitHub-Prüfungen und Quality Gates | [GitHub Quality Gates](docs/GITHUB_QUALITY_GATES.md) |
+| Backup-Recovery und Datenschutz | [Backup-Recovery & IP-Audit](docs/BACKUP_RECOVERY_AND_IP_AUDIT.md) |
+| Mobiles Dashboard | [Mobile Dashboard](docs/MOBILE_DASHBOARD.md) |
+| Strategische Planung | [Roadmap 2.0](docs/PULSE_ROADMAP_2_0.md) |
+| Feature-Inventar | [Feature-Audit](docs/PULSE_FEATURE_AUDIT_177.md) |
+
+**Wichtig bei Planungsunterlagen:** Roadmaps beschreiben Ziele und Backlogs, nicht automatisch bereits ausgelieferte Funktionen. Phasen- und Auditberichte dokumentieren einen bestimmten Prüfzeitpunkt. Vor Entscheidungen immer den jeweiligen Stand, den referenzierten Commit und den aktuellen Code prüfen.
+
+## Entwicklung & Qualität
+
+Vor einem Pull Request können die zentralen Prüfungen lokal ausgeführt werden:
 
 ```bash
 python -m ruff check .
@@ -136,9 +162,44 @@ python tests/smoke_test.py
 python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-GitHub Actions führt die Prüfungen für Pushes und Pull Requests gegen `main` aus. `pip-audit` prüft
-Python-Abhängigkeiten bei Änderungen und wöchentlich; CodeQL analysiert Python und JavaScript/TypeScript,
-und Gitleaks scannt Commits auf versehentlich eingecheckte Geheimnisse. Dependabot erstellt wöchentlich
-gruppierte Aktualisierungs-PRs für Python-Abhängigkeiten und GitHub Actions; größere Versionssprünge bleiben
-zur gezielten Prüfung separate PRs. Der Systemstatus überwacht außerdem bereits Job-Fehler, Datenbank-/Dateiwachstum,
-RAM und wöchentliche Backup-Restore-Tests.
+GitHub Actions führt automatisierte Prüfungen für Pushes und Pull Requests gegen `main` aus. Dazu gehören unter anderem:
+
+- Python-Linting, Syntax-, Smoke- und Regressionstests
+- Prüfung von Abhängigkeiten auf bekannte Sicherheitslücken
+- Secret-Scanning der Repository-Historie
+- Sicherheits- und Coverage-Prüfungen
+- Separate Workflows für Performance-, Restore- und VPS-Themen
+
+Die aktuellen Workflow-Ergebnisse findest du unter [GitHub Actions](https://github.com/NicoPinguinDEV/Pulse/actions).
+
+### Architekturprinzipien
+
+Pulse wird schrittweise zu einem besser modularisierten Monolithen weiterentwickelt. Bestehende Discord-Commands, URLs, Formfelder, Berechtigungen, Datenbankstrukturen und Importpfade werden nicht leichtfertig geändert. Refactorings sollen klein, überprüfbar und durch Regressionstests abgesichert sein.
+
+Weitere Regeln stehen in [ARCHITECTURE.md](docs/ARCHITECTURE.md) und in den Projektleitlinien.
+
+## Projektstruktur
+
+| Pfad | Inhalt |
+| --- | --- |
+| `main.py` | Einstiegspunkt und Prozessstart |
+| `webserver.py` | FastAPI-Kompositionspunkt und bestehende Laufzeitbindungen |
+| `cogs/` | Discord-Commands, Events und Integrationen |
+| `pulse_web/` | Fachlich gruppierte Dashboard-Routen |
+| `pulse_shared/` | Gemeinsam genutzte Hilfsfunktionen und Services |
+| `tests/` | Unit-, Regression-, Smoke- und Architekturtests |
+| `docs/` | Architektur, Betrieb, Sicherheit, Planung und Anleitungen |
+| `.github/workflows/` | Automatisierte CI-, Sicherheits- und Deployment-Abläufe |
+
+## Daten und Datenschutz
+
+Pulse speichert Laufzeitdaten lokal in SQLite-Datenbanken und JSON-Dateien. Diese Daten sind nicht Bestandteil des Quellcodes und gehören in eine geschützte Runtime-Ablage. Zugangsdaten, Session-Geheimnisse, Recovery-Schlüssel, Teamdaten, Bewerbungen, Ticket-Transkripte und Backups dürfen nicht in Commits, Issues oder Pull-Request-Kommentaren veröffentlicht werden.
+
+Details zu Datenflüssen und Speicherorten findest du in der [Datenlandkarte](docs/DATENLANDKARTE.md).
+
+---
+
+<p align="center">
+  <strong>Pulse TeamOS</strong><br>
+  Discord-Bot · Web-Dashboard · Teamverwaltung · Automatisierung
+</p>
