@@ -135,7 +135,7 @@ Jede Welle wird in kleine PRs aufgeteilt. Die Reihenfolge darf angepasst werden,
 - [x] Audit wird in der CI-Workflow-Zusammenfassung veröffentlicht.
 - [x] Gemeinsame Status-, Ereignis-, Audit- und Kennzahlen-Builder ergänzt.
 - [x] Dienst-Panel als erste Pilotmigration auf Pulse-Branding und Components V2 umgestellt; vier persistente `custom_id`-Werte unverändert getestet.
-- [x] Gepufferte Moderations-Logs nutzen für mehrere Einträge einen einheitlichen Batch-Helper: Components V2 zeigt jede Karte in ursprünglicher Reihenfolge in derselben Nachricht; Classic behält die Mehrfach-Embed-Nachricht. Zehn-Karten-Limit und AllowedMentions sind regressionsgetestet.
+- [x] Gepufferte Moderations-Logs nutzen für mehrere Einträge einen einheitlichen Batch-Helper: Components V2 zeigt jede Karte in ursprünglicher Reihenfolge in derselben Nachricht; Classic behält die Mehrfach-Embed-Nachricht. Über 4.000 Zeichen fällt der Helper sicher auf das bisherige Mehrfach-Embed-Format zurück. Zehn-Karten-Limit und AllowedMentions sind regressionsgetestet.
 - [ ] CI-Inventar auswerten und verbleibende Legacy-Aufrufe den Migrationswellen zuordnen.
 - [ ] Migrationswellen 1–7 schrittweise umsetzen.
 - [ ] Gesamtaudit wiederholen; verbleibende Ausnahmen dokumentieren.
