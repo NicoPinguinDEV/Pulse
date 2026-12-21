@@ -85,6 +85,42 @@ jobs:
           python tests/feature_smoke.py
           python tests/smoke_test.py
           python -m unittest discover -s tests -p 'test_*.py'
+      - name: Discord-Nachrichteninventar für Design System 2.0 erstellen
+        run: |
+          python tools/discord_message_audit.py --json > "$RUNNER_TEMP/discord-message-audit.json"
+          python - "$RUNNER_TEMP/discord-message-audit.json" <<'PY'
+          import json
+          import os
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as file:
+              audit = json.load(file)
+
+          totals = audit["totals"]
+          rows = [
+              ("Dateien gescannt", audit["files_scanned"]),
+              ("Dateien mit Discord-Design-Aufrufen", audit["files_with_discord_design_calls"]),
+          ]
+          rows.extend(sorted(totals.items()))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Discord-Nachrichteninventar – Design System 2.0\n\n")
+              summary.write("Read-only Audit; keine Quell- oder Laufzeitdaten wurden verändert.\n\n")
+              summary.write("| Kategorie | Anzahl |\n|---|---:|\n")
+              for label, count in rows:
+                  summary.write(f"| {label} | {count} |\n")
+              summary.write("\n### Dateien mit direkten Embed-Send-/Edit-Aufrufen\n\n")
+              legacy = []
+              for path, data in audit["files"].items():
+                  counts = data["counts"]
+                  direct = counts.get("raw_send_embed", 0) + counts.get("raw_edit_embed", 0)
+                  if direct:
+                      legacy.append((path, direct, counts))
+              if legacy:
+                  for path, direct, counts in legacy:
+                      summary.write(f"- `{path}` – {direct} direkte Aufrufe ({counts.get('raw_send_embed', 0)} Send, {counts.get('raw_edit_embed', 0)} Edit)\n")
+              else:
+                  summary.write("Keine direkten Aufrufe gefunden.\n")
+          PY
       - name: Tests haben keine Laufzeit-JSON im Checkout angelegt
         # Phase 8: Tests dürfen nie team_data.json, audit_logs.json usw. im Arbeitsordner schreiben –
         # lokal (/pulse-verify) wäre das ein Checkout mit echten Teamdaten.
