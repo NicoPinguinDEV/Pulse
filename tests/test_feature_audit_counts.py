@@ -31,12 +31,15 @@ class AuditCountTests(unittest.TestCase):
         self.assertEqual(tuple(map(int, match.groups())), (self.totals["Fertig"], self.totals["Teilweise"], self.totals["Offen"]))
 
     def test_progress_table_matches_the_rows(self):
-        match = re.search(r"\| Fertig \| (\d+) \((\d+) mit [^)]+Branch\) \|\n\| Teilweise \| (\d+) \((\d+) mit [^)]+Branch\) \|", PROGRESS)
+        match = re.search(
+            r"\\| Fertig \\| (\\d+) \\|\\n\\| Teilweise \\| (\\d+) \\|\\n\\| Offen \\| (\\d+) \\|",
+            PROGRESS,
+        )
         self.assertIsNotNone(match)
-        main_done, branch_done, main_partial, branch_partial = map(int, match.groups())
-        self.assertEqual((branch_done, branch_partial), (self.totals["Fertig"], self.totals["Teilweise"]))
-        self.assertEqual(main_done + main_partial, branch_done + branch_partial)   # same 177 functions; the branch only moves rows from partial to done
-        self.assertGreaterEqual(branch_done, main_done)
+        self.assertEqual(
+            tuple(map(int, match.groups())),
+            (self.totals["Fertig"], self.totals["Teilweise"], self.totals["Offen"]),
+        )
 
     def test_no_stale_merge_statements(self):
         for text in (AUDIT, PROGRESS):
