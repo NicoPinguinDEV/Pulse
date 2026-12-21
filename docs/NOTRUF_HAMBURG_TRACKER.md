@@ -27,7 +27,7 @@ Der Bot benötigt im Zielkanal die Berechtigungen „Kanal ansehen“, „Nachri
 ## Darstellung in Discord
 
 Das Dashboard nutzt Pulse's zentrales Discord-Designsystem (`pulse_embed_design.py` und `pulse_discord_style.py`):
-- Im Stil **Modern** wird es als Components-V2-Karte mit Pulse-Branding, Bot-Avatar, klar getrennten Informationsbereichen und Spieler-Auslastungsbalken angezeigt.
+- Im Stil **Modern** wird es als Components-V2-Karte mit Pulse-Branding, Bot-Avatar, klar getrennten Informationsbereichen und einem 20-stufigen Kapazitätsbalken angezeigt. Die Leiste füllt sich anhand der aktuellen Spielerzahl; Grün/Gelb/Rot kennzeichnen niedrige, hohe und nahezu volle Auslastung. Prozentwert und freie Plätze werden mit angezeigt.
 - Im Stil **Classic** bleibt es ein gebrandetes Embed mit derselben Informationsstruktur.
 - Farben und Footer folgen der Konfiguration unter **Verwaltung → Discord-Auftritt → Embed-Design**.
 - Der Roblox-Beitrittsbutton bleibt in beiden Darstellungsarten erhalten.
