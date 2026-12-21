@@ -17,12 +17,13 @@ from discord.ext import commands, tasks
 
 import pulse_db
 import pulse_jobs
+import pulse_ids as _pulse_ids
 
 API_URL = "https://api.emergency-hamburg.com/public/servers"
 POLL_INTERVAL_SECONDS = 600
 JOB_NAME = "Notruf Hamburg Spieler-Dashboard"
 STATE_KEY = "notruf_hamburg_dashboard_v1"
-DEFAULT_CHANNEL_ID = 1474514929682747508
+DEFAULT_CHANNEL_ID = _pulse_ids.NOTRUF_HAMBURG_STATS_CHANNEL_ID
 DEFAULT_SERVER_NAME = "Bochum RP"
 DEFAULT_OWNER_NAME = ""
 DEFAULT_SERVER_CODE = ""
