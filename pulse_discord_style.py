@@ -18,7 +18,7 @@ import discord
 from discord import ui
 from discord.utils import MISSING
 
-from pulse_embed_design import branding, is_modern, layout_from_spec, truncate
+from pulse_embed_design import branding, is_modern, layout_from_spec, layout_text_blocks, truncate
 
 # --------------------------------------------------------------------------- conversion
 
@@ -220,9 +220,19 @@ async def send_styled_many(destination, *, embeds, allowed_mentions=None, modern
         return None
     if len(items) > 10:
         raise ValueError("Discord erlaubt höchstens 10 Embeds pro Nachricht.")
+    if any(not isinstance(embed, discord.Embed) for embed in items):
+        raise TypeError("Alle Einträge müssen discord.Embed-Objekte sein.")
     use_modern = is_modern() if modern is None else modern
     mentions = allowed_mentions if allowed_mentions is not None else discord.AllowedMentions.none()
     if not use_modern:
+        return await destination.send(embeds=items, allowed_mentions=mentions)
+    rendered = [layout_text_blocks(embed_to_spec(embed)) for embed in items]
+    rendered_chars = sum(
+        len(block["main"]) + sum(len(field) for field in block["fields"]) + len(block["footer"])
+        for block in rendered
+    )
+    if rendered_chars > 4000:
+        # Keep the existing single-message grouping if Components V2's shared text limit would be exceeded.
         return await destination.send(embeds=items, allowed_mentions=mentions)
     return await destination.send(
         view=layout_from_embeds(items),
