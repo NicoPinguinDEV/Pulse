@@ -267,6 +267,164 @@ def make_embed(kind: str = "info", **kwargs):
     return to_discord_embed(build_embed_spec(kind, **kwargs))
 
 
+def _card_fields(items, *, inline_default: bool) -> list[tuple[str, str, bool]]:
+    """Normalise card field tuples and neutralise mass/role mentions in dynamic values."""
+    result = []
+    for item in items or ():
+        if not isinstance(item, (tuple, list)) or len(item) not in (2, 3):
+            raise ValueError("Kartenfelder müssen aus (Name, Wert) oder (Name, Wert, Inline) bestehen.")
+        name, value = item[0], item[1]
+        inline = bool(item[2]) if len(item) == 3 else inline_default
+        result.append((neutralize_mentions(name), neutralize_mentions(value), inline))
+    return result
+
+
+def make_status_card(
+    kind: str = "info",
+    *,
+    title: str,
+    status: str = "",
+    description: str = "",
+    metrics=(),
+    details=(),
+    timestamp: datetime | None = None,
+    thumbnail_url: str = "",
+    footer_extra: str = "",
+):
+    """Standard status card: state first, primary metrics second, operational details last."""
+    description_parts = []
+    if status:
+        description_parts.append(f"**{neutralize_mentions(status)}**")
+    if description:
+        description_parts.append(neutralize_mentions(description))
+    fields = _card_fields(metrics, inline_default=True)
+    fields.extend(_card_fields(details, inline_default=False))
+    footer = footer_text(footer_extra) if footer_extra else None
+    return make_embed(
+        kind,
+        title=title,
+        description="\n\n".join(description_parts),
+        fields=fields,
+        timestamp=timestamp,
+        thumbnail_url=thumbnail_url,
+        footer=footer,
+    )
+
+
+def make_event_card(
+    kind: str = "info",
+    *,
+    title: str,
+    event: str,
+    actor: str = "",
+    target: str = "",
+    reason: str = "",
+    details=(),
+    timestamp: datetime | None = None,
+    thumbnail_url: str = "",
+    footer_extra: str = "",
+):
+    """Standard event card for team actions, recruiting and workflow decisions."""
+    fields = []
+    if actor:
+        fields.append(("AUSGEFÜHRT VON", actor, True))
+    if target:
+        fields.append(("BETROFFEN", target, True))
+    if reason:
+        fields.append(("BEGRÜNDUNG", reason, False))
+    fields.extend(_card_fields(details, inline_default=False))
+    footer = footer_text(footer_extra) if footer_extra else None
+    return make_embed(
+        kind,
+        title=title,
+        description=neutralize_mentions(event),
+        fields=fields,
+        timestamp=timestamp,
+        thumbnail_url=thumbnail_url,
+        footer=footer,
+    )
+
+
+def make_audit_card(
+    kind: str = "neutral",
+    *,
+    title: str,
+    action: str,
+    actor: str,
+    target: str,
+    reason: str = "",
+    reference: str = "",
+    details=(),
+    timestamp: datetime | None = None,
+    footer_extra: str = "AUDIT-PROTOKOLL",
+):
+    """Standard audit card with an explicit actor, target, reason and source reference."""
+    fields = [
+        ("AKTEUR", actor, True),
+        ("ZIEL", target, True),
+    ]
+    if reason:
+        fields.append(("GRUND", reason, False))
+    if reference:
+        fields.append(("REFERENZ", reference, False))
+    fields.extend(_card_fields(details, inline_default=False))
+    footer = footer_text(footer_extra) if footer_extra else None
+    return make_embed(
+        kind,
+        title=title,
+        description=neutralize_mentions(action),
+        fields=fields,
+        timestamp=timestamp,
+        footer=footer,
+    )
+
+
+def make_metrics_card(
+    kind: str = "info",
+    *,
+    title: str,
+    summary: str = "",
+    metrics=(),
+    details=(),
+    period: str = "",
+    timestamp: datetime | None = None,
+    thumbnail_url: str = "",
+    footer_extra: str = "",
+):
+    """Standard KPI card: compact inline metrics followed by timeframe and context."""
+    context = list(details or ())
+    if period:
+        context.insert(0, ("ZEITRAUM", period, False))
+    return make_status_card(
+        kind,
+        title=title,
+        description=summary,
+        metrics=metrics,
+        details=context,
+        timestamp=timestamp,
+        thumbnail_url=thumbnail_url,
+        footer_extra=footer_extra,
+    )
+
+
+def progress_bar(current, total, *, width: int = 20) -> str:
+    """Return an occupancy-aware segmented meter; unknown or invalid totals produce no bar."""
+    if isinstance(current, bool) or isinstance(total, bool) or isinstance(width, bool):
+        return ""
+    try:
+        current_value = int(current)
+        total_value = int(total)
+        width_value = int(width)
+    except (TypeError, ValueError, OverflowError):
+        return ""
+    if current_value < 0 or total_value < 1 or width_value < 1 or width_value > 40:
+        return ""
+    percent = min(100, max(0, int(round(100 * current_value / total_value))))
+    filled = max(0, min(width_value, int(round(width_value * percent / 100))))
+    segment = "🟥" if percent >= 90 else "🟨" if percent >= 70 else "🟩"
+    return f"{segment * filled}{'▫️' * (width_value - filled)}  **{percent}%**"
+
+
 def apply_brand_footer(embed, extra: str = ""):
     """Add the brand footer to an existing embed that has none (keeps custom footers)."""
     try:
