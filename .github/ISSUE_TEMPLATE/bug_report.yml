@@ -1,0 +1,81 @@
+name: Fehler melden
+description: Einen reproduzierbaren Fehler oder eine unerwartete Funktion in Pulse melden.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für deinen Fehlerbericht. Bitte beschreibe den Fehler möglichst konkret.
+        **Wichtig:** Keine Discord-Tokens, Passwörter, Session-Schlüssel, IP-Adressen,
+        privaten Mitgliederdaten oder produktiven Datenbankinhalte veröffentlichen.
+        Sicherheitslücken bitte nicht öffentlich in einem Issue beschreiben.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Betroffener Bereich
+      description: Wo tritt der Fehler auf?
+      options:
+        - Discord-Bot & Serverintegration
+        - Web-Dashboard & Zugriff
+        - Teamverwaltung & Personalprozesse
+        - Recruiting & Bewerbungen
+        - Tickets & Voice-Support
+        - Moderation & Serversicherheit
+        - Aufgaben & Zusammenarbeit
+        - Automatisierung & Intelligence
+        - Betrieb, Daten & Wiederherstellung
+        - Dokumentation
+        - Unklar / mehrere Bereiche
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Pulse-Version oder Commit
+      description: Falls bekannt, die Version oder den Commit angeben.
+      placeholder: "z. B. 7.x.x oder Commit-SHA"
+    validations:
+      required: false
+  - type: textarea
+    id: summary
+    attributes:
+      label: Fehlerbeschreibung
+      description: Was funktioniert nicht wie erwartet?
+      placeholder: Beschreibe das beobachtete Verhalten.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Schritte zur Reproduktion
+      description: Welche Schritte führen zum Fehler?
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Erwartetes Verhalten
+      description: Was sollte stattdessen passieren?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevante Fehlermeldung
+      description: Optional. Vor dem Einfügen sensible Daten und Kennungen entfernen.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Zusätzlicher Kontext
+      description: Weitere Hinweise oder bereinigte Screenshots/Informationen.
+    validations:
+      required: false
