@@ -14,7 +14,8 @@ Willkommen in der technischen Dokumentation von Pulse. Diese Seite ist der zentr
 | Konfiguration und laufender Betrieb | [BETRIEB.md](BETRIEB.md) |
 | Serverinstallation und Deployment | [VPS_DEPLOYMENT.md](../VPS_DEPLOYMENT.md) |
 | Sicherheitskonzept und Schutzmaßnahmen | [SECURITY_HARDENING.md](SECURITY_HARDENING.md) |
-| GitHub-CI und Merge-/Deployment-Gates | [GITHUB_QUALITY_GATES.md](GITHUB_QUALITY_GATES.md) |\n| Release-, Versions- und Changelog-Prozess | [GITHUB_RELEASE_PROCESS.md](GITHUB_RELEASE_PROCESS.md) |
+| GitHub-CI und Merge-/Deployment-Gates | [GITHUB_QUALITY_GATES.md](GITHUB_QUALITY_GATES.md) |
+| Release-, Versions- und Changelog-Prozess | [GITHUB_RELEASE_PROCESS.md](GITHUB_RELEASE_PROCESS.md) |\n| Release-, Versions- und Changelog-Prozess | [GITHUB_RELEASE_PROCESS.md](GITHUB_RELEASE_PROCESS.md) |
 
 ## 1. Produkt und Funktionen
 
