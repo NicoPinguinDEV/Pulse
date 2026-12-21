@@ -368,6 +368,34 @@ class RetentionTests(unittest.TestCase):
         )
         _json.dumps(data, default=str)
 
+    def test_export_has_no_fixed_row_limit_and_uses_bounded_batches(self):
+        import sqlite3
+        import pulse_retention
+
+        subject_id = "100000000000000123"
+        row_count = 6205
+        database = Path(ws.DATA_DIR) / "pulse_suite.db"
+        with sqlite3.connect(database) as con:
+            con.execute(
+                "CREATE TABLE suite_large_export_rows("
+                "user_id TEXT NOT NULL, row_id INTEGER NOT NULL, payload TEXT NOT NULL)"
+            )
+            con.executemany(
+                "INSERT INTO suite_large_export_rows(user_id, row_id, payload) VALUES(?,?,?)",
+                ((subject_id, index, f"synthetic-{index}") for index in range(row_count)),
+            )
+
+        exported = pulse_retention.export_person(ws, subject_id)
+        rows = exported["databases"]["pulse_suite.db"]["suite_large_export_rows"]
+
+        self.assertEqual(len(rows), row_count)
+        self.assertEqual(
+            exported["database_export_row_counts"]["pulse_suite.db"]["suite_large_export_rows"],
+            row_count,
+        )
+        self.assertTrue(exported["database_export_complete"])
+        self.assertEqual(exported["database_export_truncated"], {})
+
     def test_moderation_appeals_are_included_for_affected_member_and_reviewer_exports(self):
         import pulse_mod_cases
         import pulse_retention
