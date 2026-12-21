@@ -133,8 +133,8 @@ def _save_state(state: dict) -> None:
     pulse_db.set_setting(STATE_KEY, state)
 
 
-def _occupancy_display(current: int, maximum: int | None, *, width: int = 12) -> str:
-    """Compact, mobile-friendly player-capacity bar; never invents a capacity."""
+def _occupancy_display(current: int, maximum: int | None, *, width: int = 20) -> str:
+    """Return a clearly segmented capacity meter with occupancy-aware colours."""
     try:
         current_value = max(0, int(current))
         maximum_value = int(maximum) if maximum is not None else 0
@@ -142,11 +142,17 @@ def _occupancy_display(current: int, maximum: int | None, *, width: int = 12) ->
         return ""
     if maximum_value < 1:
         return ""
-    ratio = min(1.0, current_value / maximum_value)
-    filled = max(0, min(width, int(round(width * ratio))))
-    percent = int(round(100 * current_value / maximum_value))
-    bar = "▰" * filled + "▱" * (width - filled)
-    return f"{bar}  **{percent}% Auslastung**"
+
+    percent = min(100, max(0, int(round(100 * current_value / maximum_value))))
+    filled = max(0, min(width, int(round(width * percent / 100))))
+    # Traffic-light colours show how close the server is to full capacity.
+    marker = "🟥" if percent >= 90 else "🟨" if percent >= 70 else "🟩"
+    bar = marker * filled + "▫️" * (width - filled)
+    free_slots = max(0, maximum_value - current_value)
+    return (
+        f"{bar}\n"
+        f"**{percent}% AUSLASTUNG** · **{free_slots} Plätze frei**"
+    )
 
 
 def build_dashboard_embed(
@@ -203,7 +209,7 @@ def build_dashboard_embed(
         players = shown.get("current_players", 0)
         maximum = shown.get("max_players")
         maximum_text = str(maximum) if maximum is not None else "–"
-        player_value = f"**{players} / {maximum_text} Spieler online**"
+        player_value = f"# {players} / {maximum_text}\n**SPIELER ONLINE**"
         occupancy = _occupancy_display(players, maximum)
         if occupancy:
             player_value += f"\n{occupancy}"
