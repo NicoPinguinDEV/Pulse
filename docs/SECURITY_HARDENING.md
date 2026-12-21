@@ -144,13 +144,43 @@ Vier-Augen-Prinzip, einheitliche Sichtbarkeitsregel auf der Personenseite, keine
 `re.MULTILINE` im Workflow-Test, zusätzliche Positiv-/Randfalltests (`ReviewFollowUpTests`, `RecoveryAndFeedEdgeTests`, `TeamPrivacyPositiveTests`).
 Nicht umgesetzt: Startwarnung, wenn weder `PUBLIC_BASE_URL` noch `DISCORD_REDIRECT_URI` gesetzt ist (Host-Fallback, siehe SEC-02; hinter Caddy wirkungslos).
 
-## 9. Manuelle Sicherheitseinstellungen (nur Repository-Inhaber / VPS)
+## 9. GitHub- und CI/CD-Sicherheit (Nachprüfung 2026-12-21)
 
-Nicht verifiziert in dieser Runde (kein GitHub-Zugriff aus der Prüfumgebung, kein VPS-Zugriff). Stand des letzten Berichts (2026-10-24):
+### Aktuell verifizierter Zustand
 
-1. **GitHub → Settings → Branches/Rulesets:** Ruleset für `main` – Pull Request erforderlich, Status-Checks „Pulse Quality and Security Checks“ erforderlich, Force-Push und Löschen verbieten.
-2. **GitHub → Settings → Environments → `production`:** Required reviewers und Deployment-Branch-Policy „nur `main`“.
-3. **GitHub → Settings → Code security:** Dependabot security updates aktivieren (Versionsupdates sind per `dependabot.yml` aktiv); Secret Scanning + Push Protection und CodeQL aktiv lassen.
-4. **VPS:** Deploy-SSH-Schlüssel in `authorized_keys` mit `command=`/`restrict` auf das Deploy-Skript beschränken; prüfen, dass `PULSE_PUBLISH_HOST` in `.env` nicht `0.0.0.0` ist (außer gewollt); nach dem nächsten Deploy `docker inspect pulse-teamos --format '{{.HostConfig.CapDrop}} {{.HostConfig.SecurityOpt}} {{.HostConfig.PidsLimit}}'` prüfen und Healthcheck abwarten.
-5. **VPS:** geänderte Unit übernehmen: `install -m 644 systemd/pulse-host-agent.service /etc/systemd/system/ && systemctl daemon-reload && systemctl restart pulse-host-agent`; das Boot-Skript installiert sich beim nächsten Boot-Update selbst nach `/usr/local/sbin`.
-6. **Discord:** offene Beförderungsanträge mit Nicht-Teamrollen prüfen (werden jetzt abgelehnt); prüfen, ob Rollen mit Admin-/Moderationsrechten unterhalb der Teamleitungsrollen liegen.
+Das Repository besitzt das aktive Ruleset **„Pulse – main absichern“** (ID `27350563`) für `refs/heads/main`.
+
+- Pull Requests sind vorgeschrieben.
+- Branch-Löschung und Non-Fast-Forward-Updates sind gesperrt.
+- Die Bypass-Liste ist leer; GitHub meldet `current_user_can_bypass: never`.
+- **Die Required-Status-Check-Liste ist leer.** Ein aktives Ruleset allein macht CI-Ergebnisse daher noch nicht zur Merge-Voraussetzung.
+- Die Zahl verpflichtender Review-Freigaben ist 0; `required_review_thread_resolution` ist `false`.
+- Der klassische Branch-Protection-Endpunkt war für die verwendete GitHub-Verbindung nicht lesbar (HTTP 403). Diese zusätzliche Einstellung wird hier deshalb nicht als geprüft oder deaktiviert dargestellt.
+
+### Exakte Required Status Checks
+
+Im Ruleset für `main` müssen genau diese stabilen Check-Namen als Required Checks ausgewählt werden:
+
+1. `Required CI gate (merge + deploy)` aus **Pulse Quality and Security Checks**.
+2. `Required security gate (merge + deploy)` aus **Pulse Sicherheit & Abdeckung**.
+
+Nicht nur die Workflow-Titel auswählen. Die beiden Gate-Jobs sind die Sammelprüfungen, die sämtliche Pflichtjobs bewerten. Der CI-Gate erlaubt den E2E-Skip nur dann, wenn der erfolgreiche Pfadfilter ihn ausdrücklich als nicht erforderlich ausweist; der optionale Schichthistorie-Benchmark läuft nur beim vorgesehenen manuellen Start oder auf dem Feature-Branch. Andere fehlgeschlagene, abgebrochene oder unerwartet übersprungene Pflichtjobs lassen den Gate fehlschlagen.
+
+### Empfohlene Ruleset-Einstellungen
+
+- Ziel: `refs/heads/main`; Enforcement: `Active`.
+- Pull Request erforderlich.
+- Required Status Checks: exakt die beiden oben genannten Gate-Namen.
+- „Require branches to be up to date“ aktivieren, damit die Prüfungen den aktuellen `main`-Stand betreffen.
+- „Require review thread resolution“ aktivieren.
+- Erforderliche Approval-Zahl vorerst **0**, solange kein unabhängiger Reviewer tatsächlich verfügbar ist. Erst nach Einrichtung eines zweiten berechtigten Reviewers auf 1 erhöhen; keine nicht erfüllbare Selbstfreigabe erzwingen.
+- Branch-Löschung und Force-Push/Non-Fast-Forward weiterhin verbieten.
+- Bypass-Liste leer lassen, auch für Administratoren.
+
+Die GitHub-Verbindung kann das Ruleset lesen, bietet aber keine Schreiboperation für Repository-Rulesets oder klassische Branch-Protection-Regeln. Die genannten Einstellungsänderungen müssen deshalb durch einen Repository-Administrator in **Settings → Rules → Rulesets → Pulse – main absichern** vorgenommen und anschließend mit einem Test-PR nachgewiesen werden.
+
+### CI/CD-Verifikation
+
+Der Deployment-Workflow prüft beide erfolgreichen Push-Workflows auf exakt derselben vollständigen Commit-SHA und bewertet zusätzlich ihre Pflichtjobs. Fehlende, unvollständige, fehlgeschlagene oder unerwartet übersprungene Jobs blockieren das Deployment. Die Workflows verwenden minimale `GITHUB_TOKEN`-Berechtigungen; der Gitleaks-Job hat nur `contents: read` und deaktiviert PR-Kommentare (`GITLEAKS_ENABLE_COMMENTS=false`), damit Fork-PRs keine Schreibrechte benötigen. Ein Secret-Fund lässt den Scan-Job weiterhin fehlschlagen. Externe GitHub Actions sind auf vollständige Commit-SHAs gepinnt.
+
+Die vollständige Konfiguration, die Job-Ausnahmen und die dokumentierten Gitleaks-Läufe stehen in [GITHUB_QUALITY_GATES.md](GITHUB_QUALITY_GATES.md).

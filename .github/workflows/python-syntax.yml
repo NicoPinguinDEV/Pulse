@@ -17,10 +17,10 @@ jobs:
     name: Repository auf offengelegte Geheimnisse prüfen
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # No PR write permission is needed: scanner failures are enforced by the CI gate.
+    # Gitleaks comments are disabled so fork PRs work with GitHub's read-only token.
     permissions:
       contents: read
-      pull-requests: read
-      security-events: write
     steps:
       - name: Repository inklusive Historie auschecken
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,6 +32,7 @@ jobs:
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
 
   dependency-audit:
     name: Abhängigkeiten auf Sicherheitslücken prüfen

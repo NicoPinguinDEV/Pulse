@@ -32,6 +32,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (vars.PULSE_AUTO_DEPLOY == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
     environment: production
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # O-03 / M-A4-1: every step uses steps.verified.outputs.sha – exactly the commit the checks ran on, never the
     # ref a manual run was dispatched from (that ref's deploy script would otherwise run on the VPS).
     steps:
