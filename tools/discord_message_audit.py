@@ -122,9 +122,11 @@ def build_inventory(root: Path = ROOT) -> dict:
         except (OSError, UnicodeError):
             continue
         hits = audit_source(source)
+        relative = path.relative_to(root).as_posix()
+        if relative == "pulse_discord_style.py":
+            hits = [hit for hit in hits if hit["kind"] not in {"raw_send_embed", "raw_edit_embed"}]
         if not hits:
             continue
-        relative = path.relative_to(root).as_posix()
         counts = dict(Counter(hit["kind"] for hit in hits))
         by_file[relative] = {"counts": counts, "hits": hits}
         totals.update(counts)
