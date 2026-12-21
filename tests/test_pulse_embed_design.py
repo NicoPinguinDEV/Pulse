@@ -122,7 +122,7 @@ class StandardCardTemplateTests(unittest.TestCase):
         self.assertEqual([field.name for field in embed.fields], [
             "AUSGEFÜHRT VON", "BETROFFEN", "BEGRÜNDUNG", "ROLLE"
         ])
-        self.assertIn("@\\u200beveryone", embed.fields[0].value)
+        self.assertIn("@" + chr(0x200B) + "everyone", embed.fields[0].value)
         self.assertNotIn("<@&123456789012345678>", embed.fields[1].value)
         self.assertEqual(embed.colour.value, d.color_int("highlight", self.brand))
 
