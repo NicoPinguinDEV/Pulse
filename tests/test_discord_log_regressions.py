@@ -168,7 +168,7 @@ class DiscordLogRegressionTests(unittest.TestCase):
         self.assertIn("_embed_signature(msg.embeds[0]) == _embed_signature(embed)", method)
         self.assertLess(
             method.index("_embed_signature(msg.embeds[0]) == _embed_signature(embed)"),
-            method.index("await msg.edit(embed=embed)"),
+            method.index("await edit_styled(msg, embed=embed)"),
         )
         self.assertIn("_retry_after_seconds(e)", method)
         self.assertIn("Retry-After", source)
