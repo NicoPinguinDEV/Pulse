@@ -304,7 +304,7 @@ def make_status_card(
     footer = footer_text(footer_extra) if footer_extra else None
     return make_embed(
         kind,
-        title=title,
+        title=neutralize_mentions(title),
         description="\n\n".join(description_parts),
         fields=fields,
         timestamp=timestamp,
@@ -335,10 +335,11 @@ def make_event_card(
     if reason:
         fields.append(("BEGRÜNDUNG", reason, False))
     fields.extend(_card_fields(details, inline_default=False))
+    fields = _card_fields(fields, inline_default=False)
     footer = footer_text(footer_extra) if footer_extra else None
     return make_embed(
         kind,
-        title=title,
+        title=neutralize_mentions(title),
         description=neutralize_mentions(event),
         fields=fields,
         timestamp=timestamp,
@@ -370,10 +371,11 @@ def make_audit_card(
     if reference:
         fields.append(("REFERENZ", reference, False))
     fields.extend(_card_fields(details, inline_default=False))
+    fields = _card_fields(fields, inline_default=False)
     footer = footer_text(footer_extra) if footer_extra else None
     return make_embed(
         kind,
-        title=title,
+        title=neutralize_mentions(title),
         description=neutralize_mentions(action),
         fields=fields,
         timestamp=timestamp,
