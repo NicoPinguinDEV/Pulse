@@ -104,11 +104,26 @@ class NotrufHamburgDashboardDesignTests(unittest.TestCase):
         self.assertIn("46 / 50", embed.fields[1].value)
         self.assertNotIn("0 / 50", " ".join(field.value for field in embed.fields))
 
-    def test_capacity_bar_handles_unknown_capacity_without_fabricating_percent(self):
+    def test_capacity_bar_fills_and_changes_colour_with_occupancy(self):
+        low = _occupancy_display(10, 50)
+        medium = _occupancy_display(40, 50)
+        high = _occupancy_display(46, 50)
+
+        self.assertIn("20% AUSLASTUNG", low)
+        self.assertEqual(low.count("🟩"), 4)
+        self.assertIn("80% AUSLASTUNG", medium)
+        self.assertEqual(medium.count("🟨"), 16)
+        self.assertIn("92% AUSLASTUNG", high)
+        self.assertEqual(high.count("🟥"), 18)
+        self.assertEqual(high.count("▫️"), 2)
+        self.assertIn("4 Plätze frei", high)
+
+    def test_capacity_bar_handles_unknown_capacity_and_overflow(self):
         self.assertEqual(_occupancy_display(46, None), "")
-        display = _occupancy_display(46, 50)
-        self.assertIn("92% Auslastung", display)
-        self.assertEqual(len(display.split("  ")[0]), 12)
+        full = _occupancy_display(55, 50)
+        self.assertIn("100% AUSLASTUNG", full)
+        self.assertEqual(full.count("🟥"), 20)
+        self.assertIn("0 Plätze frei", full)
 
 if __name__ == "__main__":
     unittest.main()
