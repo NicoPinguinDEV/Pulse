@@ -3,9 +3,9 @@
 Re-Audit der 177 Funktionsanforderungen. Maßgeblich ist der Einzelstatus in `docs/PULSE_FEATURE_AUDIT_177.md`.
 Regeln: kleine Blöcke, je Block ein Feature-Branch ab `main`, Verhaltenstests, Rechte-/Datenschutzprüfung, PR und CI. Keine Produktivdaten, Discord-Server oder VPS-Aktionen im Rahmen dieser Arbeit.
 
-## Stand 2026-12-15 (Feature-Branch): 174 fertig / 3 teilweise / 0 offen
+## Stand 2026-12-22 (main): 174 fertig / 3 teilweise / 0 offen
 
-Die 177 Funktionen sind im Repository vorhanden; auf dem konsolidierten Feature-Branch erfüllen **174** die beschriebene Kernanforderung, **3** bleiben teilweise (#10, #70, #117). #4 ist durch die bereits auf `main` integrierte Autocomplete-Abdeckung vollständig. #123 ist mit der zentralen Vorlagenbibliothek für Bewerber, Tickets, Ankündigungen, Moderation und Welcome/Leave vollständig verbunden. #330 ergänzt gezielte Live-DOM-Updates ausgewählter Nur-Lese-Bereiche; #331 lokalisiert bekannte statische Modal-Texte mit exakten Übersetzungen. Der Zähler wird aus den Einzelzeilen mit `python tools/audit_counts.py` berechnet und durch `tests/test_feature_audit_counts.py` geprüft. Keine Live-Discord-Aktion, Produktivdatenänderung oder VPS-Änderung wurde vorgenommen.
+Auf dem geprüften Main-Commit `5683f025` erfüllen **174** der 177 Funktionen die dokumentierte Kernanforderung; **3** bleiben teilweise (#10, #70, #117). #4 ist durch die integrierte Autocomplete-Abdeckung vollständig. #123 ist mit der zentralen Vorlagenbibliothek für Bewerber, Tickets, Ankündigungen, Moderation und Welcome/Leave vollständig verbunden. #330 ergänzt gezielte Live-DOM-Updates ausgewählter Nur-Lese-Bereiche; #331 lokalisiert bekannte statische Modal-Texte mit exakten Übersetzungen; #332 integriert weitere Vorlagenverbraucher. Der Zähler wird aus den Einzelzeilen mit `python tools/audit_counts.py` berechnet und durch `tests/test_feature_audit_counts.py` direkt gegen diese Main-Zählung geprüft. Keine Live-Discord-Aktion, Produktivdatenänderung oder VPS-Änderung wurde vorgenommen.
 
 ## Block F – Zentrale Integration (Re-Audit)
 
@@ -22,13 +22,14 @@ Die Grundbausteine sind vorhanden und teilweise integriert. Ein Modul oder eine 
 
 ## Stand auf main
 
-Baseline ist `main` @ `47e08485` vom 14.12.2026. Die folgende Statussumme trennt den unveränderten Main-Stand von diesem Issue-Branch; die zusätzliche #4-Abdeckung liegt zur Prüfung im offenen PR. Einzelstatus und Belege stehen in `docs/PULSE_FEATURE_AUDIT_177.md`; `tools/audit_counts.py` zählt die 177 Zeilen und `tests/test_feature_audit_counts.py` prüft die Konsistenz.
+Baseline ist `main` @ `5683f025` vom 21.12.2026. Die folgende Summe beschreibt den aktuellen Main-Audit; es gibt für diese 177 Zeilen keinen separaten, abweichenden Feature-Branch-Zähler. Einzelstatus und Belege stehen in `docs/PULSE_FEATURE_AUDIT_177.md`; `tools/audit_counts.py` zählt die 177 Zeilen und `tests/test_feature_audit_counts.py` prüft die Konsistenz.
 
 | Status | Anzahl |
 |---|---:|
-| Fertig | 173 (174 mit konsolidiertem Branch) |
-| Teilweise | 4 (3 mit konsolidiertem Branch) |
+| Fertig | 174 |
+| Teilweise | 3 |
 | Offen | 0 |
+| **Gesamt** | **177** |
 
 ### Historischer Verlauf der Umsetzungswellen vom 13.11.2026
 
