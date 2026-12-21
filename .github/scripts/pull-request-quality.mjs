@@ -92,9 +92,11 @@ desiredLabels.add(sizeLabel);
 
 const currentIssue = await request(`/repos/${repository}/issues/${pull.number}`);
 const currentLabels = (currentIssue.labels || []).map((label) => label.name);
+const managedReleaseAliases = new Set(["bug", "enhancement", "documentation"]);
 for (const oldLabel of currentLabels) {
   if (
     (/^(area|type|size):/.test(oldLabel) && !desiredLabels.has(oldLabel)) ||
+    (managedReleaseAliases.has(oldLabel) && !desiredLabels.has(oldLabel)) ||
     (oldLabel === "python" && !desiredLabels.has(oldLabel)) ||
     (oldLabel === "dependencies" && !desiredLabels.has(oldLabel)) ||
     (oldLabel === "github_actions" && !desiredLabels.has(oldLabel))
