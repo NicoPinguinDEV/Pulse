@@ -1,5 +1,7 @@
 # Pulse Discord-Design, Willkommen/Abschied und Verwaltungsbereich
 
+> **Aktueller Zielstandard:** [Pulse Discord Design System 2.0](PULSE_DISCORD_DESIGN_SYSTEM_2.md) · [Issue #353](https://github.com/NicoPinguinDEV/Pulse/issues/353). Diese Datei dokumentiert die vorhandene Architektur und bisherige Migrationen; neue Arbeiten richten sich nach dem 2.0-Standard.
+
 Stand: Oktober 2026 · Version laut `pulse_version.py`: 7.9.7.
 
 ## 1. Zentrales Embed-Designsystem (`pulse_embed_design.py`)
