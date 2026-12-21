@@ -165,7 +165,8 @@ if (changedScripts.length) {
       if (!response.ok) {
         throw new Error(`JavaScript-Datei konnte nicht aus dem PR gelesen werden: ${file.filename} (HTTP ${response.status})`);
       }
-      const source = Buffer.from(await response.arrayBuffer());      const temporaryFile = path.join(temporaryDirectory, path.basename(file.filename));
+      const source = Buffer.from(await response.arrayBuffer());
+      const temporaryFile = path.join(temporaryDirectory, path.basename(file.filename));
       fs.writeFileSync(temporaryFile, source);
       const check = spawnSync("node", ["--check", temporaryFile], { encoding: "utf8" });
       if (check.status !== 0) {
@@ -179,7 +180,7 @@ if (changedScripts.length) {
 }
 
 console.log(
-  `PR #${pull.number}: ${changedFiles.length} Dateien, +${additions}/-${deletions}, Labels: ${labelsToAdd.join(", ")}`
+  `PR #${pull.number}: ${changedFiles.length} Dateien; Titel: ${titleMatch ? "gültig" : "ungültig"}.`
 );
 if (qualityFailed) {
   process.exitCode = 1;
