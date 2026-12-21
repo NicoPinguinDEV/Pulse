@@ -91,7 +91,7 @@ def audit_source(source: str) -> list[dict]:
             continue
         if index == 0 or tokens[index - 1].type != tokenize.OP or tokens[index - 1].string != ".":
             continue
-        call, _ = _call_tokens(tokens, index + 1)
+        call, _ = _call_tokens(tokens, index)
         if not call or not _has_embed_keyword(call):
             continue
         kind = "raw_edit_embed" if item.string == "edit" else "raw_send_embed"
