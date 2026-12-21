@@ -232,7 +232,7 @@ async def send_styled_many(destination, *, embeds, allowed_mentions=None, modern
         title = f"### {spec['title']}" if spec.get("title") else ""
         body = str(spec.get("description") or "")
         fields = sum(
-            len(f"**{name or chr(0x200b)}**\\n{value or '–'}")
+            len(f"**{name}**\n{value}")
             for name, value, _inline in spec.get("fields", [])
         )
         footer = str(spec.get("footer") or "")
