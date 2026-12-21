@@ -18,7 +18,7 @@ import discord
 from discord import ui
 from discord.utils import MISSING
 
-from pulse_embed_design import branding, is_modern, layout_from_spec, truncate
+from pulse_embed_design import branding, is_modern, layout_from_spec, layout_text_blocks, truncate
 
 # --------------------------------------------------------------------------- conversion
 
@@ -79,6 +79,24 @@ def layout_from_embed(embed: discord.Embed, *, content: str | None = "", view=No
             item._view = None
             item._parent = None
     return layout_from_spec(spec, mention_line=truncate(content or "", 1000), action_rows=rows)
+
+
+def layout_from_embeds(embeds) -> ui.LayoutView:
+    """Combine up to ten existing embeds into one Components V2 message without changing their order."""
+    items = list(embeds or ())
+    if not 1 <= len(items) <= 10:
+        raise ValueError("Eine Discord-Nachricht muss zwischen 1 und 10 Karten enthalten.")
+    layout = ui.LayoutView(timeout=None)
+    for embed in items:
+        if not isinstance(embed, discord.Embed):
+            raise TypeError("Alle Einträge müssen discord.Embed-Objekte sein.")
+        single = layout_from_embed(embed)
+        for child in list(single.children):
+            # A component can belong to only one LayoutView. Detach the container before re-parenting it.
+            child._view = None
+            child._parent = None
+            layout.add_item(child)
+    return layout
 
 
 def text_layout(text: str) -> ui.LayoutView:
@@ -189,6 +207,51 @@ async def send_styled(destination, *, content: str | None = None, embed: discord
         # former plain-text content pinged, never the embed text.
         extra["allowed_mentions"] = mentions_from_content(content)
     return await destination.send(view=layout or layout_from_embed(embed, content=content, view=view), **extra)
+
+
+async def send_styled_many(destination, *, embeds, allowed_mentions=None, modern: bool | None = None):
+    """Send up to ten embeds as one batch, using one modern container per card when enabled.
+
+    Classic mode keeps Discord's original multi-embed payload. Modern mode preserves the
+    same message count, card order and explicit AllowedMentions policy.
+    """
+    items = list(embeds or ())
+    if not items:
+        return None
+    if len(items) > 10:
+        raise ValueError("Discord erlaubt höchstens 10 Embeds pro Nachricht.")
+    if any(not isinstance(embed, discord.Embed) for embed in items):
+        raise TypeError("Alle Einträge müssen discord.Embed-Objekte sein.")
+    use_modern = is_modern() if modern is None else modern
+    mentions = allowed_mentions if allowed_mentions is not None else discord.AllowedMentions.none()
+    if not use_modern:
+        return await destination.send(embeds=items, allowed_mentions=mentions)
+    raw_text_chars = 0
+    for embed in items:
+        spec = embed_to_spec(embed)
+        title = f"### {spec['title']}" if spec.get("title") else ""
+        body = str(spec.get("description") or "")
+        fields = sum(
+            len(f"**{name}**\n{value}")
+            for name, value, _inline in spec.get("fields", [])
+        )
+        footer = str(spec.get("footer") or "")
+        if footer or spec.get("timestamp"):
+            # Reserve enough room for the rendered timestamp and Markdown separators.
+            footer += " " * (40 if spec.get("timestamp") else 3)
+        raw_text_chars += len(title) + len(body) + fields + len(footer) + 8
+    if raw_text_chars > 4000:
+        # Check the untruncated source: layout_text_blocks() intentionally truncates descriptions.
+        return await destination.send(embeds=items, allowed_mentions=mentions)
+    try:
+        layout = layout_from_embeds(items)
+        # Keep a generous guard for Discord's message-wide component budget.
+        if sum(1 for _ in layout.walk_children()) > 40:
+            return await destination.send(embeds=items, allowed_mentions=mentions)
+    except ValueError:
+        # A modern component tree that exceeds a platform limit falls back without dropping cards.
+        return await destination.send(embeds=items, allowed_mentions=mentions)
+    return await destination.send(view=layout, allowed_mentions=mentions)
 
 
 def mentions_from_content(content: str | None) -> discord.AllowedMentions:

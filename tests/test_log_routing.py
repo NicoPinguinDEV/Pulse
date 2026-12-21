@@ -62,8 +62,15 @@ class CogTests(unittest.TestCase):
         channels = {10: self.log, 11: self.voice_log}
         self.guild = SimpleNamespace(id=1, get_channel=channels.get)
         pulse_db.set_setting("moderation_log_channel_id", "10")
-        from cogs.advanced_logs import AdvancedLogs
-        self.cog = AdvancedLogs(SimpleNamespace(get_guild=lambda gid: self.guild))
+        from cogs import advanced_logs
+        self.batch_send_patch = patch.object(advanced_logs, "send_styled_many", self._send_batch_as_classic_payload)
+        self.batch_send_patch.start()
+        self.addCleanup(self.batch_send_patch.stop)
+        self.cog = advanced_logs.AdvancedLogs(SimpleNamespace(get_guild=lambda gid: self.guild))
+
+    async def _send_batch_as_classic_payload(self, channel, *, embeds, allowed_mentions=None, **kwargs):
+        """Keep routing/queue tests focused on batching; Components V2 is tested separately."""
+        await channel.send(embeds=embeds, allowed_mentions=allowed_mentions)
 
     def tearDown(self):
         lc._CACHE.update(at=-1e9, cfg=None)

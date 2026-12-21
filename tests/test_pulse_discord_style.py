@@ -95,6 +95,70 @@ class SendTests(unittest.TestCase):
         self.assertIs(channel.sent[0]["embed"], embed)
         self.assertEqual(channel.sent[0]["content"], "hi")
 
+    def test_modern_sends_multiple_embeds_as_ordered_containers_in_one_message(self):
+        channel = FakeChannel()
+        first = sample_embed()
+        second = discord.Embed(title="Zweiter Audit-Eintrag", description="Kein Ping <@123456789012345678>")
+        with style(MODERN):
+            asyncio.run(st.send_styled_many(
+                channel,
+                embeds=[first, second],
+                allowed_mentions=discord.AllowedMentions.none(),
+            ))
+        self.assertEqual(len(channel.sent), 1)
+        sent = channel.sent[0]
+        self.assertNotIn("embeds", sent)
+        self.assertIsInstance(sent["view"], discord.ui.LayoutView)
+        self.assertEqual(len(sent["view"].children), 2)
+        components = json.dumps(sent["view"].to_components(), ensure_ascii=False)
+        self.assertLess(components.index(first.title), components.index(second.title))
+        self.assertFalse(sent["allowed_mentions"].users)
+        self.assertFalse(sent["allowed_mentions"].roles)
+        self.assertFalse(sent["allowed_mentions"].everyone)
+
+    def test_classic_sends_multiple_embeds_in_one_message(self):
+        channel = FakeChannel()
+        batch = [sample_embed(), discord.Embed(title="Zweiter Eintrag")]
+        with style(CLASSIC):
+            asyncio.run(st.send_styled_many(channel, embeds=batch, allowed_mentions=discord.AllowedMentions.none()))
+        self.assertEqual(len(channel.sent), 1)
+        self.assertEqual(channel.sent[0]["embeds"], batch)
+        self.assertIs(channel.sent[0]["embeds"][0], batch[0])
+        self.assertNotIn("view", channel.sent[0])
+
+    def test_modern_batch_falls_back_to_one_classic_message_above_v2_text_limit(self):
+        channel = FakeChannel()
+        batch = [
+            discord.Embed(title="Großer Eintrag 1", description="A" * 2100),
+            discord.Embed(title="Großer Eintrag 2", description="B" * 2100),
+        ]
+        with style(MODERN):
+            asyncio.run(st.send_styled_many(channel, embeds=batch, allowed_mentions=discord.AllowedMentions.none()))
+        self.assertEqual(len(channel.sent), 1)
+        self.assertEqual(channel.sent[0]["embeds"], batch)
+        self.assertNotIn("view", channel.sent[0])
+
+    def test_modern_batch_falls_back_when_one_card_would_be_truncated(self):
+        channel = FakeChannel()
+        batch = [discord.Embed(title="Großer Einzelpost", description="X" * 4096)]
+        with style(MODERN):
+            asyncio.run(st.send_styled_many(
+                channel,
+                embeds=batch,
+                allowed_mentions=discord.AllowedMentions.none(),
+            ))
+        self.assertEqual(len(channel.sent), 1)
+        self.assertEqual(channel.sent[0]["embeds"], batch)
+        self.assertNotIn("view", channel.sent[0])
+
+    def test_styled_batch_rejects_more_than_discords_ten_embeds(self):
+        channel = FakeChannel()
+        batch = [sample_embed() for _ in range(11)]
+        with style(MODERN):
+            with self.assertRaises(ValueError):
+                asyncio.run(st.send_styled_many(channel, embeds=batch))
+        self.assertEqual(channel.sent, [])
+
     def test_buttons_move_into_the_container_and_keep_callbacks(self):
         class Control(discord.ui.View):
             def __init__(self):
