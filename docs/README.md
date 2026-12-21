@@ -18,6 +18,7 @@ Willkommen in der technischen Dokumentation von Pulse. Diese Seite ist der zentr
 
 ## 1. Produkt und Funktionen
 
+- [Projektbereiche](PROJEKTBEREICHE.md) – einheitliche Kurzbeschreibungen der zentralen Pulse-Bereiche für Repository, Dokumentation und Projektkommunikation.
 - [Funktionskatalog](FUNKTIONEN.md) – ausführlichere Erklärungen der Dashboard-, Team-, Recruiting-, Support-, Moderations- und Betriebsfunktionen.
 - [Feature-Audit 177](PULSE_FEATURE_AUDIT_177.md) – Funktionsinventar und Prüfbasis.
 - [Implementierungsfortschritt 177](PULSE_177_IMPLEMENTATION_PROGRESS.md) – dokumentierter Fortschritt zum jeweiligen Stand.

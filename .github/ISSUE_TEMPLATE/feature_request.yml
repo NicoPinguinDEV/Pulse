@@ -1,0 +1,59 @@
+name: Verbesserung oder neue Funktion
+description: Eine konkrete Idee für Pulse vorschlagen.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Beschreibe den Nutzen und das Problem, das gelöst werden soll.
+        Bitte keine Zugangsdaten, personenbezogenen Daten oder vertraulichen Serverinformationen einfügen.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Zugehöriger Projektbereich
+      options:
+        - Discord-Bot & Serverintegration
+        - Web-Dashboard & Zugriff
+        - Teamverwaltung & Personalprozesse
+        - Recruiting & Bewerbungen
+        - Tickets & Voice-Support
+        - Moderation & Serversicherheit
+        - Aufgaben & Zusammenarbeit
+        - Automatisierung & Intelligence
+        - Betrieb, Daten & Wiederherstellung
+        - Dokumentation
+        - Bereichsübergreifend
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Welches Problem soll gelöst werden?
+      description: Welcher Ablauf ist heute schwierig, umständlich oder nicht möglich?
+      placeholder: Beschreibe die Ausgangssituation.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Vorgeschlagene Lösung
+      description: Wie könnte Pulse das Problem lösen?
+      placeholder: Beschreibe den gewünschten Ablauf oder das Ergebnis.
+    validations:
+      required: true
+  - type: textarea
+    id: benefit
+    attributes:
+      label: Erwarteter Mehrwert
+      description: Wem hilft die Änderung und woran erkennt man den Nutzen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativen und zusätzlicher Kontext
+      description: Optional: andere Lösungswege, Beispiele oder weitere Informationen.
+    validations:
+      required: false
