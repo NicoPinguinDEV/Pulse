@@ -504,6 +504,7 @@ class RobloxTeamRosterCog(commands.Cog):
         await interaction.response.edit_message(
             embed=self.build_embed(interaction.guild, self.view.page),
             view=self.view,
+            allowed_mentions=discord.AllowedMentions.none(),
         )
 
     async def _open_register(self, interaction: discord.Interaction) -> None:
