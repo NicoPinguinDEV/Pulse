@@ -1,6 +1,7 @@
 """Regression tests for the persistent Roblox team roster."""
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -28,22 +29,39 @@ class RobloxTeamRoleTests(unittest.TestCase):
         with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value={10, 20}):
             self.assertIs(roster.RobloxTeamRosterCog.team_role_for(member), high)
 
-    def test_non_team_member_is_not_accepted(self):
-        role = SimpleNamespace(id=10)
+    def test_member_must_have_a_configured_team_role(self):
+        configured_role = SimpleNamespace(id=10)
+        unrelated_role = SimpleNamespace(id=20)
         member = SimpleNamespace(
-            roles=[role],
+            bot=False,
+            roles=[configured_role],
             guild_permissions=SimpleNamespace(administrator=False),
         )
-        with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value={20}):
+        with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value={10}):
+            self.assertTrue(roster.RobloxTeamRosterCog.is_team_member(member))
+        with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value={10}):
+            member.roles = [unrelated_role]
+            self.assertFalse(roster.RobloxTeamRosterCog.is_team_member(member))
+            member.roles = []
             self.assertFalse(roster.RobloxTeamRosterCog.is_team_member(member))
 
-    def test_administrator_can_use_panel_without_team_role(self):
+    def test_administrator_without_configured_team_role_is_not_accepted(self):
         member = SimpleNamespace(
+            bot=False,
             roles=[],
             guild_permissions=SimpleNamespace(administrator=True),
         )
         with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value=set()):
-            self.assertTrue(roster.RobloxTeamRosterCog.is_team_member(member))
+            self.assertFalse(roster.RobloxTeamRosterCog.is_team_member(member))
+
+    def test_bots_are_rejected_even_when_they_have_a_team_role(self):
+        member = SimpleNamespace(
+            bot=True,
+            roles=[SimpleNamespace(id=10)],
+            guild_permissions=SimpleNamespace(administrator=True),
+        )
+        with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value={10}):
+            self.assertFalse(roster.RobloxTeamRosterCog.is_team_member(member))
 
 
 class RobloxRosterStorageTests(unittest.TestCase):
@@ -70,6 +88,35 @@ class RobloxRosterStorageTests(unittest.TestCase):
         self.assertEqual(entry["roblox_username"], "Roblox_Nico")
         self.assertEqual(entry["team_role_name"], "SR.-Mod")
         self.assertEqual(entry["ic_rights_status"], "unknown")
+
+    def test_parallel_duplicate_registration_creates_exactly_one_entry(self):
+        def register(_):
+            return self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            results = list(executor.map(register, range(16)))
+        self.assertEqual(sum(results), 1)
+        self.assertEqual(len(self.cog.get_entries(147)), 1)
+
+    def test_empty_list_has_a_visible_placeholder(self):
+        guild = SimpleNamespace(
+            id=147,
+            get_role=lambda _role_id: None,
+            get_member=lambda _user_id: None,
+        )
+        embed = self.cog.build_embed(guild)
+        self.assertEqual(len(embed.fields), 1)
+        self.assertEqual(embed.fields[0].name, "Noch keine Einträge")
+        self.assertIn("Roblox-Namen eintragen", embed.fields[0].value)
+
+    def test_view_is_persistent_and_component_ids_are_unique(self):
+        view = roster.RobloxRosterView(self.cog)
+        custom_ids = [item.custom_id for item in view.children]
+        self.assertIsNone(view.timeout)
+        self.assertEqual(len(custom_ids), 5)
+        self.assertTrue(all(custom_ids))
+        self.assertEqual(len(custom_ids), len(set(custom_ids)))
+        self.assertIn("pulse_roblox_roster:ic_rights", custom_ids)
 
     def test_member_can_have_independent_entries_in_different_guilds(self):
         self.assertTrue(self.cog.create_entry(147, self.member, "Roblox_Nico", self.role))
