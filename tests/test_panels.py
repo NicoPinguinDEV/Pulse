@@ -39,7 +39,7 @@ class PanelTests(unittest.TestCase):
         items = pp.collect(1)
         self.assertEqual(list(self.root.glob("*.db")), [pulse_db.DB_PATH and Path(pulse_db.DB_PATH)])  # only pulse.db
         keys = {i["key"] for i in items}
-        self.assertTrue({"tickets", "duty", "abmeldung", "rp", "buero", "activity", "teamliste", "quiz", "honeypot"} <= keys)
+        self.assertTrue({"tickets", "duty", "abmeldung", "roblox_roster", "rp", "buero", "activity", "teamliste", "quiz", "honeypot"} <= keys)
         con = sqlite3.connect(self.root / "teamliste.db")
         con.execute("CREATE TABLE config (key TEXT, value INTEGER)")
         con.execute("INSERT INTO config VALUES ('teamlist_channel_id', 555)")
@@ -47,6 +47,17 @@ class PanelTests(unittest.TestCase):
         con.close()
         team = next(i for i in pp.collect(1) if i["key"] == "teamliste")
         self.assertEqual(team["channel_id"], 555)
+        roster_db = sqlite3.connect(self.root / "roblox_team_roster.db")
+        roster_db.execute(
+            "CREATE TABLE roblox_team_roster_panel (guild_id INTEGER PRIMARY KEY, channel_id INTEGER, message_id INTEGER)"
+        )
+        roster_db.execute(
+            "INSERT INTO roblox_team_roster_panel VALUES (1, 556, 4243)"
+        )
+        roster_db.commit()
+        roster_db.close()
+        roster = next(i for i in pp.collect(1) if i["key"] == "roblox_roster")
+        self.assertEqual((roster["channel_id"], roster["message_id"]), (556, 4243))
 
     def test_states(self):
         items = [pp._entry("a", "A"), pp._entry("b", "B", 999), pp._entry("c", "C", 555, 4242), pp._entry("d", "D", 555)]
