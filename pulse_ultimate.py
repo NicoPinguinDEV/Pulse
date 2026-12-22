@@ -33,6 +33,7 @@ from collections import OrderedDict, deque
 
 import discord
 from pulse_embed_design import color as _pulse_color
+from pulse_discord_style import send_styled
 from fastapi import Cookie, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
@@ -3002,7 +3003,11 @@ async def _run_automation(bot, automation: dict):
         channel = guild.get_channel(TEAM_UPDATE_CHANNEL_ID)
         if channel:
             embed = discord.Embed(title="📊 Pulse Team-Report", description=desc, color=_pulse_color("info"))
-            await channel.send(embed=embed)
+            await send_styled(
+                channel,
+                embed=embed,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
         return f"report {len(top)}"
 
     if action == "ticket_sla_alert":
