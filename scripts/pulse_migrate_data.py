@@ -58,7 +58,7 @@ STOPPED_STATES = {"created", "exited", "dead"}
 # Same lists as pulse_backup (tests/test_phase13_data_isolation.py keeps them in sync) plus what the backup leaves
 # out on purpose but the running Pulse still needs: backups/, logs/, .session_secret.
 SQLITE_FILES = ("pulse.db", "abmeldungen.db", "activity_check.db", "pulse_suite.db", "teamliste.db",
-                "buero_system.db", "rp_verwaltung.db", "flaggenquiz.db")
+                "buero_system.db", "rp_verwaltung.db", "flaggenquiz.db", "roblox_team_roster.db")
 JSON_FILES = ("config.json", "team_data.json", "applications.json", "shifts.json", "logs.json", "audit_logs.json",
               "meetings.json", "pulse_announcement_archive.json", "role_nickname_state.json",
               "social_promo_sources.json", "ai_moderation_cases.json")
