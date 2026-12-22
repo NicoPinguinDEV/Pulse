@@ -105,9 +105,47 @@ class RobloxRosterStorageTests(unittest.TestCase):
             get_member=lambda _user_id: None,
         )
         embed = self.cog.build_embed(guild)
-        self.assertEqual(len(embed.fields), 1)
-        self.assertEqual(embed.fields[0].name, "Noch keine Einträge")
-        self.assertIn("Roblox-Namen eintragen", embed.fields[0].value)
+        self.assertEqual(embed.fields[-1].name, "Noch keine Einträge")
+        self.assertIn("Roblox-Namen eintragen", embed.fields[-1].value)
+        self.assertTrue(any(field.name == "MITGLIEDER" and field.value == "**0**" for field in embed.fields))
+
+    def test_embed_shows_discord_display_name_instead_of_raw_user_id(self):
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        guild = SimpleNamespace(
+            id=147,
+            get_member=lambda user_id: self.member if user_id == self.member.id else None,
+            get_role=lambda role_id: self.role if role_id == self.role.id else None,
+        )
+        with patch.object(
+            roster.RobloxTeamRosterCog,
+            "_configured_team_role_ids",
+            return_value={self.role.id},
+        ):
+            embed = self.cog.build_embed(guild)
+
+        rendered = "\n".join(
+            [embed.title or "", embed.description or ""]
+            + [f"{field.name}\n{field.value}" for field in embed.fields]
+        )
+        self.assertIn("DiscordName", rendered)
+        self.assertIn("Roblox_Nico", rendered)
+        self.assertNotIn(f"<@{self.member.id}>", rendered)
+        self.assertNotIn(str(self.member.id), rendered)
+        self.assertEqual(embed.color.value, roster.pulse_color("brand").value)
+
+    def test_embed_falls_back_to_saved_discord_name_when_member_is_not_cached(self):
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        guild = SimpleNamespace(
+            id=147,
+            get_member=lambda _user_id: None,
+            get_role=lambda role_id: self.role if role_id == self.role.id else None,
+        )
+        embed = self.cog.build_embed(guild)
+        rendered = "\n".join(
+            [f"{field.name}\n{field.value}" for field in embed.fields]
+        )
+        self.assertIn("DiscordName", rendered)
+        self.assertNotIn(str(self.member.id), rendered)
 
     def test_page_change_never_pings_members_in_the_embed(self):
         import asyncio
