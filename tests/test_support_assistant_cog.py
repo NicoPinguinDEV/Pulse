@@ -138,7 +138,9 @@ class SupportAssistantCogTests(unittest.TestCase):
 
     def test_read_timeout_is_retried_once_and_recovers(self):
         cog = make_cog([])
-        post = mock.AsyncMock(side_effect=[httpx.ReadTimeout("slow"), ok("Antwort nach Retry")])
+        post = mock.AsyncMock(
+            side_effect=[httpx.ReadTimeout("slow"), ok("Antwort nach Retry")]
+        )
         cog._http_client.post = post
         sleep = mock.AsyncMock()
         with mock.patch("cogs.support_assistant.asyncio.sleep", new=sleep):
@@ -153,7 +155,12 @@ class SupportAssistantCogTests(unittest.TestCase):
 
     def test_repeated_read_timeout_stops_after_one_retry(self):
         cog = make_cog([])
-        post = mock.AsyncMock(side_effect=[httpx.ReadTimeout("slow"), httpx.ReadTimeout("still slow")])
+        post = mock.AsyncMock(
+            side_effect=[
+                httpx.ReadTimeout("slow"),
+                httpx.ReadTimeout("still slow"),
+            ]
+        )
         cog._http_client.post = post
         sleep = mock.AsyncMock()
         with mock.patch("cogs.support_assistant.asyncio.sleep", new=sleep):
