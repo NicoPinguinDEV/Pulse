@@ -131,6 +131,38 @@ class SupportAssistantCogTests(unittest.TestCase):
         self.assertEqual(cog._http_client.payloads[0]["reasoning_effort"], "low")
         self.assertEqual(cog._http_client.payloads[0]["max_tokens"], cog.max_tokens)
 
+    def test_support_http_timeout_allows_90_second_responses(self):
+        self.assertEqual(sa.SUPPORT_API_CONNECT_TIMEOUT_SECONDS, 8.0)
+        self.assertEqual(sa.SUPPORT_API_READ_TIMEOUT_SECONDS, 90.0)
+        self.assertEqual(sa.SUPPORT_API_MAX_ATTEMPTS, 2)
+
+    def test_read_timeout_is_retried_once_and_recovers(self):
+        cog = make_cog([])
+        post = mock.AsyncMock(side_effect=[httpx.ReadTimeout("slow"), ok("Antwort nach Retry")])
+        cog._http_client.post = post
+        sleep = mock.AsyncMock()
+        with mock.patch("cogs.support_assistant.asyncio.sleep", new=sleep):
+            answer = asyncio.run(cog._request_completion(MESSAGES))
+        self.assertEqual(answer, "Antwort nach Retry")
+        self.assertEqual(post.await_count, 2)
+        self.assertTrue(
+            any(call.args and call.args[0] == sa.SUPPORT_API_RETRY_DELAY_SECONDS
+                for call in sleep.await_args_list)
+        )
+        self.assertEqual(cog._provider_pause_seconds(), 0)
+
+    def test_repeated_read_timeout_stops_after_one_retry(self):
+        cog = make_cog([])
+        post = mock.AsyncMock(side_effect=[httpx.ReadTimeout("slow"), httpx.ReadTimeout("still slow")])
+        cog._http_client.post = post
+        sleep = mock.AsyncMock()
+        with mock.patch("cogs.support_assistant.asyncio.sleep", new=sleep):
+            answer = asyncio.run(cog._request_completion(MESSAGES))
+        self.assertIsNone(answer)
+        self.assertEqual(post.await_count, 2)
+        self.assertIn("Verbindungsfehler", cog._last_api_error)
+        self.assertGreater(cog._api_paused_until, time.monotonic())
+
     def test_unknown_model_falls_back_and_is_remembered(self):
         cog = make_cog([
             httpx.Response(404, json={"error": {"message": "models/gemini-3.1-flash-lite is not found"}}),
