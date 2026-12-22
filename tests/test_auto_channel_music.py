@@ -62,6 +62,14 @@ class FakeVoiceClient:
 
 
 class FakeVoiceChannel(discord.VoiceChannel):
+    @property
+    def members(self):
+        return self._test_members
+
+    @members.setter
+    def members(self, value):
+        self._test_members = value
+
     def __init__(self, channel_id, guild):
         self.id = channel_id
         self.guild = guild
@@ -82,7 +90,10 @@ class FakeVoiceChannel(discord.VoiceChannel):
 
 class AutoMusicTests(unittest.TestCase):
     def setUp(self):
-        self.bot = SimpleNamespace(voice_clients=[], guilds=[], loop=None, get_cog=lambda _name: None)
+        self.bot = SimpleNamespace(
+            voice_clients=[], guilds=[], loop=None, get_cog=lambda _name: None,
+            user=SimpleNamespace(id=999),
+        )
         self.guild = SimpleNamespace(id=1, bot=self.bot)
         self.primary = FakeVoiceChannel(music.PRIMARY_CHANNEL_ID, self.guild)
         self.secondary = FakeVoiceChannel(music.SECONDARY_CHANNEL_ID, self.guild)
@@ -105,6 +116,15 @@ class AutoMusicTests(unittest.TestCase):
         self.primary.members = [FakeMember()]
         self.secondary.members = [FakeMember()]
         self.assertIs(music.select_priority_channel(self.guild), self.primary)
+
+    def test_pulse_own_voice_state_event_can_reconcile_after_disconnect(self):
+        async def scenario():
+            self.primary.members = [FakeMember()]
+            bot_member = SimpleNamespace(bot=True, id=self.bot.user.id, guild=self.guild)
+            await self.cog.on_voice_state_update(bot_member, None, None)
+        asyncio.run(scenario())
+        self.assertEqual(self.primary.connect_calls, 1)
+        self.assertEqual(self.primary.client.play_calls, 1)
 
     def test_selects_secondary_when_primary_is_empty(self):
         self.secondary.members = [FakeMember()]
