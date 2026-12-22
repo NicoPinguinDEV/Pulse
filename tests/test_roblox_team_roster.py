@@ -244,7 +244,7 @@ class RobloxRosterStorageTests(unittest.TestCase):
         with patch.object(
             roster.RobloxTeamRosterCog,
             "_configured_team_role_ids",
-            return_value={next_role.id},
+            return_value={self.role.id, next_role.id},
         ):
             import asyncio
             asyncio.run(self.cog.on_guild_role_delete(deleted_role))
@@ -272,7 +272,7 @@ class RobloxRosterStorageTests(unittest.TestCase):
         with patch.object(
             roster.RobloxTeamRosterCog,
             "_configured_team_role_ids",
-            return_value=set(),
+            return_value={self.role.id},
         ):
             import asyncio
             asyncio.run(self.cog.on_guild_role_delete(deleted_role))
