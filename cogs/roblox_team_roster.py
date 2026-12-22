@@ -582,27 +582,9 @@ class RobloxTeamRosterCog(commands.Cog):
             self.update_member_snapshot(after.guild.id, after, self.team_role_for(after))
         await self.refresh_panel()
 
-    @commands.Cog.listener()
-    async def on_guild_role_update(self, before: discord.Role, after: discord.Role):
-        if before.name == after.name and before.position == after.position:
-            return
-        if int(after.id) not in self._configured_team_role_ids():
-            return
-        # Keep the saved snapshot for uncached members fresh and recalculate live
-        # highest-role order for cached members, even when another role moved.
-        self.update_role_metadata(after.guild.id, after)
-        await self.refresh_panel()
-
-    @commands.Cog.listener()
-    async def on_guild_role_delete(self, role: discord.Role):
-        """Re-evaluate saved members when a configured team role is deleted."""
-        if int(role.id) not in self._configured_team_role_ids():
-            return
-
-        guild = role.guild
+    async def _sync_guild_team_roles(self, guild: discord.Guild, reason: str) -> None:
+        """Recalculate role snapshots for every saved member after hierarchy changes."""
         changed = False
-        # A different role may have become the stored highest role after an earlier
-        # hierarchy change. Recheck every saved member rather than trusting that snapshot.
         for entry in self.get_entries(guild.id):
             user_id = int(entry["user_id"])
             member = guild.get_member(user_id)
@@ -614,8 +596,8 @@ class RobloxTeamRosterCog(commands.Cog):
                     continue
                 except (discord.Forbidden, discord.HTTPException) as exc:
                     print(
-                        "⚠️ Roblox-Namensliste: Mitglied nach Rollenlöschung nicht prüfbar "
-                        f"({type(exc).__name__}); Eintrag bleibt vorerst erhalten."
+                        "⚠️ Roblox-Namensliste: Mitglied bei Rollen-Synchronisierung "
+                        f"({reason}) nicht prüfbar ({type(exc).__name__}); Eintrag bleibt vorerst erhalten."
                     )
                     continue
 
@@ -628,6 +610,30 @@ class RobloxTeamRosterCog(commands.Cog):
 
         if changed:
             await self.refresh_panel()
+        elif self.channel is not None and self.message is not None:
+            # Even without a snapshot change, the Discord role hierarchy may have
+            # changed the visible order of the list.
+            await self.refresh_panel()
+
+    @commands.Cog.listener()
+    async def on_guild_role_update(self, before: discord.Role, after: discord.Role):
+        if before.name == after.name and before.position == after.position:
+            return
+        if int(after.id) not in self._configured_team_role_ids():
+            return
+        await self._sync_guild_team_roles(after.guild, "Rollenänderung")
+
+    @commands.Cog.listener()
+    async def on_guild_role_delete(self, role: discord.Role):
+        """Re-evaluate saved members when a configured or previously assigned role is deleted."""
+        guild = role.guild
+        stored_role_used = any(
+            _safe_int(entry.get("team_role_id")) == int(role.id)
+            for entry in self.get_entries(guild.id)
+        )
+        if int(role.id) not in self._configured_team_role_ids() and not stored_role_used:
+            return
+        await self._sync_guild_team_roles(guild, "Rollenlöschung")
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
