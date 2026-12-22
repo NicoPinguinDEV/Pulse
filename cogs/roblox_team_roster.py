@@ -468,17 +468,27 @@ class RobloxTeamRosterCog(commands.Cog):
             return
         async with self._refresh_lock:
             guild = self.channel.guild
-            self._configure_page_buttons(guild)
             try:
-                await self.message.edit(
-                    embed=self.build_embed(guild, self.view.page),
-                    view=self.view,
-                    allowed_mentions=discord.AllowedMentions.none(),
-                )
-            except discord.NotFound:
-                self.message = None
-                self._panel_ready = False
-                print("⚠️ Roblox-Namensliste: Panel-Nachricht wurde gelöscht; die Neuerstellung erfolgt beim nächsten Ready-Ereignis.")
+                self._configure_page_buttons(guild)
+                embed = self.build_embed(guild, self.view.page)
+                try:
+                    await self.message.edit(
+                        embed=embed,
+                        view=self.view,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                except discord.NotFound:
+                    # Recreate a deleted panel immediately; do not make recovery depend on a bot restart.
+                    self.message = await self.channel.send(
+                        embed=embed,
+                        view=self.view,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                    self._save_panel_message(guild.id, self.channel.id, self.message.id)
+                    self._panel_ready = True
+                    print("🛠️ Roblox-Namensliste: Gelöschtes Panel wurde automatisch neu erstellt.")
+            except sqlite3.Error as exc:
+                print(f"⚠️ Roblox-Namensliste: Datenbankfehler bei der Listenaktualisierung ({type(exc).__name__}).")
             except (discord.Forbidden, discord.HTTPException) as exc:
                 print(f"⚠️ Roblox-Namensliste: Aktualisierung fehlgeschlagen ({type(exc).__name__}).")
 
