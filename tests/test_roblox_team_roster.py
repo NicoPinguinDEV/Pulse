@@ -172,6 +172,49 @@ class RobloxRosterStorageTests(unittest.TestCase):
         self.assertFalse(self.cog.set_ic_rights(147, self.member.id, "arbitrary-text"))
         self.assertFalse(self.cog.set_ic_rights(147, 99999, roster.IC_RIGHTS_AVAILABLE))
 
+    def test_list_order_recalculates_highest_role_after_position_changes(self):
+        high_at_registration = SimpleNamespace(id=987, name="Teamleitung", position=30)
+        lower_at_registration = SimpleNamespace(id=988, name="Moderator", position=20)
+        member_with_two_roles = SimpleNamespace(
+            id=12345,
+            display_name="First",
+            roles=[high_at_registration, lower_at_registration],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        member_with_one_role = SimpleNamespace(
+            id=12346,
+            display_name="Second",
+            roles=[high_at_registration],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        self.cog.create_entry(147, member_with_two_roles, "Roblox_First", high_at_registration)
+        self.cog.create_entry(147, member_with_one_role, "Roblox_Second", high_at_registration)
+
+        # The previously lower role is promoted above the stored role after registration.
+        lower_at_registration.position = 40
+        members = {
+            member_with_two_roles.id: member_with_two_roles,
+            member_with_one_role.id: member_with_one_role,
+        }
+        roles = {
+            high_at_registration.id: high_at_registration,
+            lower_at_registration.id: lower_at_registration,
+        }
+        guild = SimpleNamespace(
+            get_member=lambda user_id: members.get(user_id),
+            get_role=lambda role_id: roles.get(role_id),
+        )
+        with patch.object(
+            roster.RobloxTeamRosterCog,
+            "_configured_team_role_ids",
+            return_value={high_at_registration.id, lower_at_registration.id},
+        ):
+            ordered = self.cog._sort_entries(guild, self.cog.get_entries(147))
+        self.assertEqual(
+            [row["user_id"] for row in ordered],
+            [member_with_two_roles.id, member_with_one_role.id],
+        )
+
     def test_role_snapshot_updates_without_creating_another_entry(self):
         self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
         updated_role = SimpleNamespace(id=987, name="Leitung", position=40)
