@@ -26,10 +26,19 @@ def http_error(cls, status):
 class Voice(discord.VoiceChannel):
     """Real isinstance match for the production check, without any gateway state."""
 
+    @property
+    def members(self):
+        return self._test_members
+
+    @members.setter
+    def members(self, value):
+        self._test_members = value
+
     def __init__(self, cid, name="Büro", *, allowed=True):
         self.id = cid
         self.name = name
         self.allowed = allowed
+        self.members = []
 
     def permissions_for(self, _member):
         return SimpleNamespace(move_members=self.allowed, connect=self.allowed)
@@ -39,6 +48,7 @@ class Member:
     def __init__(self, uid, *, team=False, admin=False, channel=None):
         self.id = uid
         self.mention = f"<@{uid}>"
+        self.bot = False
         self.roles = [SimpleNamespace(id=TEAM_ROLE)] if team else []
         self.guild_permissions = SimpleNamespace(administrator=admin)
         self.voice = SimpleNamespace(channel=channel) if channel else None
@@ -48,7 +58,12 @@ class Member:
     async def move_to(self, channel, reason=None):
         if self.move_error:
             raise self.move_error
+        old_channel = self.voice.channel if self.voice else None
+        if old_channel is not None and hasattr(old_channel, "members"):
+            old_channel.members = [member for member in old_channel.members if member.id != self.id]
         self.moves.append(channel.id)
+        if hasattr(channel, "members") and not any(member.id == self.id for member in channel.members):
+            channel.members.append(self)
         self.voice = SimpleNamespace(channel=channel)
 
     def __str__(self):
@@ -59,6 +74,15 @@ class Message:
     def __init__(self, mid):
         self.id = mid
         self.deleted = 0
+        self.embeds = [discord.Embed(title="🛎️ Neue Warteraum-Anfrage")]
+        self.embeds[0].add_field(name="Status", value="⏳ Wartet auf Übernahme...", inline=False)
+        self.edit_kwargs = None
+
+    async def edit(self, **kwargs):
+        self.edit_kwargs = kwargs
+        if kwargs.get("embed") is not None:
+            self.embeds = [kwargs["embed"]]
+        return self
 
     async def delete(self):
         self.deleted += 1
@@ -128,27 +152,31 @@ class Base(unittest.TestCase):
 
 
 class SelfClaim(Base):
-    def test_team_member_cannot_take_own_request(self):
+    def test_owner_can_accept_own_booking_and_is_moved(self):
+        self.waiting.roles = []  # normal users may accept only their own request
         result = self.click(self.waiting)
-        self.assertEqual(result.texts, [bs.SELF_CLAIM_MESSAGE])
-        self.assertIn("Du kannst deine eigene Büro-Anfrage nicht übernehmen.", bs.SELF_CLAIM_MESSAGE)
-        self.assertEqual(self.waiting.moves, [])
-        self.assertIsNone(self.row()["claimed_by"])
+        self.assertEqual(self.waiting.moves, [OFFICE])
+        self.assertIn("Deine Büro-Buchung wurde angenommen", result.texts[-1])
+        self.assertIsNone(self.row())
         self.assertEqual(self.message.deleted, 0)
+        self.assertIsNotNone(self.message.edit_kwargs)
+        self.assertIsNone(self.message.edit_kwargs["view"])
+        self.assertEqual(self.message.embeds[0].title, "✅ Büro-Buchung angenommen")
 
-    def test_admin_cannot_take_own_request_either(self):
+    def test_admin_can_also_accept_own_booking(self):
         self.waiting.guild_permissions.administrator = True
-        self.assertEqual(self.click(self.waiting).texts, [bs.SELF_CLAIM_MESSAGE])
-        self.assertEqual(self.waiting.moves, [])
+        self.waiting.roles = []
+        self.assertIn("Deine Büro-Buchung", self.click(self.waiting).texts[-1])
+        self.assertEqual(self.waiting.moves, [OFFICE])
 
-    def test_view_built_for_the_user_gives_no_way_around_it(self):
+    def test_view_built_for_the_user_still_accepts_only_their_own_request(self):
         self.view = bs.BueroUebernehmenView(self.bot, 7, OFFICE)
-        self.assertEqual(self.click(self.waiting).texts, [bs.SELF_CLAIM_MESSAGE])
-        self.assertEqual(self.waiting.moves, [])
+        self.assertIn("Deine Büro-Buchung", self.click(self.waiting).texts[-1])
+        self.assertEqual(self.waiting.moves, [OFFICE])
 
-    def test_database_refuses_self_claim_on_its_own(self):
-        self.assertEqual(bs.claim_pending_request(self.message.id, GUILD, 7), "self")
-        self.assertIsNone(self.row()["claimed_by"])
+    def test_database_allows_owner_claim(self):
+        self.assertEqual(bs.claim_pending_request(self.message.id, GUILD, 7), "ok")
+        self.assertEqual(self.row()["claimed_by"], 7)
 
 
 class ForeignClaim(Base):
@@ -156,7 +184,8 @@ class ForeignClaim(Base):
         result = self.click(self.colleague)
         self.assertEqual(self.waiting.moves, [OFFICE])
         self.assertIn("erfolgreich", result.texts[-1])
-        self.assertEqual(self.message.deleted, 1)
+        self.assertEqual(self.message.deleted, 0)
+        self.assertEqual(self.message.embeds[0].title, "✅ Büro-Buchung angenommen")
         self.assertIsNone(self.row())
 
     def test_ordinary_user_is_refused(self):
@@ -183,6 +212,12 @@ class Concurrency(Base):
         results = [bs.claim_pending_request(self.message.id, GUILD, uid) for uid in (8, 9)]
         self.assertEqual(results, ["ok", "taken"])
         self.assertEqual(self.row()["claimed_by"], 8)
+
+    def test_two_pending_requests_cannot_reserve_the_same_office(self):
+        bs.save_pending_request(10, GUILD, PING_CHANNEL, 5001, OFFICE)
+        self.assertEqual(bs.claim_pending_request(self.message.id, GUILD, 7), "ok")
+        self.assertEqual(bs.claim_pending_request(5001, GUILD, 10), "occupied")
+        self.assertIsNone(bs.get_pending_request(10)["claimed_by"])
 
     def test_two_clicks_during_a_slow_move_move_once(self):
         moved = []
@@ -222,6 +257,17 @@ class Concurrency(Base):
 
 
 class Failures(Base):
+    def test_second_user_cannot_book_an_already_occupied_office(self):
+        self.click(self.waiting)
+        second_user = Member(10, channel=self.room)
+        self.members[10] = second_user
+        second_message = Message(5001)
+        bs.save_pending_request(10, GUILD, PING_CHANNEL, second_message.id, OFFICE)
+        result = self.click(second_user, message=second_message)
+        self.assertIn("belegt", result.texts[0])
+        self.assertEqual(second_user.moves, [])
+        self.assertIsNotNone(bs.get_pending_request(10))
+
     def test_missing_request_removes_outdated_ping(self):
         stale = Message(1)
         result = self.click(self.colleague, message=stale)

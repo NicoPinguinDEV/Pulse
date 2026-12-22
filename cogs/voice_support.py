@@ -1125,11 +1125,33 @@ class VoiceSupport(commands.Cog):
                     self._music_warning_logged = True
             return False
 
+        auto_music = None
+        handoff_pending = False
+        get_cog = getattr(self.bot, "get_cog", None)
+        if callable(get_cog):
+            auto_music = get_cog("AutoChannelMusic")
+        handoff = getattr(auto_music, "yield_to_voice_support", None)
+        if callable(handoff):
+            handoff_pending = await handoff(guild.id)
+
+        async def cancel_pending_handoff():
+            nonlocal handoff_pending
+            if not handoff_pending:
+                return
+            cancel_handoff = getattr(auto_music, "cancel_voice_support_handoff", None)
+            if callable(cancel_handoff):
+                try:
+                    await cancel_handoff(guild.id)
+                except (discord.ClientException, discord.HTTPException, RuntimeError):
+                    pass
+            handoff_pending = False
+
         voice_client = next((client for client in self.bot.voice_clients if client.guild.id == guild.id), None)
         try:
             if voice_client and (not voice_client.channel or voice_client.channel.id != channel.id):
                 # A stale, idle connection in another channel must not block the queue.
                 if voice_client.is_playing():
+                    await cancel_pending_handoff()
                     return False
                 await voice_client.disconnect(force=True)
                 voice_client = None
@@ -1141,8 +1163,10 @@ class VoiceSupport(commands.Cog):
             if voice_client is None:
                 voice_client = await channel.connect(self_deaf=True)
             if not voice_client.channel or voice_client.channel.id != channel.id:
+                await cancel_pending_handoff()
                 return False
             if voice_client.is_playing():
+                await cancel_pending_handoff()
                 return False
 
             after_playback = None
@@ -1174,6 +1198,11 @@ class VoiceSupport(commands.Cog):
                 discord.FFmpegPCMAudio(str(audio_path), options="-vn"),
                 after=after_playback,
             )
+            if handoff_pending:
+                complete_handoff = getattr(auto_music, "complete_voice_support_handoff", None)
+                if callable(complete_handoff):
+                    complete_handoff(guild.id, voice_client)
+                handoff_pending = False
             if mark_after_hours_notice or mark_opening_audio:
                 case_key, latest, latest_cases = self._find_case_by_id(str(case.get("case_id", "")))
                 if case_key is not None and isinstance(latest, dict):
@@ -1193,6 +1222,7 @@ class VoiceSupport(commands.Cog):
             print(f"🎧 Voice-Support: {audio_label} gestartet · Kanal {channel.id} · Fall {case.get('case_id')}")
             return True
         except (discord.ClientException, discord.Forbidden, discord.HTTPException, RuntimeError, OSError) as exc:
+            await cancel_pending_handoff()
             warning_flag = "_after_hours_audio_warning_logged" if is_after_hours else "_music_warning_logged"
             if not getattr(self, warning_flag):
                 print(f"⚠️ Voice-Support: Audio konnte in Warteraum {channel.id} nicht gestartet werden: {type(exc).__name__}: {exc}")
