@@ -545,13 +545,10 @@ class BueroUebernehmenView(PulseView):
         failure = None
         try:
             await defer_ephemeral(interaction)
-            await waiting_member.move_to(
-                target_channel,
-                reason=(
-                    f"Eigene Büro-Buchung von {actor}"
-                    if is_self_acceptance else f"Büro-Anfrage übernommen von {actor}"
-                ),
-            )
+            await waiting_member.move_to(target_channel, reason=(
+                f"Eigene Büro-Buchung von {actor}"
+                if is_self_acceptance else f"Büro-Anfrage übernommen von {actor}"
+            ))
         except discord.Forbidden:
             failure = "❌ Mir fehlen die Rechte (Mitglieder verschieben), um diesen User zu verschieben!"
         except discord.HTTPException as exc:
