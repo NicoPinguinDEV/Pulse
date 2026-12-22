@@ -4,7 +4,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from cogs import roblox_team_roster as roster
 
@@ -128,6 +128,19 @@ class RobloxRosterStorageTests(unittest.TestCase):
         self.assertFalse(allowed.users)
         self.assertFalse(allowed.roles)
         self.assertFalse(allowed.everyone)
+
+    def test_extension_setup_registers_the_persistent_view_with_the_bot(self):
+        import asyncio
+
+        with patch.object(roster, "ROSTER_DB_NAME", self.db_path):
+            bot = SimpleNamespace(add_view=Mock(), add_cog=AsyncMock())
+            asyncio.run(roster.setup(bot))
+
+        bot.add_view.assert_called_once()
+        registered_view = bot.add_view.call_args.args[0]
+        self.assertIsNone(registered_view.timeout)
+        bot.add_cog.assert_awaited_once()
+        self.assertIs(bot.add_cog.await_args.args[0].view, registered_view)
 
     def test_view_is_persistent_and_component_ids_are_unique(self):
         view = roster.RobloxRosterView(self.cog)
