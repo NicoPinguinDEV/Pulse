@@ -171,7 +171,7 @@ class AutoMusicTests(unittest.TestCase):
         self.assertEqual(client.disconnect_calls, 1)
         self.assertFalse(client.connected)
 
-    def test_adopts_an_idle_connection_already_in_the_primary_channel(self):
+    def test_does_not_take_over_an_idle_connection_created_by_another_cog(self):
         async def scenario():
             self.primary.members = [FakeMember()]
             existing = FakeVoiceClient(self.guild, self.primary, self.bot)
@@ -180,8 +180,36 @@ class AutoMusicTests(unittest.TestCase):
             return existing
         existing = asyncio.run(scenario())
         self.assertEqual(self.primary.connect_calls, 0)
-        self.assertEqual(existing.play_calls, 1)
-        self.assertIs(self.cog._managed_voice_clients[1], existing)
+        self.assertEqual(existing.play_calls, 0)
+        self.assertNotIn(1, self.cog._managed_voice_clients)
+
+    def test_voice_support_handoff_suspends_auto_until_support_disconnects(self):
+        async def scenario():
+            self.primary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            auto_client = self.primary.client
+            yielded = await self.cog.yield_to_voice_support(self.guild.id)
+            self.assertTrue(yielded)
+            self.assertFalse(auto_client.is_playing())
+            await self.cog.reconcile(self.guild)
+            self.assertEqual(self.primary.connect_calls, 1)
+
+            support_channel = FakeVoiceChannel(777, self.guild)
+            await auto_client.disconnect(force=True)
+            support_client = FakeVoiceClient(self.guild, support_channel, self.bot)
+            self.bot.voice_clients.append(support_client)
+            self.cog.complete_voice_support_handoff(self.guild.id, support_client)
+            await self.cog.reconcile(self.guild)
+            self.assertEqual(self.primary.connect_calls, 1)
+
+            await support_client.disconnect(force=True)
+            bot_member = SimpleNamespace(bot=True, id=self.bot.user.id, guild=self.guild)
+            await self.cog.on_voice_state_update(bot_member, None, None)
+            return support_client
+        support_client = asyncio.run(scenario())
+        self.assertEqual(support_client.disconnect_calls, 1)
+        self.assertEqual(self.primary.connect_calls, 2)
+        self.assertEqual(self.primary.client.play_calls, 1)
 
     def test_failed_channel_move_reconnects_and_restarts_playback_once(self):
         async def scenario():
