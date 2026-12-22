@@ -215,6 +215,35 @@ class RobloxRosterStorageTests(unittest.TestCase):
             [member_with_two_roles.id, member_with_one_role.id],
         )
 
+    def test_hierarchy_sync_updates_the_saved_top_role(self):
+        previous_top = SimpleNamespace(id=987, name="Teamleitung", position=30)
+        newly_promoted = SimpleNamespace(id=988, name="Moderator", position=20)
+        member = SimpleNamespace(
+            id=self.member.id,
+            bot=False,
+            display_name="DiscordName",
+            roles=[previous_top, newly_promoted],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        self.cog.create_entry(147, member, "Roblox_Nico", previous_top)
+        newly_promoted.position = 40
+        guild = SimpleNamespace(
+            id=147,
+            get_member=lambda user_id: member if user_id == self.member.id else None,
+        )
+        self.cog.channel = None
+        self.cog.message = None
+        with patch.object(
+            roster.RobloxTeamRosterCog,
+            "_configured_team_role_ids",
+            return_value={previous_top.id, newly_promoted.id},
+        ):
+            import asyncio
+            asyncio.run(self.cog._sync_guild_team_roles(guild, "Test"))
+        entry = self.cog.get_entry(147, self.member.id)
+        self.assertEqual(entry["team_role_id"], newly_promoted.id)
+        self.assertEqual(entry["team_role_name"], newly_promoted.name)
+
     def test_role_snapshot_updates_without_creating_another_entry(self):
         self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
         updated_role = SimpleNamespace(id=987, name="Leitung", position=40)
@@ -272,7 +301,7 @@ class RobloxRosterStorageTests(unittest.TestCase):
         with patch.object(
             roster.RobloxTeamRosterCog,
             "_configured_team_role_ids",
-            return_value={self.role.id},
+            return_value=set(),
         ):
             import asyncio
             asyncio.run(self.cog.on_guild_role_delete(deleted_role))
