@@ -1,6 +1,7 @@
 """Administrative, idempotent publication of the BOCHUM RP copyright notice."""
 from __future__ import annotations
 
+import asyncio
 import sqlite3
 
 import discord
@@ -68,8 +69,15 @@ class CopyrightNoticeCog(commands.Cog):
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        self._publish_locks: dict[int, asyncio.Lock] = {}
 
     async def ensure_notice(self, guild: discord.Guild, channel: discord.TextChannel):
+        """Serialize publication per guild so simultaneous setup commands cannot duplicate the post."""
+        lock = self._publish_locks.setdefault(int(guild.id), asyncio.Lock())
+        async with lock:
+            return await self._ensure_notice_locked(guild, channel)
+
+    async def _ensure_notice_locked(self, guild: discord.Guild, channel: discord.TextChannel):
         """Edit the stored/matching bot message, or create one after a successful history scan."""
         bot_user_id = int(self.bot.user.id)
         setting_key = f"{SETTING_PREFIX}:{guild.id}"
