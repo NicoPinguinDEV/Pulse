@@ -39,7 +39,9 @@ class FakeTextChannel:
         raise discord.NotFound(SimpleNamespace(status=404, reason="missing"), "missing")
 
     async def history(self, limit=100):
-        for message in list(self.messages)[:limit]:
+        snapshot = list(self.messages)[:limit]
+        await asyncio.sleep(0)
+        for message in snapshot:
             yield message
 
     async def send(self, **kwargs):
@@ -118,6 +120,18 @@ class CopyrightNoticeTests(unittest.TestCase):
         self.assertEqual(action, "aktualisiert")
         self.assertEqual(existing.edits, 1)
         self.assertEqual(self.channel.sent, [])
+
+    def test_simultaneous_first_runs_create_only_one_message(self):
+        async def scenario():
+            with patch.object(notice.pulse_db, "get_setting", side_effect=lambda key, default=None: self.settings.get(key, default)), \
+                 patch.object(notice.pulse_db, "set_setting", side_effect=lambda key, value: self.settings.__setitem__(key, value)):
+                return await asyncio.gather(
+                    self.cog.ensure_notice(self.guild, self.channel),
+                    self.cog.ensure_notice(self.guild, self.channel),
+                )
+        results = asyncio.run(scenario())
+        self.assertEqual(len(self.channel.sent), 1)
+        self.assertEqual({action for _, action in results}, {"veröffentlicht", "aktualisiert"})
 
     def test_history_recovery_updates_bot_message_when_setting_is_missing(self):
         existing = FakeMessage(445, 123, notice.build_copyright_embed())
