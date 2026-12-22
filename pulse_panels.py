@@ -48,6 +48,30 @@ def _quiz_channel(guild_id: int):
         return None
 
 
+def _roblox_roster_panel(guild_id: int):
+    """Read the persistent Roblox roster panel location without creating its database."""
+    path = BASE_DIR / "roblox_team_roster.db"
+    if not path.is_file():
+        return None, None
+    try:
+        con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=2)
+        try:
+            row = con.execute(
+                "SELECT channel_id, message_id FROM roblox_team_roster_panel WHERE guild_id=?",
+                (int(guild_id),),
+            ).fetchone()
+        finally:
+            con.close()
+        if not row:
+            return None, None
+        return (
+            int(row[0]) if row[0] else None,
+            int(row[1]) if row[1] else None,
+        )
+    except (sqlite3.Error, TypeError, ValueError):
+        return None, None
+
+
 def _entry(key, name, channel_id=None, message_id=None, how="", republish=False):
     def as_int(value):
         try:
@@ -80,6 +104,9 @@ def collect(guild_id: int) -> list[dict]:
     items.append(_entry("duty", "Dienst-Panel", duty.get("channel_id"), duty.get("message_id"), "/dienst panel im Zielkanal", True))
     items.append(_entry("abmeldung", "Abmeldungsliste", _cog_config("abmeldungen.db", "list_channel_id"),
                         _cog_config("abmeldungen.db", "list_message_id"), "/setup_liste im Zielkanal"))
+    roster_channel_id, roster_message_id = _roblox_roster_panel(guild_id)
+    items.append(_entry("roblox_roster", "Roblox-Teamliste", roster_channel_id, roster_message_id,
+                        "Automatisch im Kanal 1518240203540529252 veröffentlicht"))
     items.append(_entry("rp", "RP-Verwaltung", _cog_config("rp_verwaltung.db", "announcement_channel_id"), None, "/setup_rp"))
     items.append(_entry("buero", "Büro-Warteraum", _cog_config("buero_system.db", "ping_channel_id"), None, "/setup_buero"))
     items.append(_entry("activity", "Activity Check", _cog_config("activity_check.db", "activity_channel_id"), None, "/setup_activitycheck"))

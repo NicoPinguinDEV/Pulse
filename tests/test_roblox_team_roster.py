@@ -1,0 +1,332 @@
+"""Regression tests for the persistent Roblox team roster."""
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+from cogs import roblox_team_roster as roster
+
+
+class RobloxUsernameValidationTests(unittest.TestCase):
+    def test_accepts_common_username_formats(self):
+        self.assertEqual(roster.normalize_roblox_username(" Player_123 "), "Player_123")
+        self.assertEqual(roster.normalize_roblox_username("Nico123"), "Nico123")
+
+    def test_rejects_invalid_username_formats(self):
+        for value in ("ab", "contains space", "name.with.dot", "@everyone", "x" * 21, "", "_Player", "Player_", "Player__123", "Player_123_456", "a" * 19 + "_a"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    roster.normalize_roblox_username(value)
+
+
+class RobloxTeamRoleTests(unittest.TestCase):
+    def test_highest_configured_team_role_is_selected(self):
+        high = SimpleNamespace(id=20, name="SR.-Mod", position=30)
+        low = SimpleNamespace(id=10, name="Mod", position=10)
+        member = SimpleNamespace(roles=[low, high])
+        with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value={10, 20}):
+            self.assertIs(roster.RobloxTeamRosterCog.team_role_for(member), high)
+
+    def test_member_must_have_a_configured_team_role(self):
+        configured_role = SimpleNamespace(id=10)
+        unrelated_role = SimpleNamespace(id=20)
+        member = SimpleNamespace(
+            bot=False,
+            roles=[configured_role],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value={10}):
+            self.assertTrue(roster.RobloxTeamRosterCog.is_team_member(member))
+        with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value={10}):
+            member.roles = [unrelated_role]
+            self.assertFalse(roster.RobloxTeamRosterCog.is_team_member(member))
+            member.roles = []
+            self.assertFalse(roster.RobloxTeamRosterCog.is_team_member(member))
+
+    def test_administrator_without_configured_team_role_is_not_accepted(self):
+        member = SimpleNamespace(
+            bot=False,
+            roles=[],
+            guild_permissions=SimpleNamespace(administrator=True),
+        )
+        with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value=set()):
+            self.assertFalse(roster.RobloxTeamRosterCog.is_team_member(member))
+
+    def test_bots_are_rejected_even_when_they_have_a_team_role(self):
+        member = SimpleNamespace(
+            bot=True,
+            roles=[SimpleNamespace(id=10)],
+            guild_permissions=SimpleNamespace(administrator=True),
+        )
+        with patch.object(roster.RobloxTeamRosterCog, "_configured_team_role_ids", return_value={10}):
+            self.assertFalse(roster.RobloxTeamRosterCog.is_team_member(member))
+
+
+class RobloxRosterStorageTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "roblox_team_roster.db"
+        self.db_patch = patch.object(roster, "ROSTER_DB_NAME", self.db_path)
+        self.db_patch.start()
+        self.addCleanup(self.db_patch.stop)
+        self.addCleanup(self.temp_dir.cleanup)
+        self.cog = object.__new__(roster.RobloxTeamRosterCog)
+        self.cog.init_db()
+        self.member = SimpleNamespace(
+            id=12345,
+            display_name="DiscordName",
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        self.role = SimpleNamespace(id=987, name="SR.-Mod", position=25)
+
+    def test_one_entry_per_member_and_guild(self):
+        self.assertTrue(self.cog.create_entry(147, self.member, "Roblox_Nico", self.role))
+        self.assertFalse(self.cog.create_entry(147, self.member, "SecondName", self.role))
+        entry = self.cog.get_entry(147, self.member.id)
+        self.assertEqual(entry["roblox_username"], "Roblox_Nico")
+        self.assertEqual(entry["team_role_name"], "SR.-Mod")
+        self.assertEqual(entry["ic_rights_status"], "unknown")
+
+    def test_parallel_duplicate_registration_creates_exactly_one_entry(self):
+        def register(_):
+            return self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            results = list(executor.map(register, range(16)))
+        self.assertEqual(sum(results), 1)
+        self.assertEqual(len(self.cog.get_entries(147)), 1)
+
+    def test_empty_list_has_a_visible_placeholder(self):
+        guild = SimpleNamespace(
+            id=147,
+            get_role=lambda _role_id: None,
+            get_member=lambda _user_id: None,
+        )
+        embed = self.cog.build_embed(guild)
+        self.assertEqual(len(embed.fields), 1)
+        self.assertEqual(embed.fields[0].name, "Noch keine Einträge")
+        self.assertIn("Roblox-Namen eintragen", embed.fields[0].value)
+
+    def test_page_change_never_pings_members_in_the_embed(self):
+        import asyncio
+
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        self.cog.view = roster.RobloxRosterView(self.cog)
+        guild = SimpleNamespace(
+            id=147,
+            get_role=lambda role_id: self.role if role_id == self.role.id else None,
+            get_member=lambda _user_id: None,
+        )
+        response = SimpleNamespace(edit_message=AsyncMock())
+        interaction = SimpleNamespace(guild=guild, response=response)
+
+        asyncio.run(self.cog._change_page(interaction, 0))
+
+        allowed = response.edit_message.await_args.kwargs["allowed_mentions"]
+        self.assertFalse(allowed.users)
+        self.assertFalse(allowed.roles)
+        self.assertFalse(allowed.everyone)
+
+    def test_extension_setup_registers_the_persistent_view_with_the_bot(self):
+        import asyncio
+
+        with patch.object(roster, "ROSTER_DB_NAME", self.db_path):
+            bot = SimpleNamespace(add_view=Mock(), add_cog=AsyncMock())
+            asyncio.run(roster.setup(bot))
+
+        bot.add_view.assert_called_once()
+        registered_view = bot.add_view.call_args.args[0]
+        self.assertIsNone(registered_view.timeout)
+        bot.add_cog.assert_awaited_once()
+        self.assertIs(bot.add_cog.await_args.args[0].view, registered_view)
+
+    def test_view_is_persistent_and_component_ids_are_unique(self):
+        view = roster.RobloxRosterView(self.cog)
+        custom_ids = [item.custom_id for item in view.children]
+        self.assertIsNone(view.timeout)
+        self.assertEqual(len(custom_ids), 5)
+        self.assertTrue(all(custom_ids))
+        self.assertEqual(len(custom_ids), len(set(custom_ids)))
+        self.assertIn("pulse_roblox_roster:ic_rights", custom_ids)
+
+    def test_member_can_have_independent_entries_in_different_guilds(self):
+        self.assertTrue(self.cog.create_entry(147, self.member, "Roblox_Nico", self.role))
+        self.assertTrue(self.cog.create_entry(148, self.member, "Roblox_Nico2", self.role))
+        self.assertEqual(len(self.cog.get_entries(147)), 1)
+        self.assertEqual(len(self.cog.get_entries(148)), 1)
+
+    def test_update_changes_only_target_members_username(self):
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        other = SimpleNamespace(
+            id=12346,
+            display_name="Other",
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        self.cog.create_entry(147, other, "OtherRoblox", self.role)
+        self.assertTrue(self.cog.update_username(147, self.member.id, "ChangedName"))
+        self.assertFalse(self.cog.update_username(147, 99999, "ChangedName"))
+        self.assertEqual(self.cog.get_entry(147, self.member.id)["roblox_username"], "ChangedName")
+        self.assertEqual(self.cog.get_entry(147, other.id)["roblox_username"], "OtherRoblox")
+
+    def test_ic_rights_status_is_limited_to_two_choices(self):
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        self.assertTrue(self.cog.set_ic_rights(147, self.member.id, roster.IC_RIGHTS_AVAILABLE))
+        self.assertEqual(
+            self.cog.get_entry(147, self.member.id)["ic_rights_status"],
+            roster.IC_RIGHTS_AVAILABLE,
+        )
+        self.assertTrue(self.cog.set_ic_rights(147, self.member.id, roster.IC_RIGHTS_NEEDED))
+        self.assertEqual(
+            self.cog.get_entry(147, self.member.id)["ic_rights_status"],
+            roster.IC_RIGHTS_NEEDED,
+        )
+        self.assertFalse(self.cog.set_ic_rights(147, self.member.id, "arbitrary-text"))
+        self.assertFalse(self.cog.set_ic_rights(147, 99999, roster.IC_RIGHTS_AVAILABLE))
+
+    def test_list_order_recalculates_highest_role_after_position_changes(self):
+        high_at_registration = SimpleNamespace(id=987, name="Teamleitung", position=30)
+        lower_at_registration = SimpleNamespace(id=988, name="Moderator", position=20)
+        member_with_two_roles = SimpleNamespace(
+            id=12345,
+            display_name="First",
+            roles=[high_at_registration, lower_at_registration],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        member_with_one_role = SimpleNamespace(
+            id=12346,
+            display_name="Second",
+            roles=[high_at_registration],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        self.cog.create_entry(147, member_with_two_roles, "Roblox_First", high_at_registration)
+        self.cog.create_entry(147, member_with_one_role, "Roblox_Second", high_at_registration)
+
+        # The previously lower role is promoted above the stored role after registration.
+        lower_at_registration.position = 40
+        members = {
+            member_with_two_roles.id: member_with_two_roles,
+            member_with_one_role.id: member_with_one_role,
+        }
+        roles = {
+            high_at_registration.id: high_at_registration,
+            lower_at_registration.id: lower_at_registration,
+        }
+        guild = SimpleNamespace(
+            get_member=lambda user_id: members.get(user_id),
+            get_role=lambda role_id: roles.get(role_id),
+        )
+        with patch.object(
+            roster.RobloxTeamRosterCog,
+            "_configured_team_role_ids",
+            return_value={high_at_registration.id, lower_at_registration.id},
+        ):
+            ordered = self.cog._sort_entries(guild, self.cog.get_entries(147))
+        self.assertEqual(
+            [row["user_id"] for row in ordered],
+            [member_with_two_roles.id, member_with_one_role.id],
+        )
+
+    def test_hierarchy_sync_updates_the_saved_top_role(self):
+        previous_top = SimpleNamespace(id=987, name="Teamleitung", position=30)
+        newly_promoted = SimpleNamespace(id=988, name="Moderator", position=20)
+        member = SimpleNamespace(
+            id=self.member.id,
+            bot=False,
+            display_name="DiscordName",
+            roles=[previous_top, newly_promoted],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        self.cog.create_entry(147, member, "Roblox_Nico", previous_top)
+        newly_promoted.position = 40
+        guild = SimpleNamespace(
+            id=147,
+            get_member=lambda user_id: member if user_id == self.member.id else None,
+        )
+        self.cog.channel = None
+        self.cog.message = None
+        with patch.object(
+            roster.RobloxTeamRosterCog,
+            "_configured_team_role_ids",
+            return_value={previous_top.id, newly_promoted.id},
+        ):
+            import asyncio
+            asyncio.run(self.cog._sync_guild_team_roles(guild, "Test"))
+        entry = self.cog.get_entry(147, self.member.id)
+        self.assertEqual(entry["team_role_id"], newly_promoted.id)
+        self.assertEqual(entry["team_role_name"], newly_promoted.name)
+
+    def test_role_snapshot_updates_without_creating_another_entry(self):
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        updated_role = SimpleNamespace(id=987, name="Leitung", position=40)
+        self.assertTrue(self.cog.update_role_metadata(147, updated_role))
+        rows = self.cog.get_entries(147)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["team_role_name"], "Leitung")
+        self.assertEqual(rows[0]["team_role_position"], 40)
+
+    def test_deleted_team_role_falls_back_to_the_member_next_highest_role(self):
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        next_role = SimpleNamespace(id=988, name="Moderator", position=20)
+        member = SimpleNamespace(
+            id=self.member.id,
+            bot=False,
+            display_name="DiscordName",
+            roles=[next_role],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        guild = SimpleNamespace(
+            id=147,
+            get_member=lambda user_id: member if user_id == self.member.id else None,
+        )
+        deleted_role = SimpleNamespace(id=self.role.id, guild=guild)
+        self.cog.channel = None
+        self.cog.message = None
+        with patch.object(
+            roster.RobloxTeamRosterCog,
+            "_configured_team_role_ids",
+            return_value={self.role.id, next_role.id},
+        ):
+            import asyncio
+            asyncio.run(self.cog.on_guild_role_delete(deleted_role))
+        entry = self.cog.get_entry(147, self.member.id)
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["team_role_id"], next_role.id)
+        self.assertEqual(entry["team_role_name"], next_role.name)
+
+    def test_deleted_last_team_role_removes_member_entry(self):
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        member = SimpleNamespace(
+            id=self.member.id,
+            bot=False,
+            display_name="DiscordName",
+            roles=[],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        guild = SimpleNamespace(
+            id=147,
+            get_member=lambda user_id: member if user_id == self.member.id else None,
+        )
+        deleted_role = SimpleNamespace(id=self.role.id, guild=guild)
+        self.cog.channel = None
+        self.cog.message = None
+        with patch.object(
+            roster.RobloxTeamRosterCog,
+            "_configured_team_role_ids",
+            return_value=set(),
+        ):
+            import asyncio
+            asyncio.run(self.cog.on_guild_role_delete(deleted_role))
+        self.assertIsNone(self.cog.get_entry(147, self.member.id))
+
+    def test_entry_removal_is_scoped_to_guild_and_user(self):
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        self.cog.create_entry(148, self.member, "Roblox_Nico2", self.role)
+        self.assertTrue(self.cog.delete_entry(147, self.member.id))
+        self.assertIsNone(self.cog.get_entry(147, self.member.id))
+        self.assertIsNotNone(self.cog.get_entry(148, self.member.id))
+
+
+if __name__ == "__main__":
+    unittest.main()
