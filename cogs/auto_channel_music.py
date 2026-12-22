@@ -1,0 +1,225 @@
+"""Priority-based automatic music for the two BOCHUM RP voice channels."""
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import discord
+from discord.ext import commands
+
+import pulse_ids
+import pulse_paths
+from cogs.voice_support import get_config as get_voice_support_config
+
+
+PRIMARY_CHANNEL_ID = pulse_ids.AUTO_MUSIC_PRIMARY_CHANNEL_ID
+SECONDARY_CHANNEL_ID = pulse_ids.AUTO_MUSIC_SECONDARY_CHANNEL_ID
+
+
+def has_human_members(channel) -> bool:
+    """Bots, including Pulse itself, never make an automatic-music channel occupied."""
+    return any(not getattr(member, "bot", False) for member in getattr(channel, "members", []))
+
+
+def select_priority_channel(guild):
+    """Return the upper channel when occupied, otherwise the occupied lower channel."""
+    primary = guild.get_channel(PRIMARY_CHANNEL_ID)
+    secondary = guild.get_channel(SECONDARY_CHANNEL_ID)
+    if primary is not None and has_human_members(primary):
+        return primary
+    if secondary is not None and has_human_members(secondary):
+        return secondary
+    return None
+
+
+class AutoChannelMusic(commands.Cog):
+    """Owns at most one auto-music voice client per guild and serializes every reconciliation."""
+
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        self._locks: dict[int, asyncio.Lock] = {}
+        self._managed_voice_clients: dict[int, object] = {}
+        self._recovery_tasks: dict[int, asyncio.Task] = {}
+        self._missing_audio_logged = False
+
+    def _music_path(self) -> Path | None:
+        """Reuse the Voice-Support upload and its established enable/path configuration."""
+        cfg = get_voice_support_config()
+        if not cfg.get("waiting_music_enabled"):
+            return None
+
+        # Delegate to the existing resolver when the support cog is present.
+        support_cog = self.bot.get_cog("VoiceSupport") if hasattr(self.bot, "get_cog") else None
+        resolver = getattr(support_cog, "_configured_audio_path", None)
+        if callable(resolver):
+            return resolver(cfg, "waiting_music_path")
+
+        raw = str(cfg.get("waiting_music_path") or "").strip()
+        if not raw:
+            return None
+        candidate = Path(raw)
+        if not candidate.is_absolute():
+            candidate = pulse_paths.DATA_DIR / candidate
+        try:
+            candidate = candidate.resolve()
+            return candidate if candidate.is_file() and candidate.stat().st_size > 0 else None
+        except (OSError, RuntimeError):
+            return None
+
+    def _voice_client(self, guild_id: int):
+        return next(
+            (client for client in getattr(self.bot, "voice_clients", [])
+             if getattr(getattr(client, "guild", None), "id", None) == guild_id),
+            None,
+        )
+
+    def _owns_client(self, guild_id: int, voice_client) -> bool:
+        return self._managed_voice_clients.get(guild_id) is voice_client
+
+    async def reconcile(self, guild) -> None:
+        """Serialize state changes; every waiter recalculates the desired channel after the lock."""
+        if guild is None:
+            return
+        lock = self._locks.setdefault(int(guild.id), asyncio.Lock())
+        async with lock:
+            await self._reconcile_locked(guild)
+
+    async def _reconcile_locked(self, guild) -> None:
+        guild_id = int(guild.id)
+        target = select_priority_channel(guild)
+        voice_client = self._voice_client(guild_id)
+        owned = self._owns_client(guild_id, voice_client) if voice_client else False
+
+        if target is None:
+            if owned:
+                try:
+                    if voice_client.is_playing() or voice_client.is_paused():
+                        voice_client.stop()
+                    await voice_client.disconnect(force=True)
+                except (discord.ClientException, discord.HTTPException, RuntimeError) as exc:
+                    print(f"⚠️ Auto-Musik: Verbindung in Server {guild_id} konnte nicht beendet werden ({type(exc).__name__}).")
+                finally:
+                    self._managed_voice_clients.pop(guild_id, None)
+            return
+
+        audio_path = self._music_path()
+        if audio_path is None:
+            if not self._missing_audio_logged:
+                print("⚠️ Auto-Musik: Keine aktive Voice-Support-Wartemusik konfiguriert; automatische Wiedergabe bleibt aus.")
+                self._missing_audio_logged = True
+            return
+        self._missing_audio_logged = False
+
+        if voice_client is not None:
+            try:
+                if not voice_client.is_connected() or not getattr(voice_client, "channel", None):
+                    await voice_client.disconnect(force=True)
+                    self._managed_voice_clients.pop(guild_id, None)
+                    voice_client = None
+                    owned = False
+            except (discord.ClientException, discord.HTTPException, RuntimeError):
+                self._managed_voice_clients.pop(guild_id, None)
+                voice_client = None
+                owned = False
+
+        if voice_client is not None and voice_client.channel and voice_client.channel.id != target.id:
+            # Voice-Support and other voice features share the guild's single Discord voice
+            # connection. Never take over a connection that this cog does not own.
+            if not owned:
+                print(
+                    f"ℹ️ Auto-Musik: Server {guild_id} nutzt bereits eine andere Voice-Funktion "
+                    f"in Kanal {voice_client.channel.id}; diese Verbindung wird nicht verdrängt."
+                )
+                return
+            try:
+                await voice_client.move_to(target)
+            except (discord.ClientException, discord.Forbidden, discord.HTTPException, RuntimeError) as exc:
+                print(f"⚠️ Auto-Musik: Kanalwechsel zu {target.id} fehlgeschlagen ({type(exc).__name__}); versuche Neuverbindung.")
+                try:
+                    await voice_client.disconnect(force=True)
+                except (discord.ClientException, discord.HTTPException, RuntimeError):
+                    pass
+                self._managed_voice_clients.pop(guild_id, None)
+                voice_client = None
+                owned = False
+
+        if voice_client is not None and not owned:
+            # Do not replace audio or an idle connection created by Voice-Support or
+            # another cog, even when it happens to be in one of the selected channels.
+            return
+
+        if voice_client is None:
+            try:
+                voice_client = await target.connect(self_deaf=True)
+            except (discord.ClientException, discord.Forbidden, discord.HTTPException,
+                    asyncio.TimeoutError, OSError, RuntimeError) as exc:
+                print(f"⚠️ Auto-Musik: Verbindung mit Kanal {target.id} fehlgeschlagen ({type(exc).__name__}).")
+                return
+            self._managed_voice_clients[guild_id] = voice_client
+
+        if voice_client.is_playing() or voice_client.is_paused():
+            return
+
+        try:
+            source = discord.FFmpegPCMAudio(
+                str(audio_path),
+                before_options="-stream_loop -1",
+                options="-vn",
+            )
+
+            def after_playback(error):
+                if error:
+                    print(f"⚠️ Auto-Musik: Wiedergabe in Server {guild_id} beendet ({type(error).__name__}).")
+                    self._schedule_recovery(guild_id)
+
+            voice_client.play(source, after=after_playback)
+            print(f"🎵 Auto-Musik gestartet · Server {guild_id} · Kanal {target.id}")
+        except (discord.ClientException, discord.Forbidden, discord.HTTPException, OSError, RuntimeError) as exc:
+            print(f"⚠️ Auto-Musik: Wiedergabe in Kanal {target.id} fehlgeschlagen ({type(exc).__name__}).")
+            try:
+                await voice_client.disconnect(force=True)
+            except (discord.ClientException, discord.HTTPException, RuntimeError):
+                pass
+            self._managed_voice_clients.pop(guild_id, None)
+
+    def _schedule_recovery(self, guild_id: int) -> None:
+        """A single tracked recovery task per guild prevents duplicate players after FFmpeg errors."""
+        def schedule():
+            current = self._recovery_tasks.get(guild_id)
+            if current is None or current.done():
+                task = self.bot.loop.create_task(self._recover(guild_id), name=f"pulse-auto-music-recovery-{guild_id}")
+                self._recovery_tasks[guild_id] = task
+
+        try:
+            self.bot.loop.call_soon_threadsafe(schedule)
+        except RuntimeError:
+            pass
+
+    async def _recover(self, guild_id: int) -> None:
+        try:
+            await asyncio.sleep(2)
+            guild = self.bot.get_guild(guild_id)
+            if guild is not None:
+                await self.reconcile(guild)
+        finally:
+            self._recovery_tasks.pop(guild_id, None)
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState):
+        if getattr(member, "bot", False):
+            return
+        await self.reconcile(member.guild)
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        for guild in list(getattr(self.bot, "guilds", []) or []):
+            await self.reconcile(guild)
+
+    def cog_unload(self):
+        for task in tuple(self._recovery_tasks.values()):
+            task.cancel()
+        self._recovery_tasks.clear()
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(AutoChannelMusic(bot))
