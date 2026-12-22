@@ -142,6 +142,8 @@ include = [
     "cogs/buero_system.py",
     "cogs/activity_check.py",
     "cogs/rp_verwaltung.py",
+    "cogs/roblox_team_roster.py",
+    "tests/test_roblox_team_roster.py",
     "pulse_player_reports.py",
     "pulse_db.py",
     "pulse_sqlite.py",

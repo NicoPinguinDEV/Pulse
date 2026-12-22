@@ -18,7 +18,7 @@ SKIP_DIRS = {"tests", "deps", "venv", ".venv", ".git", "__pycache__", "tools"}
 # Bekannte Laufzeitablagen (aus dem Code ermittelt; Ordner zusätzlich).
 FILES = [
     "pulse.db", "abmeldungen.db", "activity_check.db", "pulse_suite.db", "teamliste.db", "buero_system.db",
-    "rp_verwaltung.db", "flaggenquiz.db",
+    "rp_verwaltung.db", "flaggenquiz.db", "roblox_team_roster.db",
     "config.json", "team_data.json", "applications.json", "shifts.json", "logs.json", "audit_logs.json",
     "meetings.json", "pulse_announcement_archive.json", "role_nickname_state.json", "social_promo_sources.json",
     "ai_moderation_cases.json",
@@ -30,7 +30,7 @@ ALIASES = {
     "config.json": ["CONFIG_FILE"], "team_data.json": ["DATA_FILE"], "applications.json": ["APPS_FILE"],
     "shifts.json": ["SHIFTS_FILE"], "logs.json": ["LOGS_FILE"], "audit_logs.json": ["AUDIT_FILE", "AUDIT_LOG_FILE"],
     "meetings.json": ["MEETINGS_FILE"], "abmeldungen.db": ["DB_ABMELDUNGEN", "DB_NAME"],
-    "pulse.db": ["DB_PATH", "ULTIMATE_DB"],
+    "pulse.db": ["DB_PATH", "ULTIMATE_DB"], "roblox_team_roster.db": ["ROSTER_DB_NAME"],
 }
 WRITE_HINTS = re.compile(r"save_json\(|write_text\(|write_bytes\(|open\([^)]*['\"][wa]b?['\"]|\.execute\(\s*['\"](INSERT|UPDATE|DELETE|REPLACE|CREATE)|executemany\(|os\.replace\(|json\.dump\(|set_setting\(|connect\(")
 
@@ -144,7 +144,7 @@ def main() -> int:
         "- **ZIP-Backup und `backups/`:** Der Ordner ist nur das *Ziel* der ZIP-Datei (`pulse_next.create_backup`), kein Inhalt – die Spalte zeigt dort fälschlich ✅.",
         "- **Transkripte im JSON-Backup:** Dateien über 2 MB oder über 10 MB gesamt werden **still übersprungen** (`pulse_web.backups.build_backup`).",
         "- **ZIP-Backup:** ganze `pulse.db` + 7 JSON-Dateien + `attachments/` bis zu einem Größenlimit; ohne `abmeldungen.db`, `activity_check.db`, die fünf weiteren Datenbanken, `uploads/` und `transcripts/`.",
-        "- **Nur in den älteren JSON-/ZIP-Backup-Pfaden nicht enthalten:** `pulse_suite.db`, `teamliste.db`, `buero_system.db`, `rp_verwaltung.db`, `flaggenquiz.db`, `pulse_announcement_archive.json`, `role_nickname_state.json`, `social_promo_sources.json`, `ai_moderation_cases.json` und `uploads/` (Panel-/Banner-Bilder, Voice-Audio). Diese Aussage gilt ausdrücklich nicht für das oben beschriebene aktuelle `pulse_backup`-Komplett-Backup; dort sind die konfigurierten Datenbanken, JSON-Dateien und Upload-Ordner enthalten, soweit sie lesbar sind und das Größenbudget eingehalten wird.",
+        "- **Nur in den älteren JSON-/ZIP-Backup-Pfaden nicht enthalten:** `pulse_suite.db`, `teamliste.db`, `buero_system.db`, `rp_verwaltung.db`, `flaggenquiz.db`, `roblox_team_roster.db`, `pulse_announcement_archive.json`, `role_nickname_state.json`, `social_promo_sources.json`, `ai_moderation_cases.json` und `uploads/` (Panel-/Banner-Bilder, Voice-Audio). Diese Aussage gilt ausdrücklich nicht für das oben beschriebene aktuelle `pulse_backup`-Komplett-Backup; dort sind die konfigurierten Datenbanken, JSON-Dateien und Upload-Ordner enthalten, soweit sie lesbar sind und das Größenbudget eingehalten wird.",
         "- **Auch im aktuellen Komplett-Backup bewusst ausgeschlossen:** `.session_secret` (sowie `.env` und `backups/`, siehe Abschnitt „Komplett-Backup `pulse_backup`“).",
         "- **Wachstum ohne Grenze:** `shifts.json` (`history` wird nie gekürzt), `logs.json` (kein Kürzen beim Speichern), `applications.json`. Begrenzt: `audit_logs.json` (letzte 5.000), Bewertungen Voice (1.000), Pending-Bewertungen (500), Verifikations-Fehler (10).",
         "- **Pfadabhängigkeit:** `PULSE_DB_PATH` gilt nur in `pulse_db.py`; `pulse_ultimate.py` nutzt fest `BASE/\"pulse.db\"` (D-05).",

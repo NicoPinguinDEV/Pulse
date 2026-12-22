@@ -1,0 +1,779 @@
+"""Persistent Roblox roster panel for BOCHUM RP team members.
+
+Members provide only their Roblox username. Discord identity and current team
+role are derived from Discord; IC-rights status is selected from a fixed menu.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import math
+import re
+import sqlite3
+from datetime import datetime, timezone
+
+import discord
+from discord.ext import commands
+
+import pulse_paths
+import pulse_sqlite
+from pulse_embed_design import color as pulse_color
+from pulse_interactions import PulseView
+from pulse_team_roles import discord_role_sort_key
+import pulse_ids
+
+ROSTER_CHANNEL_ID = pulse_ids.ROBLOX_TEAM_ROSTER_CHANNEL_ID
+ROSTER_DB_NAME = pulse_paths.data_file("roblox_team_roster.db")
+PAGE_SIZE = 20
+IC_RIGHTS_AVAILABLE = "available"
+IC_RIGHTS_NEEDED = "needed"
+IC_RIGHTS_LABELS = {
+    IC_RIGHTS_AVAILABLE: "✅ Vorhanden",
+    IC_RIGHTS_NEEDED: "🕒 Werden benötigt",
+    "unknown": "⚪ Noch nicht angegeben",
+}
+USERNAME_PATTERN = re.compile(r"(?=.{3,20}\Z)[A-Za-z0-9]+(?:_[A-Za-z0-9]+)?\Z")
+
+
+def normalize_roblox_username(value: object) -> str:
+    """Validate the Roblox username format without silently changing the name."""
+    username = str(value or "").strip()
+    if not USERNAME_PATTERN.fullmatch(username):
+        raise ValueError("Der Roblox-Benutzername muss 3–20 Zeichen haben und darf nur Buchstaben, Zahlen und Unterstriche enthalten.")
+    return username
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _safe_int(value: object, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+class RobloxTeamRosterCog(commands.Cog):
+    """Owns the Roblox roster database, persistent panel and live display."""
+
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        self.view = RobloxRosterView(self)
+        self.channel = None
+        self.message = None
+        self._panel_ready = False
+        self._setup_lock = asyncio.Lock()
+        self._refresh_lock = asyncio.Lock()
+        self.init_db()
+
+    def init_db(self) -> None:
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS roblox_team_roster (
+                    guild_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    roblox_username TEXT NOT NULL,
+                    ic_rights_status TEXT NOT NULL DEFAULT 'unknown'
+                        CHECK (ic_rights_status IN ('available', 'needed', 'unknown')),
+                    team_role_id INTEGER,
+                    team_role_name TEXT NOT NULL DEFAULT 'Teamrolle',
+                    team_role_position INTEGER NOT NULL DEFAULT 0,
+                    discord_name TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (guild_id, user_id)
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS roblox_team_roster_panel (
+                    guild_id INTEGER PRIMARY KEY,
+                    channel_id INTEGER NOT NULL,
+                    message_id INTEGER NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_roblox_team_roster_guild_role
+                ON roblox_team_roster (guild_id, team_role_position DESC, team_role_name)
+                """
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    @staticmethod
+    def _configured_team_role_ids() -> set[int]:
+        """Use the same configured team-role source as the existing absence system."""
+        try:
+            import webserver
+
+            values = (webserver.load_config() or {}).get("team_role_ids", [])
+            return {
+                int(value)
+                for value in values
+                if str(value).strip().isdigit() and int(value) > 0
+            }
+        except (ImportError, OSError, TypeError, ValueError, sqlite3.Error):
+            return set()
+
+    @classmethod
+    def is_team_member(cls, member: object) -> bool:
+        # Bots and administrators without a configured team role are not team-list members.
+        if getattr(member, "bot", False):
+            return False
+        role_ids = cls._configured_team_role_ids()
+        return bool(role_ids) and any(
+            _safe_int(getattr(role, "id", 0)) in role_ids
+            for role in (getattr(member, "roles", None) or ())
+        )
+
+    @classmethod
+    def team_role_for(cls, member: object):
+        role_ids = cls._configured_team_role_ids()
+        matching = [
+            role
+            for role in (getattr(member, "roles", None) or ())
+            if _safe_int(getattr(role, "id", 0)) in role_ids
+        ]
+        return sorted(matching, key=discord_role_sort_key)[0] if matching else None
+
+    @staticmethod
+    def _role_snapshot(member: object, role: object | None) -> tuple[int | None, str, int]:
+        if role is not None:
+            return (
+                _safe_int(getattr(role, "id", 0)) or None,
+                str(getattr(role, "name", "Teamrolle"))[:100],
+                _safe_int(getattr(role, "position", 0)),
+            )
+        permissions = getattr(member, "guild_permissions", None)
+        if getattr(permissions, "administrator", False):
+            return None, "Administrator", 0
+        return None, "Teamrolle", 0
+
+    def get_entry(self, guild_id: int, user_id: int) -> dict | None:
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            row = conn.execute(
+                """
+                SELECT guild_id, user_id, roblox_username, ic_rights_status,
+                       team_role_id, team_role_name, team_role_position,
+                       discord_name, created_at, updated_at
+                FROM roblox_team_roster
+                WHERE guild_id = ? AND user_id = ?
+                """,
+                (int(guild_id), int(user_id)),
+            ).fetchone()
+        finally:
+            conn.close()
+        if row is None:
+            return None
+        keys = (
+            "guild_id", "user_id", "roblox_username", "ic_rights_status",
+            "team_role_id", "team_role_name", "team_role_position",
+            "discord_name", "created_at", "updated_at",
+        )
+        return dict(zip(keys, row))
+
+    def get_entries(self, guild_id: int) -> list[dict]:
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            rows = conn.execute(
+                """
+                SELECT guild_id, user_id, roblox_username, ic_rights_status,
+                       team_role_id, team_role_name, team_role_position,
+                       discord_name, created_at, updated_at
+                FROM roblox_team_roster
+                WHERE guild_id = ?
+                """,
+                (int(guild_id),),
+            ).fetchall()
+        finally:
+            conn.close()
+        keys = (
+            "guild_id", "user_id", "roblox_username", "ic_rights_status",
+            "team_role_id", "team_role_name", "team_role_position",
+            "discord_name", "created_at", "updated_at",
+        )
+        return [dict(zip(keys, row)) for row in rows]
+
+    def create_entry(self, guild_id: int, member: object, username: str, role: object | None) -> bool:
+        username = normalize_roblox_username(username)
+        role_id, role_name, role_position = self._role_snapshot(member, role)
+        now = _utc_now()
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            conn.execute(
+                """
+                INSERT INTO roblox_team_roster (
+                    guild_id, user_id, roblox_username, ic_rights_status,
+                    team_role_id, team_role_name, team_role_position,
+                    discord_name, created_at, updated_at
+                ) VALUES (?, ?, ?, 'unknown', ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    int(guild_id),
+                    int(getattr(member, "id")),
+                    username,
+                    role_id,
+                    role_name,
+                    role_position,
+                    str(getattr(member, "display_name", getattr(member, "name", "Discord-Mitglied")))[:100],
+                    now,
+                    now,
+                ),
+            )
+            conn.commit()
+            return True
+        except sqlite3.IntegrityError:
+            return False
+        finally:
+            conn.close()
+
+    def update_username(self, guild_id: int, user_id: int, username: str) -> bool:
+        username = normalize_roblox_username(username)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            cursor = conn.execute(
+                """
+                UPDATE roblox_team_roster
+                SET roblox_username = ?, updated_at = ?
+                WHERE guild_id = ? AND user_id = ?
+                """,
+                (username, _utc_now(), int(guild_id), int(user_id)),
+            )
+            conn.commit()
+            return cursor.rowcount == 1
+        finally:
+            conn.close()
+
+    def set_ic_rights(self, guild_id: int, user_id: int, status: str) -> bool:
+        if status not in {IC_RIGHTS_AVAILABLE, IC_RIGHTS_NEEDED}:
+            return False
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            cursor = conn.execute(
+                """
+                UPDATE roblox_team_roster
+                SET ic_rights_status = ?, updated_at = ?
+                WHERE guild_id = ? AND user_id = ?
+                """,
+                (status, _utc_now(), int(guild_id), int(user_id)),
+            )
+            conn.commit()
+            return cursor.rowcount == 1
+        finally:
+            conn.close()
+
+    def update_member_snapshot(self, guild_id: int, member: object, role: object | None) -> bool:
+        role_id, role_name, role_position = self._role_snapshot(member, role)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            cursor = conn.execute(
+                """
+                UPDATE roblox_team_roster
+                SET team_role_id = ?, team_role_name = ?, team_role_position = ?,
+                    discord_name = ?, updated_at = ?
+                WHERE guild_id = ? AND user_id = ?
+                """,
+                (
+                    role_id,
+                    role_name,
+                    role_position,
+                    str(getattr(member, "display_name", getattr(member, "name", "Discord-Mitglied")))[:100],
+                    _utc_now(),
+                    int(guild_id),
+                    int(getattr(member, "id")),
+                ),
+            )
+            conn.commit()
+            return cursor.rowcount == 1
+        finally:
+            conn.close()
+
+    def update_role_metadata(self, guild_id: int, role: object) -> bool:
+        """Refresh cached role names/positions when a configured Discord role changes."""
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            cursor = conn.execute(
+                """
+                UPDATE roblox_team_roster
+                SET team_role_name = ?, team_role_position = ?, updated_at = ?
+                WHERE guild_id = ? AND team_role_id = ?
+                """,
+                (
+                    str(getattr(role, "name", "Teamrolle"))[:100],
+                    _safe_int(getattr(role, "position", 0)),
+                    _utc_now(),
+                    int(guild_id),
+                    int(getattr(role, "id")),
+                ),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+        finally:
+            conn.close()
+
+    def delete_entry(self, guild_id: int, user_id: int) -> bool:
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            cursor = conn.execute(
+                "DELETE FROM roblox_team_roster WHERE guild_id = ? AND user_id = ?",
+                (int(guild_id), int(user_id)),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+        finally:
+            conn.close()
+
+    def _panel_message_id(self, guild_id: int) -> int | None:
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            row = conn.execute(
+                "SELECT message_id FROM roblox_team_roster_panel WHERE guild_id = ?",
+                (int(guild_id),),
+            ).fetchone()
+        finally:
+            conn.close()
+        return _safe_int(row[0]) if row and row[0] else None
+
+    def _save_panel_message(self, guild_id: int, channel_id: int, message_id: int) -> None:
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            conn.execute(
+                """
+                INSERT INTO roblox_team_roster_panel (guild_id, channel_id, message_id)
+                VALUES (?, ?, ?)
+                ON CONFLICT(guild_id) DO UPDATE SET
+                    channel_id = excluded.channel_id,
+                    message_id = excluded.message_id
+                """,
+                (int(guild_id), int(channel_id), int(message_id)),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def _sort_entries(self, guild: discord.Guild, rows: list[dict]) -> list[dict]:
+        def key(row: dict):
+            user_id = int(row["user_id"])
+            member = guild.get_member(user_id)
+            current_role = self.team_role_for(member) if member is not None else None
+            if current_role is not None:
+                # The highest configured role is recalculated from live positions.
+                # A different configured role may have moved above the previously saved role.
+                role_key = discord_role_sort_key(current_role)
+            else:
+                role_id = _safe_int(row.get("team_role_id"))
+                role = guild.get_role(role_id) if role_id else None
+                if role is not None:
+                    role_key = discord_role_sort_key(role)
+                else:
+                    role_key = (-_safe_int(row.get("team_role_position")), -role_id)
+            return (*role_key, str(row.get("discord_name") or "").casefold(), user_id)
+
+        return sorted(rows, key=key)
+
+    def build_embed(self, guild: discord.Guild, page: int = 0) -> discord.Embed:
+        rows = self._sort_entries(guild, self.get_entries(guild.id))
+        total_pages = max(1, math.ceil(len(rows) / PAGE_SIZE))
+        page = max(0, min(int(page), total_pages - 1))
+        start = page * PAGE_SIZE
+        visible = rows[start:start + PAGE_SIZE]
+
+        embed = discord.Embed(
+            title="🎮 Roblox-Namensliste · BOCHUM RP",
+            description=(
+                "Trage deinen Roblox-Benutzernamen ein oder bearbeite deinen vorhandenen Eintrag.\n"
+                "Deine Discord-Identität und Teamrolle werden automatisch übernommen.\n"
+                "Wähle unten zusätzlich aus, ob du IC-Rechte bereits hast oder noch benötigst."
+            ),
+            color=pulse_color("danger"),
+        )
+        if not visible:
+            embed.add_field(
+                name="Noch keine Einträge",
+                value="Das Team kann sich über **Roblox-Namen eintragen** hinzufügen.",
+                inline=False,
+            )
+        for row in visible:
+            member = guild.get_member(int(row["user_id"]))
+            role_name = str(row.get("team_role_name") or "Teamrolle")
+            if member is not None:
+                current_role = self.team_role_for(member)
+                if current_role is not None:
+                    role_name = str(current_role.name)
+                elif getattr(getattr(member, "guild_permissions", None), "administrator", False):
+                    role_name = "Administrator"
+            role_name = discord.utils.escape_markdown(role_name)[:100]
+            username = discord.utils.escape_markdown(str(row["roblox_username"]))[:20]
+            ic_status = IC_RIGHTS_LABELS.get(str(row.get("ic_rights_status")), IC_RIGHTS_LABELS["unknown"])
+            embed.add_field(
+                name=f"{role_name} · <@{int(row['user_id'])}>",
+                value=f"**Roblox:** {username}\n**IC-Rechte:** {ic_status}",
+                inline=False,
+            )
+
+        embed.set_footer(text=f"Pulse · {len(rows)} Einträge · Seite {page + 1}/{total_pages}")
+        return embed
+
+    def _configure_page_buttons(self, guild: discord.Guild) -> None:
+        total = len(self.get_entries(guild.id))
+        pages = max(1, math.ceil(total / PAGE_SIZE))
+        self.view.page = max(0, min(self.view.page, pages - 1))
+        self.view.previous_button.disabled = self.view.page <= 0
+        self.view.next_button.disabled = self.view.page >= pages - 1
+
+    async def ensure_panel(self) -> None:
+        if self._panel_ready:
+            return
+        async with self._setup_lock:
+            if self._panel_ready:
+                return
+            channel = self.bot.get_channel(ROSTER_CHANNEL_ID)
+            if channel is None:
+                try:
+                    channel = await self.bot.fetch_channel(ROSTER_CHANNEL_ID)
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException) as exc:
+                    print(f"⚠️ Roblox-Namensliste: Kanal {ROSTER_CHANNEL_ID} nicht erreichbar ({type(exc).__name__}).")
+                    return
+            guild = getattr(channel, "guild", None)
+            if guild is None or not hasattr(channel, "send"):
+                print("⚠️ Roblox-Namensliste: Die konfigurierte Kanal-ID ist kein beschreibbarer Server-Textkanal.")
+                return
+
+            self.channel = channel
+            message_id = self._panel_message_id(guild.id)
+            if message_id:
+                try:
+                    self.message = await channel.fetch_message(message_id)
+                except discord.NotFound:
+                    self.message = None
+                except (discord.Forbidden, discord.HTTPException) as exc:
+                    print(f"⚠️ Roblox-Namensliste: Bestehende Panel-Nachricht nicht lesbar ({type(exc).__name__}).")
+                    return
+
+            if self.message is None:
+                self.view.page = 0
+                self._configure_page_buttons(guild)
+                self.message = await channel.send(
+                    embed=self.build_embed(guild, 0),
+                    view=self.view,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+                self._save_panel_message(guild.id, channel.id, self.message.id)
+            else:
+                await self.refresh_panel()
+            self._panel_ready = True
+            print(f"✅ Roblox-Namensliste im Kanal {ROSTER_CHANNEL_ID} ist bereit.")
+
+    async def refresh_panel(self) -> None:
+        if self.channel is None or self.message is None:
+            return
+        async with self._refresh_lock:
+            guild = self.channel.guild
+            try:
+                self._configure_page_buttons(guild)
+                embed = self.build_embed(guild, self.view.page)
+                try:
+                    await self.message.edit(
+                        embed=embed,
+                        view=self.view,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                except discord.NotFound:
+                    # Recreate a deleted panel immediately; do not make recovery depend on a bot restart.
+                    self.message = await self.channel.send(
+                        embed=embed,
+                        view=self.view,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                    self._save_panel_message(guild.id, self.channel.id, self.message.id)
+                    self._panel_ready = True
+                    print("🛠️ Roblox-Namensliste: Gelöschtes Panel wurde automatisch neu erstellt.")
+            except sqlite3.Error as exc:
+                print(f"⚠️ Roblox-Namensliste: Datenbankfehler bei der Listenaktualisierung ({type(exc).__name__}).")
+            except (discord.Forbidden, discord.HTTPException) as exc:
+                print(f"⚠️ Roblox-Namensliste: Aktualisierung fehlgeschlagen ({type(exc).__name__}).")
+
+    async def _change_page(self, interaction: discord.Interaction, delta: int) -> None:
+        if interaction.guild is None:
+            await interaction.response.send_message("Diese Funktion ist nur auf dem Server verfügbar.", ephemeral=True)
+            return
+        total = len(self.get_entries(interaction.guild.id))
+        pages = max(1, math.ceil(total / PAGE_SIZE))
+        self.view.page = max(0, min(self.view.page + delta, pages - 1))
+        self._configure_page_buttons(interaction.guild)
+        await interaction.response.edit_message(
+            embed=self.build_embed(interaction.guild, self.view.page),
+            view=self.view,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+    async def _open_register(self, interaction: discord.Interaction) -> None:
+        if interaction.guild is None or not self.is_team_member(interaction.user):
+            await interaction.response.send_message("❌ Nur Teammitglieder können sich eintragen.", ephemeral=True)
+            return
+        if self.get_entry(interaction.guild.id, interaction.user.id):
+            await interaction.response.send_message(
+                "ℹ️ Du hast bereits einen Eintrag. Nutze **Eigenen Eintrag bearbeiten**, um deinen Roblox-Namen zu ändern.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.send_modal(RobloxUsernameModal(self, editing=False))
+
+    async def _open_edit(self, interaction: discord.Interaction) -> None:
+        if interaction.guild is None or not self.is_team_member(interaction.user):
+            await interaction.response.send_message("❌ Nur Teammitglieder können ihren Eintrag bearbeiten.", ephemeral=True)
+            return
+        entry = self.get_entry(interaction.guild.id, interaction.user.id)
+        if entry is None:
+            await interaction.response.send_message(
+                "ℹ️ Du hast noch keinen Eintrag. Nutze zuerst **Roblox-Namen eintragen**.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.send_modal(
+            RobloxUsernameModal(self, editing=True, current_username=entry["roblox_username"])
+        )
+
+    async def _set_ic_rights(self, interaction: discord.Interaction, status: str) -> None:
+        if interaction.guild is None or not self.is_team_member(interaction.user):
+            await interaction.response.send_message("❌ Nur Teammitglieder können diesen Status ändern.", ephemeral=True)
+            return
+        if status not in {IC_RIGHTS_AVAILABLE, IC_RIGHTS_NEEDED}:
+            await interaction.response.send_message("❌ Ungültige Auswahl.", ephemeral=True)
+            return
+        if not self.get_entry(interaction.guild.id, interaction.user.id):
+            await interaction.response.send_message(
+                "ℹ️ Trage zuerst deinen Roblox-Benutzernamen ein. Danach kannst du hier deinen IC-Rechte-Status auswählen.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.defer(ephemeral=True)
+        changed = self.set_ic_rights(interaction.guild.id, interaction.user.id, status)
+        if changed:
+            await self.refresh_panel()
+            await interaction.followup.send(
+                f"✅ Dein IC-Rechte-Status wurde auf **{IC_RIGHTS_LABELS[status]}** gesetzt.",
+                ephemeral=True,
+            )
+        else:
+            await interaction.followup.send("❌ Dein Eintrag konnte nicht aktualisiert werden.", ephemeral=True)
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        await self.ensure_panel()
+
+    @commands.Cog.listener()
+    async def on_member_update(self, before: discord.Member, after: discord.Member):
+        if before.roles == after.roles and before.display_name == after.display_name:
+            return
+        if self.get_entry(after.guild.id, after.id) is None:
+            return
+        if not self.is_team_member(after):
+            self.delete_entry(after.guild.id, after.id)
+        else:
+            self.update_member_snapshot(after.guild.id, after, self.team_role_for(after))
+        await self.refresh_panel()
+
+    async def _sync_guild_team_roles(self, guild: discord.Guild, reason: str) -> None:
+        """Recalculate role snapshots for every saved member after hierarchy changes."""
+        changed = False
+        for entry in self.get_entries(guild.id):
+            user_id = int(entry["user_id"])
+            member = guild.get_member(user_id)
+            if member is None:
+                try:
+                    member = await guild.fetch_member(user_id)
+                except discord.NotFound:
+                    changed = self.delete_entry(guild.id, user_id) or changed
+                    continue
+                except (discord.Forbidden, discord.HTTPException) as exc:
+                    print(
+                        "⚠️ Roblox-Namensliste: Mitglied bei Rollen-Synchronisierung "
+                        f"({reason}) nicht prüfbar ({type(exc).__name__}); Eintrag bleibt vorerst erhalten."
+                    )
+                    continue
+
+            if self.is_team_member(member):
+                changed = self.update_member_snapshot(
+                    guild.id, member, self.team_role_for(member)
+                ) or changed
+            else:
+                changed = self.delete_entry(guild.id, user_id) or changed
+
+        if changed:
+            await self.refresh_panel()
+        elif self.channel is not None and self.message is not None:
+            # Even without a snapshot change, the Discord role hierarchy may have
+            # changed the visible order of the list.
+            await self.refresh_panel()
+
+    @commands.Cog.listener()
+    async def on_guild_role_update(self, before: discord.Role, after: discord.Role):
+        if before.name == after.name and before.position == after.position:
+            return
+        if int(after.id) not in self._configured_team_role_ids():
+            return
+        await self._sync_guild_team_roles(after.guild, "Rollenänderung")
+
+    @commands.Cog.listener()
+    async def on_guild_role_delete(self, role: discord.Role):
+        """Re-evaluate saved members when a configured or previously assigned role is deleted."""
+        guild = role.guild
+        stored_role_used = any(
+            _safe_int(entry.get("team_role_id")) == int(role.id)
+            for entry in self.get_entries(guild.id)
+        )
+        if int(role.id) not in self._configured_team_role_ids() and not stored_role_used:
+            return
+        await self._sync_guild_team_roles(guild, "Rollenlöschung")
+
+    @commands.Cog.listener()
+    async def on_member_remove(self, member: discord.Member):
+        if self.delete_entry(member.guild.id, member.id):
+            await self.refresh_panel()
+
+
+class RobloxUsernameModal(discord.ui.Modal):
+    """One-field modal; during registration/editing members enter only their Roblox name."""
+
+    def __init__(self, cog: RobloxTeamRosterCog, *, editing: bool, current_username: str = ""):
+        super().__init__(title="Roblox-Namen bearbeiten" if editing else "Roblox-Namen eintragen")
+        self.cog = cog
+        self.editing = editing
+        self.username = discord.ui.TextInput(
+            label="Roblox-Benutzername",
+            placeholder="z. B. Spieler123",
+            min_length=3,
+            max_length=20,
+            required=True,
+            default=current_username or None,
+        )
+        self.add_item(self.username)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if interaction.guild is None or not self.cog.is_team_member(interaction.user):
+            await interaction.response.send_message("❌ Nur aktuelle Teammitglieder können den Eintrag speichern.", ephemeral=True)
+            return
+        try:
+            username = normalize_roblox_username(self.username.value)
+        except ValueError as exc:
+            await interaction.response.send_message(f"❌ {exc}", ephemeral=True)
+            return
+
+        await interaction.response.defer(ephemeral=True)
+        try:
+            if self.editing:
+                saved = self.cog.update_username(interaction.guild.id, interaction.user.id, username)
+            else:
+                role = self.cog.team_role_for(interaction.user)
+                saved = self.cog.create_entry(interaction.guild.id, interaction.user, username, role)
+            if not saved:
+                message = (
+                    "ℹ️ Dein Eintrag existiert nicht mehr. Bitte trage dich erneut ein."
+                    if self.editing
+                    else "ℹ️ Du hast bereits einen Eintrag. Bitte nutze die Bearbeiten-Funktion."
+                )
+                await interaction.followup.send(message, ephemeral=True)
+                return
+            await self.cog.refresh_panel()
+            await interaction.followup.send(
+                "✅ Dein Roblox-Benutzername wurde gespeichert." if not self.editing
+                else "✅ Dein Roblox-Benutzername wurde aktualisiert.",
+                ephemeral=True,
+            )
+        except (sqlite3.Error, OSError) as exc:
+            print(f"⚠️ Roblox-Namensliste: Speichern fehlgeschlagen ({type(exc).__name__}).")
+            await interaction.followup.send("❌ Dein Eintrag konnte wegen eines Speicherfehlers nicht gesichert werden. Bitte versuche es erneut.", ephemeral=True)
+
+
+class ICRightsSelect(discord.ui.Select):
+    def __init__(self, cog: RobloxTeamRosterCog):
+        self.cog = cog
+        super().__init__(
+            placeholder="IC-Rechte: Status auswählen",
+            min_values=1,
+            max_values=1,
+            options=[
+                discord.SelectOption(label="Ich habe bereits IC-Rechte", value=IC_RIGHTS_AVAILABLE, emoji="✅"),
+                discord.SelectOption(label="Ich benötige noch IC-Rechte", value=IC_RIGHTS_NEEDED, emoji="🕒"),
+            ],
+            custom_id="pulse_roblox_roster:ic_rights",
+            row=1,
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.cog._set_ic_rights(interaction, self.values[0])
+
+
+class RobloxRosterView(PulseView):
+    """Persistent panel controls; one database row per guild member."""
+
+    def __init__(self, cog: RobloxTeamRosterCog):
+        super().__init__(timeout=None)
+        self.cog = cog
+        self.page = 0
+        self.register_button = discord.ui.Button(
+            label="Roblox-Namen eintragen",
+            emoji="📝",
+            style=discord.ButtonStyle.success,
+            custom_id="pulse_roblox_roster:register",
+            row=0,
+        )
+        self.edit_button = discord.ui.Button(
+            label="Eigenen Eintrag bearbeiten",
+            emoji="✏️",
+            style=discord.ButtonStyle.primary,
+            custom_id="pulse_roblox_roster:edit",
+            row=0,
+        )
+        self.previous_button = discord.ui.Button(
+            label="Zurück",
+            emoji="◀️",
+            style=discord.ButtonStyle.secondary,
+            custom_id="pulse_roblox_roster:previous",
+            row=0,
+            disabled=True,
+        )
+        self.next_button = discord.ui.Button(
+            label="Weiter",
+            emoji="▶️",
+            style=discord.ButtonStyle.secondary,
+            custom_id="pulse_roblox_roster:next",
+            row=0,
+            disabled=True,
+        )
+        self.register_button.callback = self._register_callback
+        self.edit_button.callback = self._edit_callback
+        self.previous_button.callback = self._previous_callback
+        self.next_button.callback = self._next_callback
+        self.add_item(self.register_button)
+        self.add_item(self.edit_button)
+        self.add_item(self.previous_button)
+        self.add_item(self.next_button)
+        self.add_item(ICRightsSelect(cog))
+
+    async def _register_callback(self, interaction: discord.Interaction):
+        await self.cog._open_register(interaction)
+
+    async def _edit_callback(self, interaction: discord.Interaction):
+        await self.cog._open_edit(interaction)
+
+    async def _previous_callback(self, interaction: discord.Interaction):
+        await self.cog._change_page(interaction, -1)
+
+    async def _next_callback(self, interaction: discord.Interaction):
+        await self.cog._change_page(interaction, 1)
+
+
+async def setup(bot: commands.Bot):
+    cog = RobloxTeamRosterCog(bot)
+    bot.add_view(cog.view)
+    await bot.add_cog(cog)

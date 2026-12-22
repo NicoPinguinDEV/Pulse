@@ -29,6 +29,7 @@ Willkommen in der technischen Dokumentation von Pulse. Diese Seite ist der zentr
 - [Teamrollenmodell](TEAMROLLENMODELL.md) – Rollen- und Rangmodell.
 - [Routenübersicht](ROUTEN.md) – dokumentierte Web-Routen.
 - [Support Assistant Setup](guides/SUPPORT_ASSISTANT_SETUP.md) – Einrichtung des Support-Assistenten.
+- [Roblox-Teamnamensliste](ROBLOX_TEAM_ROSTER.md) – Registrierung, Rollen-Synchronisierung und IC-Rechte-Status.
 
 ## 2. Architektur und Entwicklung
 

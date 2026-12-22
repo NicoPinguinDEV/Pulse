@@ -40,7 +40,7 @@ NAME_RE = re.compile(r"^pulse_full_(?:auto_|pre_restore_|predeploy_|prerollback_
 
 SQLITE_FILES = (
     "pulse.db", "abmeldungen.db", "activity_check.db", "pulse_suite.db", "teamliste.db",
-    "buero_system.db", "rp_verwaltung.db", "flaggenquiz.db",
+    "buero_system.db", "rp_verwaltung.db", "flaggenquiz.db", "roblox_team_roster.db",
 )
 JSON_FILES = (
     "config.json", "team_data.json", "applications.json", "shifts.json", "logs.json", "audit_logs.json",
