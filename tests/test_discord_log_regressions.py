@@ -168,10 +168,15 @@ class DiscordLogRegressionTests(unittest.TestCase):
         self.assertIn("_embed_signature(msg.embeds[0]) == _embed_signature(embed)", method)
         self.assertLess(
             method.index("_embed_signature(msg.embeds[0]) == _embed_signature(embed)"),
-            method.index("await msg.edit(embed=embed)"),
+            method.index("await edit_styled(msg, embed=embed)"),
         )
         self.assertIn("_retry_after_seconds(e)", method)
         self.assertIn("Retry-After", source)
+        self.assertIn("from pulse_discord_style import edit_styled, send_styled", source)
+        self.assertEqual(method.count("await edit_styled(msg, embed=embed)"), 2)
+        self.assertEqual(method.count("await send_styled(channel, embed=embed)"), 4)
+        self.assertNotIn("await msg.edit(embed=embed)", method)
+        self.assertNotIn("await channel.send(embed=embed)", method)
 
     def test_favicon_route_prevents_browser_404_noise(self):
         source = read_source("webserver.py")
