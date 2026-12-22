@@ -596,19 +596,21 @@ class RobloxTeamRosterCog(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_role_delete(self, role: discord.Role):
         """Re-evaluate saved members when a configured team role is deleted."""
+        if int(role.id) not in self._configured_team_role_ids():
+            return
+
         guild = role.guild
-        affected = [
-            entry for entry in self.get_entries(guild.id)
-            if _safe_int(entry.get("team_role_id")) == int(role.id)
-        ]
         changed = False
-        for entry in affected:
-            member = guild.get_member(int(entry["user_id"]))
+        # A different role may have become the stored highest role after an earlier
+        # hierarchy change. Recheck every saved member rather than trusting that snapshot.
+        for entry in self.get_entries(guild.id):
+            user_id = int(entry["user_id"])
+            member = guild.get_member(user_id)
             if member is None:
                 try:
-                    member = await guild.fetch_member(int(entry["user_id"]))
+                    member = await guild.fetch_member(user_id)
                 except discord.NotFound:
-                    changed = self.delete_entry(guild.id, int(entry["user_id"])) or changed
+                    changed = self.delete_entry(guild.id, user_id) or changed
                     continue
                 except (discord.Forbidden, discord.HTTPException) as exc:
                     print(
@@ -622,7 +624,7 @@ class RobloxTeamRosterCog(commands.Cog):
                     guild.id, member, self.team_role_for(member)
                 ) or changed
             else:
-                changed = self.delete_entry(guild.id, member.id) or changed
+                changed = self.delete_entry(guild.id, user_id) or changed
 
         if changed:
             await self.refresh_panel()
