@@ -3,6 +3,7 @@ import random
 import pulse_sqlite
 import discord
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
+from pulse_discord_style import send_styled
 from pulse_embed_design import color as _pulse_color
 from discord import app_commands
 from discord.ext import commands
@@ -455,7 +456,12 @@ class FlaggenQuizCog(commands.Cog):
         channel.guild, new_flag, last_winner, last_country, skipped_country
     )
     view = QuizView(self)
-    await channel.send(embed=embed, view=view)
+    await send_styled(
+        channel,
+        embed=embed,
+        view=view,
+        allowed_mentions=discord.AllowedMentions.none(),
+    )
 
   @commands.Cog.listener()
   async def on_message(self, message: discord.Message):
