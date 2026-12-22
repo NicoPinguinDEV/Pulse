@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import discord
 from fastapi.testclient import TestClient
 
 import pulse_automation_rules as rules
@@ -115,6 +116,32 @@ class AutomationRouteTests(unittest.TestCase):
         self.client.post(f"/ultimate/automations/{row['id']}/delete", data={"confirm": "1"})
         self.assertEqual(self.rows(), [])
         self.assertEqual(len(self.runs()), 1)  # history stays
+
+    def test_automated_team_report_uses_styled_message_and_no_mentions(self):
+        channel = SimpleNamespace(id=999)
+        self.guild.get_channel = lambda cid: channel if cid == 999 else None
+        members = [SimpleNamespace(id=7, display_name="Teammitglied", status="online")]
+
+        with patch.object(ws, "GUILD_ID", self.guild.id), \
+             patch.object(pu, "TEAM_UPDATE_CHANNEL_ID", 999), \
+             patch.object(pu, "team_members", return_value=members), \
+             patch.object(pu, "stats_context", return_value=object()), \
+             patch.object(pu, "member_stats", return_value={"score": 87}), \
+             patch.object(pu, "send_styled", new_callable=AsyncMock) as styled_send:
+            result = asyncio.run(pu._run_automation(
+                self.bot,
+                {"action_type": "team_report", "action_payload": "{}", "name": "Team-Report"},
+            ))
+
+        self.assertEqual(result, "report 1")
+        styled_send.assert_awaited_once()
+        destination = styled_send.await_args.args[0]
+        options = styled_send.await_args.kwargs
+        self.assertIs(destination, channel)
+        self.assertEqual(options["embed"].title, "📊 Pulse Team-Report")
+        self.assertIn("Teammitglied · 87/100", options["embed"].description)
+        self.assertFalse(options["allowed_mentions"].users)
+        self.assertFalse(options["allowed_mentions"].roles)
 
     def test_test_run_and_test_mode_change_nothing(self):
         self.client.post("/ultimate/automations/save", data=self.form(test_mode="1"))
