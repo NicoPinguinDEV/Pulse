@@ -412,7 +412,7 @@ class BueroUebernehmenView(PulseView):
         # established team/admin permission; a foreign request can never be self-accepted.
         if not is_self_acceptance and not _is_office_team(actor):
             await interaction.response.send_message(
-                "❌ Nur du selbst oder ein berechtigtes Teammitglied darf diese Büro-Anfrage annehmen.",
+                "❌ Nur Teammitglieder dürfen fremde Büro-Anfragen annehmen. Du kannst ausschließlich deine eigene Buchung selbst bestätigen.",
                 ephemeral=True,
             )
             return
