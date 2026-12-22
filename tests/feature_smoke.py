@@ -992,7 +992,9 @@ def main() -> None:
     assert 'label="Auftrag erledigt"' in buero
     assert 'custom_id="buero_auftrag_erledigt_btn"' in buero
     assert "Büro-Auftrag als erledigt markiert" in buero
-    assert "Die Ping-Nachricht wurde entfernt" in buero
+    assert "Büro-Buchung angenommen" in buero
+    assert "await interaction.message.edit(" in buero
+    assert "view=None" in buero
     assert "await message.delete()" in buero
     assert 'DELETE FROM pending_requests WHERE user_id = ? AND message_id = ?' in buero
     assert "guild_member.voice.channel.id != warteraum_id" in buero

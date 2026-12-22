@@ -26,10 +26,6 @@ OFFICE_CONFIG_VERSION = 3
 # (crash, lost connection) the request becomes claimable again instead of hanging forever.
 CLAIM_TTL_SECONDS = 60
 
-SELF_CLAIM_MESSAGE = (
-    "❌ Du kannst deine eigene Büro-Anfrage nicht übernehmen. "
-    "Ein anderes berechtigtes Teammitglied muss dich übernehmen."
-)
 
 # Explizite Rollen-Zuordnung pro Zielbüro. Mehrere Rollen pro Büro sind möglich.
 # Diese IDs werden nach der Auswahl in der DM gepingt; die Warteraum-Anfrage
@@ -150,29 +146,53 @@ def clear_pending_request(user_id: int, message_id: int | None = None):
 
 
 def claim_pending_request(message_id: int, guild_id: int, claimer_id: int, *, now: float | None = None) -> str:
-    """Atomically reserve a request for one team member.
+    """Atomically reserve one request and, for selected offices, prevent parallel claims.
 
-    Returns "ok", "self", "taken" or "missing". The self check is part of the UPDATE, so no
-    interaction path can reserve a request for the person who is waiting in it.
+    Returns "ok", "taken", "occupied" or "missing". A user may claim their own request;
+    authorization for foreign requests is enforced by the interaction handler.
     """
     now = time.time() if now is None else now
     init_db()
     with closing(pulse_sqlite.connect(DB_NAME, row_factory=None)) as conn, conn:
         updated = conn.execute(
             """UPDATE pending_requests SET claimed_by = ?, claimed_at = ?
-               WHERE message_id = ? AND guild_id = ? AND user_id != ?
-                 AND (claimed_by IS NULL OR claimed_at IS NULL OR claimed_at < ?)""",
-            (claimer_id, now, int(message_id), int(guild_id), claimer_id, now - CLAIM_TTL_SECONDS),
+               WHERE message_id = ? AND guild_id = ?
+                 AND (claimed_by IS NULL OR claimed_at IS NULL OR claimed_at < ?)
+                 AND (
+                     target_voice_id = 0 OR NOT EXISTS (
+                         SELECT 1 FROM pending_requests AS other
+                         WHERE other.guild_id = pending_requests.guild_id
+                           AND other.target_voice_id = pending_requests.target_voice_id
+                           AND other.message_id != pending_requests.message_id
+                           AND other.claimed_by IS NOT NULL
+                           AND other.claimed_at >= ?
+                     )
+                 )""",
+            (claimer_id, now, int(message_id), int(guild_id),
+             now - CLAIM_TTL_SECONDS, now - CLAIM_TTL_SECONDS),
         ).rowcount
         if updated == 1:
             return "ok"
+
         row = conn.execute(
-            "SELECT user_id FROM pending_requests WHERE message_id = ? AND guild_id = ?",
+            """SELECT claimed_by, claimed_at, target_voice_id
+               FROM pending_requests WHERE message_id = ? AND guild_id = ?""",
             (int(message_id), int(guild_id)),
         ).fetchone()
-    if row is None:
-        return "missing"
-    return "self" if int(row[0]) == int(claimer_id) else "taken"
+        if row is None:
+            return "missing"
+        if row[0] is not None and row[1] is not None and float(row[1]) >= now - CLAIM_TTL_SECONDS:
+            return "taken"
+        if int(row[2] or 0) > 0:
+            other = conn.execute(
+                """SELECT 1 FROM pending_requests
+                   WHERE guild_id = ? AND target_voice_id = ? AND message_id != ?
+                     AND claimed_by IS NOT NULL AND claimed_at >= ? LIMIT 1""",
+                (int(guild_id), int(row[2]), int(message_id), now - CLAIM_TTL_SECONDS),
+            ).fetchone()
+            if other:
+                return "occupied"
+    return "taken"
 
 
 def release_claim(message_id: int, claimer_id: int) -> None:
@@ -369,7 +389,7 @@ class BueroUebernehmenView(PulseView):
         return request
 
     @discord.ui.button(
-        label="Übernehmen",
+        label="Annehmen / übernehmen",
         style=discord.ButtonStyle.green,
         emoji="📥",
         custom_id="buero_uebernehmen_btn"
@@ -382,21 +402,23 @@ class BueroUebernehmenView(PulseView):
         request = await self._request_state(interaction)
         if request is None:
             return
-        waiting_user_id, target_voice_id = int(request["user_id"]), int(request["target_voice_id"] or 0)
-        team_member = interaction.user
 
-        # First: nobody takes their own request, whatever their roles are.
-        if int(team_member.id) == waiting_user_id:
-            await interaction.response.send_message(SELF_CLAIM_MESSAGE, ephemeral=True)
-            return
+        waiting_user_id = int(request["user_id"])
+        target_voice_id = int(request["target_voice_id"] or 0)
+        actor = interaction.user
+        is_self_acceptance = int(actor.id) == waiting_user_id
 
-        # Nur Teamler/Administratoren dürfen Anfragen übernehmen.
-        if not _is_office_team(team_member):
-            await interaction.response.send_message("❌ Nur Teammitglieder dürfen Büro-Anfragen übernehmen.", ephemeral=True)
+        # The owner may accept their own request. Every other person still needs the
+        # established team/admin permission; a foreign request can never be self-accepted.
+        if not is_self_acceptance and not _is_office_team(actor):
+            await interaction.response.send_message(
+                "❌ Nur Teammitglieder dürfen fremde Büro-Anfragen annehmen. Du kannst ausschließlich deine eigene Buchung selbst bestätigen.",
+                ephemeral=True,
+            )
             return
 
         waiting_member = guild.get_member(waiting_user_id)
-        warteraum_id = get_config("warteraum_channel_id")
+        warteraum_id = int(get_config("warteraum_channel_id") or 0)
         if (
             not waiting_member
             or not waiting_member.voice
@@ -410,20 +432,31 @@ class BueroUebernehmenView(PulseView):
                 fallback_message=interaction.message,
             )
             await interaction.response.send_message(
-                "❌ Die Person wartet nicht mehr im Büro-Warteraum. Die Ping-Nachricht wurde entfernt.",
-                ephemeral=True
+                "❌ Die Person wartet nicht mehr im Büro-Warteraum. Die Anfrage wurde entfernt.",
+                ephemeral=True,
             )
             return
 
         target_channel = guild.get_channel(target_voice_id) if target_voice_id else None
+        has_selected_office = isinstance(target_channel, discord.VoiceChannel) and target_voice_id > 0
         if not isinstance(target_channel, discord.VoiceChannel):
-            if not getattr(team_member, "voice", None) or not team_member.voice.channel:
+            if is_self_acceptance:
                 await interaction.response.send_message(
-                    "❌ Das gewünschte Büro existiert nicht mehr und du bist in keinem Sprachkanal.",
-                    ephemeral=True
+                    "❌ Deine Buchung enthält kein gültiges Büro. Bitte wähle das Büro erneut über die DM-Auswahl.",
+                    ephemeral=True,
                 )
                 return
-            target_channel = team_member.voice.channel
+            if not getattr(actor, "voice", None) or not actor.voice.channel:
+                await interaction.response.send_message(
+                    "❌ Das gewünschte Büro existiert nicht mehr und du bist in keinem Sprachkanal.",
+                    ephemeral=True,
+                )
+                return
+            # Backward-compatible fallback for the initial arrival ping (target_voice_id=0)
+            # or a deleted office: staff may still bring the waiting user into their call.
+            target_channel = actor.voice.channel
+            has_selected_office = False
+
         if target_channel.id == warteraum_id:
             await interaction.response.send_message(
                 "❌ Der Warteraum ist kein Büro. Betritt zuerst einen Büro-Sprachkanal.",
@@ -431,7 +464,27 @@ class BueroUebernehmenView(PulseView):
             )
             return
 
-        bot_permissions = target_channel.permissions_for(guild.me)
+        def office_is_occupied() -> bool:
+            return bool(
+                has_selected_office
+                and any(not getattr(member, "bot", False) for member in getattr(target_channel, "members", []))
+            )
+
+        if office_is_occupied():
+            await interaction.response.send_message(
+                f"❌ **{target_channel.name}** ist inzwischen belegt. Bitte wähle ein freies Büro.",
+                ephemeral=True,
+            )
+            return
+
+        bot_member = guild.me
+        if bot_member is None:
+            await interaction.response.send_message(
+                "❌ Pulse konnte seine Kanalberechtigungen nicht prüfen.",
+                ephemeral=True,
+            )
+            return
+        bot_permissions = target_channel.permissions_for(bot_member)
         if not (bot_permissions.move_members and bot_permissions.connect):
             await interaction.response.send_message(
                 f"❌ Mir fehlen in **{target_channel.name}** die Rechte (Verbinden, Mitglieder verschieben).",
@@ -439,22 +492,52 @@ class BueroUebernehmenView(PulseView):
             )
             return
 
-        # Exactly one team member wins here, also with simultaneous clicks.
+        # One atomic reservation prevents two simultaneous claims for the same request
+        # and two in-flight requests from reserving the same selected office.
         try:
-            claim = claim_pending_request(interaction.message.id, guild.id, team_member.id)
+            claim = claim_pending_request(interaction.message.id, guild.id, actor.id)
         except sqlite3.Error as exc:
-            print(f"⚠️ Büro-System: Übernahme konnte nicht gespeichert werden ({type(exc).__name__}).")
+            print(f"⚠️ Büro-System: Annahme konnte nicht gespeichert werden ({type(exc).__name__}).")
             await interaction.response.send_message(
-                "❌ Die Übernahme konnte nicht gespeichert werden. Die Anfrage bleibt offen, bitte versuche es erneut.",
+                "❌ Die Annahme konnte nicht gespeichert werden. Die Anfrage bleibt offen, bitte versuche es erneut.",
                 ephemeral=True,
             )
             return
         if claim != "ok":
+            message = {
+                "occupied": f"❌ **{target_channel.name}** wird gerade durch eine andere Buchung reserviert. Bitte wähle ein anderes Büro.",
+                "taken": "ℹ️ Diese Büro-Anfrage wird bereits angenommen.",
+            }.get(claim, "ℹ️ Diese Büro-Anfrage ist nicht mehr aktiv.")
+            await interaction.response.send_message(message, ephemeral=True)
+            return
+
+        # Revalidate after taking the lock. A user may have left or another office user
+        # may have arrived between the first check and the SQL reservation.
+        current_voice = getattr(waiting_member, "voice", None)
+        current_channel = getattr(current_voice, "channel", None) if current_voice else None
+        if current_channel is None or current_channel.id != warteraum_id:
+            try:
+                release_claim(interaction.message.id, actor.id)
+            except sqlite3.Error:
+                pass
+            await delete_pending_ping(
+                self.bot,
+                waiting_user_id,
+                expected_message_id=interaction.message.id,
+                fallback_message=interaction.message,
+            )
             await interaction.response.send_message(
-                {
-                    "self": SELF_CLAIM_MESSAGE,
-                    "taken": "ℹ️ Diese Anfrage wird bereits von einem anderen Teammitglied übernommen.",
-                }.get(claim, "ℹ️ Diese Büro-Anfrage ist nicht mehr aktiv."),
+                "❌ Die Person befindet sich nicht mehr im Büro-Warteraum. Die Anfrage wurde entfernt.",
+                ephemeral=True,
+            )
+            return
+        if office_is_occupied():
+            try:
+                release_claim(interaction.message.id, actor.id)
+            except sqlite3.Error:
+                pass
+            await interaction.response.send_message(
+                f"❌ **{target_channel.name}** wurde gerade belegt. Bitte wähle ein freies Büro.",
                 ephemeral=True,
             )
             return
@@ -462,36 +545,65 @@ class BueroUebernehmenView(PulseView):
         failure = None
         try:
             await defer_ephemeral(interaction)
-            await waiting_member.move_to(target_channel, reason=f"Büro-Anfrage übernommen von {team_member}")
+            await waiting_member.move_to(target_channel, reason=(
+                f"Eigene Büro-Buchung von {actor}"
+                if is_self_acceptance else f"Büro-Anfrage übernommen von {actor}"
+            ))
         except discord.Forbidden:
             failure = "❌ Mir fehlen die Rechte (Mitglieder verschieben), um diesen User zu verschieben!"
         except discord.HTTPException as exc:
             failure = f"❌ Discord konnte die Person nicht verschieben ({type(exc).__name__})."
         except Exception as exc:
-            print(f"⚠️ Büro-System: Übernahme fehlgeschlagen ({type(exc).__name__}).")
-            failure = "❌ Die Übernahme ist fehlgeschlagen."
+            print(f"⚠️ Büro-System: Annahme fehlgeschlagen ({type(exc).__name__}).")
+            failure = "❌ Die Annahme ist fehlgeschlagen."
+
         if failure:
             try:
-                release_claim(interaction.message.id, team_member.id)
-            except sqlite3.Error as exc:  # the reservation then simply expires after CLAIM_TTL_SECONDS
-                print(f"⚠️ Büro-System: Übernahme konnte nicht freigegeben werden ({type(exc).__name__}).")
+                release_claim(interaction.message.id, actor.id)
+            except sqlite3.Error as exc:  # the reservation expires after CLAIM_TTL_SECONDS
+                print(f"⚠️ Büro-System: Reservierung konnte nicht freigegeben werden ({type(exc).__name__}).")
             await reply_ephemeral(interaction, failure + " Die Anfrage bleibt offen.")
             return
 
-        # The voice-state listener also deletes the ping when the user leaves
-        # the waiting room. This second cleanup is safe if the listener won the race.
-        await delete_pending_ping(
-            self.bot,
-            waiting_user_id,
-            expected_message_id=interaction.message.id,
-            fallback_message=interaction.message,
-        )
-        await reply_ephemeral(
-            interaction,
-            f"✅ Du hast {waiting_member.mention} erfolgreich in **{target_channel.name}** geholt. Die Ping-Nachricht wurde entfernt.",
-        )
+        # Keep a visible, final status instead of deleting the successful booking.
+        # The voice-state listener deliberately leaves an actively claimed request alone.
+        try:
+            embeds = getattr(interaction.message, "embeds", []) or []
+            accepted_embed = embeds[0].copy() if embeds else discord.Embed(
+                title="✅ Büro-Buchung angenommen",
+                color=_pulse_color("success"),
+            )
+            accepted_embed.title = "✅ Büro-Buchung angenommen"
+            status_index = next(
+                (index for index, field in enumerate(accepted_embed.fields)
+                 if str(field.name).strip().casefold() == "status"),
+                None,
+            )
+            status_text = f"✅ Angenommen – {waiting_member.mention} wurde in **{target_channel.name}** verschoben."
+            if status_index is None:
+                accepted_embed.add_field(name="Status", value=status_text, inline=False)
+            else:
+                accepted_embed.set_field_at(status_index, name="Status", value=status_text, inline=False)
+            await interaction.message.edit(
+                embed=accepted_embed,
+                view=None,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            clear_pending_request(waiting_user_id, int(interaction.message.id))
+        except (discord.Forbidden, discord.HTTPException, sqlite3.Error, AttributeError) as exc:
+            print(f"⚠️ Büro-System: Angenommene Buchung konnte nicht final angezeigt werden ({type(exc).__name__}).")
+            await delete_pending_ping(
+                self.bot,
+                waiting_user_id,
+                expected_message_id=interaction.message.id,
+                fallback_message=interaction.message,
+            )
 
-
+        if is_self_acceptance:
+            response = f"✅ Deine Büro-Buchung wurde angenommen. Du wurdest in **{target_channel.name}** verschoben."
+        else:
+            response = f"✅ Du hast {waiting_member.mention} erfolgreich in **{target_channel.name}** geholt."
+        await reply_ephemeral(interaction, response)
     @discord.ui.button(
         label="Auftrag erledigt",
         style=discord.ButtonStyle.secondary,
@@ -791,7 +903,11 @@ class BueroSystemCog(commands.Cog):
         if before.channel and before.channel.id == warteraum_id and (
             after.channel is None or after.channel.id != warteraum_id
         ):
-            await delete_pending_ping(self.bot, member.id)
+            # A claimed move is finalized by the button handler. Deleting here would
+            # race the accepted-status edit and could remove the message before it is updated.
+            request = get_pending_request(member.id)
+            if not claim_is_active(request):
+                await delete_pending_ping(self.bot, member.id)
 
         # Wenn der User den Warteraum neu betritt
         if after.channel and after.channel.id == warteraum_id and (before.channel != after.channel):
