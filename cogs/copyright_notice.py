@@ -1,6 +1,8 @@
 """Administrative, idempotent publication of the BOCHUM RP copyright notice."""
 from __future__ import annotations
 
+import sqlite3
+
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -152,7 +154,7 @@ class CopyrightNoticeCog(commands.Cog):
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             message, action = await self.ensure_notice(interaction.guild, channel)
-        except (discord.Forbidden, discord.HTTPException, RuntimeError) as exc:
+        except (discord.Forbidden, discord.HTTPException, RuntimeError, sqlite3.Error) as exc:
             await interaction.followup.send(
                 f"❌ Der Copyright-Hinweis konnte nicht sicher veröffentlicht werden: {exc}",
                 ephemeral=True,
