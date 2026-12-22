@@ -26,6 +26,14 @@ def http_error(cls, status):
 class Voice(discord.VoiceChannel):
     """Real isinstance match for the production check, without any gateway state."""
 
+    @property
+    def members(self):
+        return self._test_members
+
+    @members.setter
+    def members(self, value):
+        self._test_members = value
+
     def __init__(self, cid, name="Büro", *, allowed=True):
         self.id = cid
         self.name = name
