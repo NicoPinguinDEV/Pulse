@@ -24,7 +24,7 @@ Bis zur ersten Auswahl wird der Status als **Noch nicht angegeben** dargestellt.
 ## Automatische Synchronisierung und Zugriff
 
 - Nur aktuelle Mitglieder mit mindestens einer konfigurierten Teamrolle dürfen einen Eintrag anlegen oder bearbeiten. Administratorrechte allein reichen nicht aus; Bot-Konten sind ausgeschlossen.
-- Die angezeigte Teamrolle wird nach Rollenänderungen und Rollen-Umbenennungen aktualisiert. Wird die gespeicherte Teamrolle gelöscht, übernimmt Pulse die nächste noch vorhandene konfigurierte Teamrolle oder entfernt den Eintrag, wenn keine mehr vorhanden ist.
+- Die höchste Teamrolle und die Reihenfolge werden anhand der aktuellen Discord-Rollenhierarchie neu berechnet, auch wenn sich die Position mehrerer Rollen ändert. Rollen-Umbenennungen werden aktualisiert. Wird eine konfigurierte Teamrolle gelöscht, gleicht Pulse die Einträge mit den aktuellen Rollen ab und übernimmt die nächste passende Teamrolle oder entfernt den Eintrag, wenn keine mehr vorhanden ist.
 - Verliert ein Mitglied seine letzte konfigurierte Teamrolle, wird der Eintrag entfernt.
 - Beim Verlassen des Servers wird der Eintrag entfernt.
 - Die Liste nutzt Seiten mit jeweils bis zu 20 Einträgen, damit Discord-Nachrichtenlimits nicht zum Abschneiden der Liste führen.
