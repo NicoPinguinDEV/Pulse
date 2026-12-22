@@ -205,6 +205,12 @@ class Concurrency(Base):
         self.assertEqual(results, ["ok", "taken"])
         self.assertEqual(self.row()["claimed_by"], 8)
 
+    def test_two_pending_requests_cannot_reserve_the_same_office(self):
+        bs.save_pending_request(10, GUILD, PING_CHANNEL, 5001, OFFICE)
+        self.assertEqual(bs.claim_pending_request(self.message.id, GUILD, 7), "ok")
+        self.assertEqual(bs.claim_pending_request(5001, GUILD, 10), "occupied")
+        self.assertIsNone(bs.get_pending_request(10)["claimed_by"])
+
     def test_two_clicks_during_a_slow_move_move_once(self):
         moved = []
 
