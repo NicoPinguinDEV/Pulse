@@ -39,6 +39,10 @@ class AutoChannelMusic(commands.Cog):
         self.bot = bot
         self._locks: dict[int, asyncio.Lock] = {}
         self._managed_voice_clients: dict[int, object] = {}
+        # A VoiceSupport handoff prevents the auto-router from reconnecting between
+        # stopping its player and the support cog claiming/connecting the shared VC.
+        self._external_voice_pending: set[int] = set()
+        self._external_voice_clients: dict[int, object] = {}
         self._recovery_tasks: dict[int, asyncio.Task] = {}
         self._missing_audio_logged = False
 
@@ -101,10 +105,64 @@ class AutoChannelMusic(commands.Cog):
         async with lock:
             await self._reconcile_locked(guild)
 
+    async def yield_to_voice_support(self, guild_id: int) -> bool:
+        """Stop only our own player and reserve the guild VC for the existing VoiceSupport cog."""
+        guild_id = int(guild_id)
+        lock = self._locks.setdefault(guild_id, asyncio.Lock())
+        async with lock:
+            voice_client = self._voice_client(guild_id)
+            if voice_client is None or not self._owns_client(guild_id, voice_client):
+                return False
+            try:
+                if voice_client.is_playing() or voice_client.is_paused():
+                    voice_client.stop()
+            except (discord.ClientException, RuntimeError) as exc:
+                print(f"⚠️ Auto-Musik: Wiedergabe konnte für Voice-Support nicht gestoppt werden ({type(exc).__name__}).")
+                return False
+            self._managed_voice_clients.pop(guild_id, None)
+            self._external_voice_pending.add(guild_id)
+            return True
+
+    def complete_voice_support_handoff(self, guild_id: int, voice_client) -> None:
+        """Mark the exact client claimed by VoiceSupport as externally owned."""
+        guild_id = int(guild_id)
+        self._external_voice_pending.discard(guild_id)
+        self._external_voice_clients[guild_id] = voice_client
+
+    async def cancel_voice_support_handoff(self, guild_id: int) -> None:
+        """Release a failed handoff and resume auto music when no other cog owns the VC."""
+        guild_id = int(guild_id)
+        self._external_voice_pending.discard(guild_id)
+        self._external_voice_clients.pop(guild_id, None)
+        guild = self.bot.get_guild(guild_id)
+        if guild is not None:
+            voice_client = self._voice_client(guild_id)
+            target = select_priority_channel(guild)
+            if (
+                voice_client is not None
+                and target is not None
+                and getattr(getattr(voice_client, "channel", None), "id", None) == target.id
+                and not voice_client.is_playing()
+                and not voice_client.is_paused()
+            ):
+                self._managed_voice_clients[guild_id] = voice_client
+            await self.reconcile(guild)
+
     async def _reconcile_locked(self, guild) -> None:
         guild_id = int(guild.id)
-        target = select_priority_channel(guild)
+        # Keep the shared connection exclusively with VoiceSupport between our
+        # stop/release and the support cog's successful play. The pending state
+        # closes the race caused by the bot's own disconnect/connect voice events.
+        if guild_id in self._external_voice_pending:
+            return
         voice_client = self._voice_client(guild_id)
+        delegated = self._external_voice_clients.get(guild_id)
+        if delegated is not None:
+            if voice_client is delegated and delegated.is_connected():
+                return
+            self._external_voice_clients.pop(guild_id, None)
+
+        target = select_priority_channel(guild)
         owned = self._owns_client(guild_id, voice_client) if voice_client else False
 
         if target is None:
@@ -157,22 +215,13 @@ class AutoChannelMusic(commands.Cog):
                 owned = False
 
         if voice_client is not None and not owned:
-            # An idle connection already in the desired channel can be adopted safely;
-            # an active player or a connection in another channel belongs to that feature.
-            if (
-                getattr(getattr(voice_client, "channel", None), "id", None) == target.id
-                and not voice_client.is_playing()
-                and not voice_client.is_paused()
-            ):
-                self._managed_voice_clients[guild_id] = voice_client
-                owned = True
-            else:
-                print(
-                    f"ℹ️ Auto-Musik: Server {guild_id} nutzt bereits eine andere Voice-Funktion "
-                    f"in Kanal {getattr(getattr(voice_client, 'channel', None), 'id', 'unbekannt')}; "
-                    "diese Verbindung wird nicht verdrängt."
-                )
-                return
+            # Do not adopt an idle client created by VoiceSupport or another cog.
+            print(
+                f"ℹ️ Auto-Musik: Server {guild_id} nutzt bereits eine andere Voice-Funktion "
+                f"in Kanal {getattr(getattr(voice_client, 'channel', None), 'id', 'unbekannt')}; "
+                "diese Verbindung wird nicht verdrängt."
+            )
+            return
 
         if voice_client is None:
             try:
