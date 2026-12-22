@@ -10,7 +10,7 @@ Teammitglieder klicken auf **Roblox-Namen eintragen** und geben in dem Modal aus
 
 Pro Server und Discord-Mitglied ist nur ein Datensatz möglich. Eine erneute Registrierung wird abgewiesen. Mit **Eigenen Eintrag bearbeiten** kann das Mitglied ausschließlich seinen eigenen Roblox-Benutzernamen ändern.
 
-Der Name wird auf 3–20 Zeichen sowie Buchstaben, Zahlen und Unterstriche geprüft. Pulse führt dabei keine Roblox-Konto-Abfrage durch und speichert keine Roblox-ID.
+Der Name wird auf 3–20 Zeichen geprüft und darf nur Buchstaben, Zahlen sowie höchstens einen Unterstrich enthalten. Der Unterstrich darf nicht am Anfang oder Ende stehen. Pulse führt dabei keine Roblox-Konto-Abfrage durch und speichert keine Roblox-ID.
 
 ## IC-Rechte
 
