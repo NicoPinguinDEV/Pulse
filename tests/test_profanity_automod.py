@@ -83,16 +83,20 @@ class ProfanityCogTests(unittest.TestCase):
 
         async def scenario():
             titles = []
-            for number in range(1, 6):
-                message = make_message(guild, member, number)
-                await cog.on_message(message)
-                self.assertTrue(message.delete.awaited)
-                titles.append(member.send.await_args.kwargs["embed"].title)
-                if number < 3:
-                    member.timeout.assert_not_awaited()
-                else:
-                    self.assertEqual(member.timeout.await_count, number - 2)
-                    self.assertEqual(member.timeout.await_args.args[0].total_seconds(), 3600)
+            with patch("cogs.automod.send_styled", new_callable=AsyncMock) as styled_send:
+                for number in range(1, 6):
+                    message = make_message(guild, member, number)
+                    await cog.on_message(message)
+                    self.assertTrue(message.delete.awaited)
+                    self.assertIs(styled_send.await_args.args[0], member)
+                    titles.append(styled_send.await_args.kwargs["embed"].title)
+                    if number < 3:
+                        member.timeout.assert_not_awaited()
+                    else:
+                        self.assertEqual(member.timeout.await_count, number - 2)
+                        self.assertEqual(member.timeout.await_args.args[0].total_seconds(), 3600)
+                self.assertEqual(styled_send.await_count, 5)
+            member.send.assert_not_awaited()
             return titles
 
         titles = self.run_async(scenario())

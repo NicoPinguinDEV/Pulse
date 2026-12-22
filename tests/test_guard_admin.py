@@ -348,6 +348,38 @@ class CogBehaviourTests(unittest.TestCase):
         self.assertEqual(payload["strike"], 0)
         self.assertIn("keine Maßnahme", payload["action"])
 
+    def test_profanity_warning_dm_uses_the_central_discord_style(self):
+        async def scenario():
+            member = FakeMember(127, "Test")
+            guild = SimpleNamespace(id=1, owner_id=999, name="Testserver", me=SimpleNamespace())
+            channel = SimpleNamespace(id=456, permissions_for=lambda _member: SimpleNamespace(manage_messages=True))
+            message = SimpleNamespace(
+                id=987654,
+                guild=guild,
+                author=member,
+                channel=channel,
+                clean_content="fick",
+                delete=AsyncMock(),
+            )
+            cog = PulseAutoMod(SimpleNamespace())
+            config = {"profanity": pm.normalize_profanity({}), "strike_window_minutes": 60}
+            with patch("cogs.automod.send_styled", new_callable=AsyncMock) as styled_send:
+                result = await cog._enforce_profanity(message, config)
+
+            self.assertEqual(result[1], 1)
+            message.delete.assert_awaited_once()
+            styled_send.assert_awaited_once()
+            destination = styled_send.await_args.args[0]
+            options = styled_send.await_args.kwargs
+            self.assertIs(destination, member)
+            self.assertTrue(options["embed"].title)
+            self.assertTrue(options["embed"].description)
+            self.assertFalse(options["allowed_mentions"].users)
+            self.assertFalse(options["allowed_mentions"].roles)
+            self.assertEqual(member.sent, [])
+
+        asyncio.run(scenario())
+
     def test_third_violation_gets_a_doubled_timeout_and_edits_are_checked(self):
         async def scenario():
             member = FakeMember(123, "Test")

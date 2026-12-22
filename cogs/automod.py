@@ -25,6 +25,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from pulse_discord_style import send_styled
 from pulse_moderation import AUTOMOD_RULE_LABELS, automod_rule_is_exempt, automod_step, match_rules, normalize_automod
 
 RULE_LABELS = AUTOMOD_RULE_LABELS
@@ -358,7 +359,11 @@ class PulseAutoMod(commands.Cog):
 
         title, text = pp.dm_text(number, getattr(guild, "name", ""), timeout_applied=timed_out)
         try:
-            await member.send(embed=discord.Embed(title=title, description=text, color=discord.Color.orange()))
+            await send_styled(
+                member,
+                embed=discord.Embed(title=title, description=text, color=discord.Color.orange()),
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
         except discord.Forbidden:
             action += " (DM geschlossen)"
             extra["dm"] = "closed"
