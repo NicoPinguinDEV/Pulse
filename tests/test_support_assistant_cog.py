@@ -107,6 +107,24 @@ class SupportAssistantCogTests(unittest.TestCase):
         self.assertEqual(cog.provider, "gemini")
         self.assertEqual(cog.api_key, "test-key")
 
+    def test_team_channel_defaults_to_the_configured_server_channel(self):
+        cog = make_cog([], PULSE_SUPPORT_TEAM_CHANNEL_ID="")
+        self.assertEqual(cog.team_channel_id, 1559183801135931392)
+
+    def test_team_channel_can_be_explicitly_disabled(self):
+        cog = make_cog([], PULSE_SUPPORT_TEAM_CHANNEL_ID="0")
+        self.assertEqual(cog.team_channel_id, 0)
+
+    def test_team_channel_uses_team_prompt_and_template_library(self):
+        cog = make_cog([ok("Hier ist ein passender Entwurf.")], PULSE_SUPPORT_TEAM_CHANNEL_ID="")
+        channel = FakeChannel(sa.DEFAULT_SUPPORT_TEAM_CHANNEL_ID)
+        message = FakeMessage("Kannst du eine Vorlage für eine Ticketantwort erstellen?", channel=channel)
+        asyncio.run(cog.on_message(message))
+        self.assertEqual(len(message.replies), 1)
+        system_prompt = cog._http_client.payloads[0]["messages"][0]["content"]
+        self.assertIn("Dieser Aufruf kommt aus einem Team-Hilfekanal", system_prompt)
+        self.assertIn("TEAM-VORLAGENBIBLIOTHEK", system_prompt)
+
     def test_reasoning_effort_is_sent_for_gemini(self):
         cog = make_cog([ok("Antwort")])
         self.assertEqual(asyncio.run(cog._request_completion(MESSAGES)), "Antwort")
