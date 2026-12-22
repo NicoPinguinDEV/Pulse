@@ -32,7 +32,7 @@ IC_RIGHTS_LABELS = {
     IC_RIGHTS_NEEDED: "🕒 Werden benötigt",
     "unknown": "⚪ Noch nicht angegeben",
 }
-USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_]{3,20}$")
+USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9]{1,19}(?:_[A-Za-z0-9]+)?$")
 
 
 def normalize_roblox_username(value: object) -> str:
