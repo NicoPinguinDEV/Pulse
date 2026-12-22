@@ -39,6 +39,7 @@ from pulse_ai_resilience import (
 )
 
 DEFAULT_SUPPORT_CHANNEL_ID = _pulse_ids.SUPPORT_CHANNEL_ID
+DEFAULT_SUPPORT_TEAM_CHANNEL_ID = _pulse_ids.SUPPORT_TEAM_CHANNEL_ID
 PUBLIC_MAX_PARTS = 3
 # Waiting questions are held in memory while the provider answers; more than this
 # gets an immediate answer instead of an ever longer queue.
@@ -144,7 +145,11 @@ class SupportAssistant(commands.Cog):
         self.channel_id = positive_int_env(
             "PULSE_SUPPORT_CHANNEL_ID", DEFAULT_SUPPORT_CHANNEL_ID
         )
-        self.team_channel_id = positive_int_env("PULSE_SUPPORT_TEAM_CHANNEL_ID", 0)
+        team_channel_raw = os.getenv("PULSE_SUPPORT_TEAM_CHANNEL_ID", "").strip().lower()
+        self.team_channel_id = (
+            0 if team_channel_raw in {"0", "off", "false", "disabled"}
+            else positive_int_env("PULSE_SUPPORT_TEAM_CHANNEL_ID", DEFAULT_SUPPORT_TEAM_CHANNEL_ID)
+        )
         role_ids_raw = os.getenv("PULSE_SUPPORT_TEAM_ROLE_IDS", "").strip()
         self.team_role_ids = {
             int(value.strip())
@@ -844,6 +849,40 @@ class SupportAssistant(commands.Cog):
         knowledge_status = "✅ gefunden" if self.knowledge_path.is_file() else "⚠️ fehlt"
         templates_status = "✅ gefunden" if self.templates_path.is_file() else "⚠️ fehlt"
         enabled_status = "✅ ja" if self.enabled else "⏸️ nein (PULSE_SUPPORT_ENABLED=true fehlt)"
+        message_content_intent = bool(
+            getattr(getattr(self.bot, "intents", None), "message_content", False)
+        )
+        message_content_status = (
+            "✅ im Bot angefordert" if message_content_intent
+            else "❌ im Bot deaktiviert"
+        )
+
+        def channel_permissions_status(target):
+            if target is None:
+                return "⚠️ Kanal nicht im Cache – ID und Bot-Zugang prüfen"
+            guild = interaction.guild
+            member = getattr(guild, "me", None) if guild else None
+            if member is None or not hasattr(target, "permissions_for"):
+                return "⚠️ nicht prüfbar"
+            try:
+                permissions = target.permissions_for(member)
+            except (AttributeError, TypeError, discord.HTTPException):
+                return "⚠️ nicht prüfbar"
+            missing = [
+                label for label, attribute in (
+                    ("Kanal ansehen", "view_channel"),
+                    ("Nachrichten senden", "send_messages"),
+                    ("Nachrichtenverlauf lesen", "read_message_history"),
+                )
+                if not getattr(permissions, attribute, False)
+            ]
+            return "✅ vollständig" if not missing else "❌ fehlen: " + ", ".join(missing)
+
+        public_permissions_status = channel_permissions_status(channel)
+        team_permissions_status = (
+            channel_permissions_status(team_channel)
+            if self.team_channel_id else "⏸️ Team-KI deaktiviert"
+        )
         active_model_status = (
             f" · aktiv: `{self.active_model}`" if self.active_model != self.model else ""
         )
@@ -856,7 +895,10 @@ class SupportAssistant(commands.Cog):
         await interaction.response.send_message(
             "**Pulse KI-Support – Status**\n"
             f"**Öffentlicher Support-Channel:** {channel_status}\n"
+            f"**Rechte im öffentlichen Kanal:** {public_permissions_status}\n"
             f"**Team-Hilfekanal:** {team_channel_status}\n"
+            f"**Rechte im Team-Kanal:** {team_permissions_status}\n"
+            f"**Message Content Intent:** {message_content_status} (zusätzlich im Discord Developer Portal aktivieren)\n"
             f"**Team-Rollenprüfung:** {role_status}\n"
             f"**Betriebsmodus:** {MODE_LABELS[self.mode()]}\n"
             f"**Aktiviert:** {enabled_status}\n"
