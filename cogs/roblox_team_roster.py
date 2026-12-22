@@ -413,7 +413,7 @@ class RobloxTeamRosterCog(commands.Cog):
                 inline=False,
             )
 
-        for index, row in enumerate(visible, start=start + 1):
+        for row in visible:
             member = guild.get_member(int(row["user_id"]))
             role_name = str(row.get("team_role_name") or "Teamrolle")
             if member is not None:
@@ -432,7 +432,8 @@ class RobloxTeamRosterCog(commands.Cog):
                 discord.utils.escape_markdown(str(display_name).strip())
             )[:100]
             role_name = discord.utils.escape_markdown(role_name)[:100]
-            username = discord.utils.escape_markdown(str(row["roblox_username"]))[:20]
+            # Usernames are validated to ASCII letters, numbers and underscores; keep them literal inside code formatting.
+            username = str(row["roblox_username"])[:20]
             ic_status = IC_RIGHTS_LABELS.get(
                 str(row.get("ic_rights_status")), IC_RIGHTS_LABELS["unknown"]
             )
