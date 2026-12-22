@@ -44,6 +44,12 @@ PUBLIC_MAX_PARTS = 3
 # Waiting questions are held in memory while the provider answers; more than this
 # gets an immediate answer instead of an ever longer queue.
 MAX_WAITING_REQUESTS = 4
+SUPPORT_API_CONNECT_TIMEOUT_SECONDS = 8.0
+SUPPORT_API_READ_TIMEOUT_SECONDS = 90.0
+SUPPORT_API_WRITE_TIMEOUT_SECONDS = 20.0
+SUPPORT_API_POOL_TIMEOUT_SECONDS = 10.0
+SUPPORT_API_MAX_ATTEMPTS = 2  # one bounded retry after a transient transport failure
+SUPPORT_API_RETRY_DELAY_SECONDS = 1.5
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -223,7 +229,13 @@ class SupportAssistant(commands.Cog):
         self._waiting_requests = 0
         self._send_temperature = True
         self._http_client = httpx.AsyncClient(
-            timeout=httpx.Timeout(30.0, connect=8.0),
+            timeout=httpx.Timeout(
+                SUPPORT_API_READ_TIMEOUT_SECONDS,
+                connect=SUPPORT_API_CONNECT_TIMEOUT_SECONDS,
+                read=SUPPORT_API_READ_TIMEOUT_SECONDS,
+                write=SUPPORT_API_WRITE_TIMEOUT_SECONDS,
+                pool=SUPPORT_API_POOL_TIMEOUT_SECONDS,
+            ),
             limits=httpx.Limits(max_connections=2, max_keepalive_connections=1, keepalive_expiry=30.0),
         )
 
@@ -410,16 +422,39 @@ class SupportAssistant(commands.Cog):
         payload = adapt_payload(payload, drop_temperature=not self._send_temperature)
 
         try:
-            async with provider_request_slot(
-                self.api_base, self.api_key, min_interval=2.0
-            ) as request_allowed:
-                if not request_allowed:
-                    remaining = provider_pause_remaining(self.api_base, self.api_key)
-                    self._last_api_error = f"KI-API momentan pausiert ({remaining:.0f}s)"
-                    return None, "failed"
-                response = await self._http_client.post(
-                    endpoint, headers=headers, json=payload
-                )
+            response = None
+            for request_attempt in range(SUPPORT_API_MAX_ATTEMPTS):
+                try:
+                    async with provider_request_slot(
+                        self.api_base,
+                        self.api_key,
+                        min_interval=2.0,
+                    ) as request_allowed:
+                        if not request_allowed:
+                            remaining = provider_pause_remaining(
+                                self.api_base,
+                                self.api_key,
+                            )
+                            self._last_api_error = f"KI-API momentan pausiert ({remaining:.0f}s)"
+                            return None, "failed"
+                        response = await self._http_client.post(
+                            endpoint, headers=headers, json=payload
+                        )
+                    break
+                except httpx.RequestError as exc:
+                    if request_attempt + 1 >= SUPPORT_API_MAX_ATTEMPTS:
+                        raise
+                    print(
+                        "⚠️ Pulse-Support: Vorübergehender API-Transportfehler "
+                        f"({type(exc).__name__}); einmaliger Wiederholungsversuch "
+                        f"in {SUPPORT_API_RETRY_DELAY_SECONDS:.1f}s."
+                    )
+                    await asyncio.sleep(SUPPORT_API_RETRY_DELAY_SECONDS)
+
+            if response is None:
+                self._last_api_error = "Keine API-Antwort nach dem Wiederholungsversuch"
+                self._stats["failures"] += 1
+                return None, "failed"
 
             if response.is_error:
                 # Log only the provider's short error metadata, never request headers, API keys,
