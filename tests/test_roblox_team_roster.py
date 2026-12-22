@@ -161,6 +161,60 @@ class RobloxRosterStorageTests(unittest.TestCase):
         self.assertEqual(rows[0]["team_role_name"], "Leitung")
         self.assertEqual(rows[0]["team_role_position"], 40)
 
+    def test_deleted_team_role_falls_back_to_the_member_next_highest_role(self):
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        next_role = SimpleNamespace(id=988, name="Moderator", position=20)
+        member = SimpleNamespace(
+            id=self.member.id,
+            bot=False,
+            display_name="DiscordName",
+            roles=[next_role],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        guild = SimpleNamespace(
+            id=147,
+            get_member=lambda user_id: member if user_id == self.member.id else None,
+        )
+        deleted_role = SimpleNamespace(id=self.role.id, guild=guild)
+        self.cog.channel = None
+        self.cog.message = None
+        with patch.object(
+            roster.RobloxTeamRosterCog,
+            "_configured_team_role_ids",
+            return_value={next_role.id},
+        ):
+            import asyncio
+            asyncio.run(self.cog.on_guild_role_delete(deleted_role))
+        entry = self.cog.get_entry(147, self.member.id)
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["team_role_id"], next_role.id)
+        self.assertEqual(entry["team_role_name"], next_role.name)
+
+    def test_deleted_last_team_role_removes_member_entry(self):
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        member = SimpleNamespace(
+            id=self.member.id,
+            bot=False,
+            display_name="DiscordName",
+            roles=[],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        guild = SimpleNamespace(
+            id=147,
+            get_member=lambda user_id: member if user_id == self.member.id else None,
+        )
+        deleted_role = SimpleNamespace(id=self.role.id, guild=guild)
+        self.cog.channel = None
+        self.cog.message = None
+        with patch.object(
+            roster.RobloxTeamRosterCog,
+            "_configured_team_role_ids",
+            return_value=set(),
+        ):
+            import asyncio
+            asyncio.run(self.cog.on_guild_role_delete(deleted_role))
+        self.assertIsNone(self.cog.get_entry(147, self.member.id))
+
     def test_entry_removal_is_scoped_to_guild_and_user(self):
         self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
         self.cog.create_entry(148, self.member, "Roblox_Nico2", self.role)
