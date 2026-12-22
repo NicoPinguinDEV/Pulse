@@ -209,7 +209,13 @@ class AutoChannelMusic(commands.Cog):
                 try:
                     await voice_client.disconnect(force=True)
                 except (discord.ClientException, discord.HTTPException, RuntimeError):
-                    pass
+                    try:
+                        still_connected = voice_client.is_connected()
+                    except Exception:
+                        still_connected = False
+                    if still_connected:
+                        # Keep ownership; the next voice event/recovery retries the move.
+                        return
                 self._managed_voice_clients.pop(guild_id, None)
                 voice_client = None
                 owned = False
@@ -254,8 +260,16 @@ class AutoChannelMusic(commands.Cog):
             try:
                 await voice_client.disconnect(force=True)
             except (discord.ClientException, discord.HTTPException, RuntimeError):
-                pass
-            self._managed_voice_clients.pop(guild_id, None)
+                try:
+                    still_connected = voice_client.is_connected()
+                except Exception:
+                    still_connected = False
+                if not still_connected:
+                    self._managed_voice_clients.pop(guild_id, None)
+            else:
+                self._managed_voice_clients.pop(guild_id, None)
+            # Retry a transient FFmpeg/voice failure without creating a second client.
+            self._schedule_recovery(guild_id)
 
     def _schedule_recovery(self, guild_id: int) -> None:
         """A single tracked recovery task per guild prevents duplicate players after FFmpeg errors."""
