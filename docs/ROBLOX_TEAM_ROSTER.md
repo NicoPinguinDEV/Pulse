@@ -23,7 +23,7 @@ Bis zur ersten Auswahl wird der Status als **Noch nicht angegeben** dargestellt.
 
 ## Automatische Synchronisierung und Zugriff
 
-- Nur Mitglieder mit einer konfigurierten Teamrolle (sowie Serveradministratoren wie bei der bestehenden Abmeldungsfunktion) dürfen einen Eintrag anlegen oder bearbeiten.
+- Nur aktuelle Mitglieder mit mindestens einer konfigurierten Teamrolle dürfen einen Eintrag anlegen oder bearbeiten. Administratorrechte allein reichen nicht aus; Bot-Konten sind ausgeschlossen.
 - Die angezeigte Teamrolle wird nach Rollenänderungen und Rollen-Umbenennungen aktualisiert.
 - Verliert ein Mitglied seine letzte konfigurierte Teamrolle, wird der Eintrag entfernt.
 - Beim Verlassen des Servers wird der Eintrag entfernt.
