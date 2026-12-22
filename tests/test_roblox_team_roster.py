@@ -15,7 +15,7 @@ class RobloxUsernameValidationTests(unittest.TestCase):
         self.assertEqual(roster.normalize_roblox_username("Nico123"), "Nico123")
 
     def test_rejects_invalid_username_formats(self):
-        for value in ("ab", "contains space", "name.with.dot", "@everyone", "x" * 21, "", "_Player", "Player_", "Player__123", "Player_123_456"):
+        for value in ("ab", "contains space", "name.with.dot", "@everyone", "x" * 21, "", "_Player", "Player_", "Player__123", "Player_123_456", "a" * 19 + "_a"):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     roster.normalize_roblox_username(value)
