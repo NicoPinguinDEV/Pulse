@@ -28,6 +28,7 @@ class FakeVoiceClient:
         self.move_calls = []
         self.disconnect_calls = 0
         self.after = None
+        self.move_error = None
 
     def is_connected(self):
         return self.connected
@@ -47,6 +48,8 @@ class FakeVoiceClient:
         self.playing = False
 
     async def move_to(self, channel):
+        if self.move_error:
+            raise self.move_error
         self.channel = channel
         self.move_calls.append(channel.id)
 
@@ -134,6 +137,45 @@ class AutoMusicTests(unittest.TestCase):
         client = asyncio.run(scenario())
         self.assertEqual(client.move_calls, [self.primary.id, self.secondary.id])
         self.assertEqual(client.play_calls, 1)
+
+    def test_disconnects_existing_player_when_music_configuration_is_disabled(self):
+        async def scenario():
+            self.primary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            client = self.primary.client
+            self.path_patch.stop()
+            with patch.object(self.cog, "_music_path", return_value=None):
+                await self.cog.reconcile(self.guild)
+            return client
+        client = asyncio.run(scenario())
+        self.assertEqual(client.disconnect_calls, 1)
+        self.assertFalse(client.connected)
+
+    def test_adopts_an_idle_connection_already_in_the_primary_channel(self):
+        async def scenario():
+            self.primary.members = [FakeMember()]
+            existing = FakeVoiceClient(self.guild, self.primary, self.bot)
+            self.bot.voice_clients.append(existing)
+            await self.cog.reconcile(self.guild)
+            return existing
+        existing = asyncio.run(scenario())
+        self.assertEqual(self.primary.connect_calls, 0)
+        self.assertEqual(existing.play_calls, 1)
+        self.assertIs(self.cog._managed_voice_clients[1], existing)
+
+    def test_failed_channel_move_reconnects_and_restarts_playback_once(self):
+        async def scenario():
+            self.secondary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            old_client = self.secondary.client
+            old_client.move_error = RuntimeError("move unavailable")
+            self.primary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            return old_client
+        old_client = asyncio.run(scenario())
+        self.assertEqual(old_client.disconnect_calls, 1)
+        self.assertEqual(self.primary.connect_calls, 1)
+        self.assertEqual(self.primary.client.play_calls, 1)
 
     def test_disconnects_when_both_channels_become_empty(self):
         async def scenario():
