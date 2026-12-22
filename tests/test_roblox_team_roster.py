@@ -4,7 +4,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from cogs import roblox_team_roster as roster
 
@@ -108,6 +108,26 @@ class RobloxRosterStorageTests(unittest.TestCase):
         self.assertEqual(len(embed.fields), 1)
         self.assertEqual(embed.fields[0].name, "Noch keine Einträge")
         self.assertIn("Roblox-Namen eintragen", embed.fields[0].value)
+
+    def test_page_change_never_pings_members_in_the_embed(self):
+        import asyncio
+
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        self.cog.view = roster.RobloxRosterView(self.cog)
+        guild = SimpleNamespace(
+            id=147,
+            get_role=lambda role_id: self.role if role_id == self.role.id else None,
+            get_member=lambda _user_id: None,
+        )
+        response = SimpleNamespace(edit_message=AsyncMock())
+        interaction = SimpleNamespace(guild=guild, response=response)
+
+        asyncio.run(self.cog._change_page(interaction, 0))
+
+        allowed = response.edit_message.await_args.kwargs["allowed_mentions"]
+        self.assertFalse(allowed.users)
+        self.assertFalse(allowed.roles)
+        self.assertFalse(allowed.everyone)
 
     def test_view_is_persistent_and_component_ids_are_unique(self):
         view = roster.RobloxRosterView(self.cog)
