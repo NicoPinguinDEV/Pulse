@@ -22,7 +22,7 @@ from pulse_interactions import PulseView
 from pulse_team_roles import discord_role_sort_key
 
 ROSTER_CHANNEL_ID = 1518240203540529252
-DB_NAME = pulse_paths.data_file("roblox_team_roster.db")
+ROSTER_DB_NAME = pulse_paths.data_file("roblox_team_roster.db")
 PAGE_SIZE = 20
 IC_RIGHTS_AVAILABLE = "available"
 IC_RIGHTS_NEEDED = "needed"
@@ -67,7 +67,7 @@ class RobloxTeamRosterCog(commands.Cog):
         self.init_db()
 
     def init_db(self) -> None:
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             conn.execute(
                 """
@@ -156,7 +156,7 @@ class RobloxTeamRosterCog(commands.Cog):
         return None, "Teamrolle", 0
 
     def get_entry(self, guild_id: int, user_id: int) -> dict | None:
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             row = conn.execute(
                 """
@@ -180,7 +180,7 @@ class RobloxTeamRosterCog(commands.Cog):
         return dict(zip(keys, row))
 
     def get_entries(self, guild_id: int) -> list[dict]:
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             rows = conn.execute(
                 """
@@ -205,7 +205,7 @@ class RobloxTeamRosterCog(commands.Cog):
         username = normalize_roblox_username(username)
         role_id, role_name, role_position = self._role_snapshot(member, role)
         now = _utc_now()
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             conn.execute(
                 """
@@ -236,7 +236,7 @@ class RobloxTeamRosterCog(commands.Cog):
 
     def update_username(self, guild_id: int, user_id: int, username: str) -> bool:
         username = normalize_roblox_username(username)
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             cursor = conn.execute(
                 """
@@ -254,7 +254,7 @@ class RobloxTeamRosterCog(commands.Cog):
     def set_ic_rights(self, guild_id: int, user_id: int, status: str) -> bool:
         if status not in {IC_RIGHTS_AVAILABLE, IC_RIGHTS_NEEDED}:
             return False
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             cursor = conn.execute(
                 """
@@ -271,7 +271,7 @@ class RobloxTeamRosterCog(commands.Cog):
 
     def update_member_snapshot(self, guild_id: int, member: object, role: object | None) -> bool:
         role_id, role_name, role_position = self._role_snapshot(member, role)
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             cursor = conn.execute(
                 """
@@ -297,7 +297,7 @@ class RobloxTeamRosterCog(commands.Cog):
 
     def update_role_metadata(self, guild_id: int, role: object) -> bool:
         """Refresh cached role names/positions when a configured Discord role changes."""
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             cursor = conn.execute(
                 """
@@ -319,7 +319,7 @@ class RobloxTeamRosterCog(commands.Cog):
             conn.close()
 
     def delete_entry(self, guild_id: int, user_id: int) -> bool:
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             cursor = conn.execute(
                 "DELETE FROM roblox_team_roster WHERE guild_id = ? AND user_id = ?",
@@ -331,7 +331,7 @@ class RobloxTeamRosterCog(commands.Cog):
             conn.close()
 
     def _panel_message_id(self, guild_id: int) -> int | None:
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             row = conn.execute(
                 "SELECT message_id FROM roblox_team_roster_panel WHERE guild_id = ?",
@@ -342,7 +342,7 @@ class RobloxTeamRosterCog(commands.Cog):
         return _safe_int(row[0]) if row and row[0] else None
 
     def _save_panel_message(self, guild_id: int, channel_id: int, message_id: int) -> None:
-        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             conn.execute(
                 """
