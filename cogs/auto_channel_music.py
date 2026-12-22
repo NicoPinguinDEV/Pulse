@@ -76,6 +76,23 @@ class AutoChannelMusic(commands.Cog):
     def _owns_client(self, guild_id: int, voice_client) -> bool:
         return self._managed_voice_clients.get(guild_id) is voice_client
 
+    async def _disconnect_managed(self, guild_id: int, voice_client) -> None:
+        """Stop and release only a connection owned by this cog; retain ownership on transient failure."""
+        try:
+            if voice_client.is_playing() or voice_client.is_paused():
+                voice_client.stop()
+            await voice_client.disconnect(force=True)
+        except (discord.ClientException, discord.HTTPException, RuntimeError) as exc:
+            try:
+                disconnected = not voice_client.is_connected()
+            except Exception:
+                disconnected = False
+            if disconnected:
+                self._managed_voice_clients.pop(guild_id, None)
+            print(f"⚠️ Auto-Musik: Verbindung in Server {guild_id} konnte nicht beendet werden ({type(exc).__name__}).")
+        else:
+            self._managed_voice_clients.pop(guild_id, None)
+
     async def reconcile(self, guild) -> None:
         """Serialize state changes; every waiter recalculates the desired channel after the lock."""
         if guild is None:
@@ -92,18 +109,14 @@ class AutoChannelMusic(commands.Cog):
 
         if target is None:
             if owned:
-                try:
-                    if voice_client.is_playing() or voice_client.is_paused():
-                        voice_client.stop()
-                    await voice_client.disconnect(force=True)
-                except (discord.ClientException, discord.HTTPException, RuntimeError) as exc:
-                    print(f"⚠️ Auto-Musik: Verbindung in Server {guild_id} konnte nicht beendet werden ({type(exc).__name__}).")
-                finally:
-                    self._managed_voice_clients.pop(guild_id, None)
+                await self._disconnect_managed(guild_id, voice_client)
             return
 
         audio_path = self._music_path()
         if audio_path is None:
+            if owned:
+                # A runtime config change must stop an already-running auto player too.
+                await self._disconnect_managed(guild_id, voice_client)
             if not self._missing_audio_logged:
                 print("⚠️ Auto-Musik: Keine aktive Voice-Support-Wartemusik konfiguriert; automatische Wiedergabe bleibt aus.")
                 self._missing_audio_logged = True
@@ -144,9 +157,22 @@ class AutoChannelMusic(commands.Cog):
                 owned = False
 
         if voice_client is not None and not owned:
-            # Do not replace audio or an idle connection created by Voice-Support or
-            # another cog, even when it happens to be in one of the selected channels.
-            return
+            # An idle connection already in the desired channel can be adopted safely;
+            # an active player or a connection in another channel belongs to that feature.
+            if (
+                getattr(getattr(voice_client, "channel", None), "id", None) == target.id
+                and not voice_client.is_playing()
+                and not voice_client.is_paused()
+            ):
+                self._managed_voice_clients[guild_id] = voice_client
+                owned = True
+            else:
+                print(
+                    f"ℹ️ Auto-Musik: Server {guild_id} nutzt bereits eine andere Voice-Funktion "
+                    f"in Kanal {getattr(getattr(voice_client, 'channel', None), 'id', 'unbekannt')}; "
+                    "diese Verbindung wird nicht verdrängt."
+                )
+                return
 
         if voice_client is None:
             try:
