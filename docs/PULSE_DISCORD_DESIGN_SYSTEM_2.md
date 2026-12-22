@@ -139,6 +139,7 @@ Jede Welle wird in kleine PRs aufgeteilt. Die Reihenfolge darf angepasst werden,
 - [x] Dauerhafte Teamlisten-Nachrichten verwenden `send_styled()`/`edit_styled()`; gespeicherte Nachrichten-IDs, Signaturvergleich, Retry-After-Behandlung und Aktualisierungsreihenfolge bleiben bestehen.
 - [x] Admin-Reparatur des persistenten Dienst-Panels verwendet `upsert_styled()`; bei Classic/Components-V2-Formatwechsel wird die ersetzte Nachrichten-ID erneut gespeichert.
 - [x] Das öffentliche Flaggenquiz sendet seine Quiz-Karte über `send_styled()`; `quiz_hint`, `quiz_skip` und die globale persistente View-Registrierung bleiben unverändert.
+- [x] Die persistente AutoMod-Verwarnungs-DM nutzt `send_styled()` und `AllowedMentions.none()`; Verwarnungsstufe, DM-Fehlerbehandlung und gespeicherter Fallverlauf bleiben unverändert.
 - [ ] CI-Inventar auswerten und verbleibende Legacy-Aufrufe den Migrationswellen zuordnen.
 - [ ] Migrationswellen 1–7 schrittweise umsetzen.
 - [ ] Gesamtaudit wiederholen; verbleibende Ausnahmen dokumentieren.
