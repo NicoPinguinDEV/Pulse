@@ -20,8 +20,9 @@ import pulse_sqlite
 from pulse_embed_design import color as pulse_color
 from pulse_interactions import PulseView
 from pulse_team_roles import discord_role_sort_key
+import pulse_ids
 
-ROSTER_CHANNEL_ID = 1518240203540529252
+ROSTER_CHANNEL_ID = pulse_ids.ROBLOX_TEAM_ROSTER_CHANNEL_ID
 ROSTER_DB_NAME = pulse_paths.data_file("roblox_team_roster.db")
 PAGE_SIZE = 20
 IC_RIGHTS_AVAILABLE = "available"
@@ -123,9 +124,9 @@ class RobloxTeamRosterCog(commands.Cog):
 
     @classmethod
     def is_team_member(cls, member: object) -> bool:
-        permissions = getattr(member, "guild_permissions", None)
-        if getattr(permissions, "administrator", False):
-            return True
+        # Bots and administrators without a configured team role are not team-list members.
+        if getattr(member, "bot", False):
+            return False
         role_ids = cls._configured_team_role_ids()
         return bool(role_ids) and any(
             _safe_int(getattr(role, "id", 0)) in role_ids
@@ -410,7 +411,7 @@ class RobloxTeamRosterCog(commands.Cog):
                 inline=False,
             )
 
-        embed.set_footer(text=f"Pulse · {len(rows)} Teammitglieder · Seite {page + 1}/{total_pages}")
+        embed.set_footer(text=f"Pulse · {len(rows)} Einträge · Seite {page + 1}/{total_pages}")
         return embed
 
     def _configure_page_buttons(self, guild: discord.Guild) -> None:
