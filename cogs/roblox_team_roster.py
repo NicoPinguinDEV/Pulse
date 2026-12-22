@@ -17,7 +17,7 @@ from discord.ext import commands
 
 import pulse_paths
 import pulse_sqlite
-from pulse_embed_design import color as pulse_color
+from pulse_embed_design import color as pulse_color, footer_text as pulse_footer_text
 from pulse_interactions import PulseView
 from pulse_team_roles import discord_role_sort_key
 import pulse_ids
@@ -380,28 +380,40 @@ class RobloxTeamRosterCog(commands.Cog):
         return sorted(rows, key=key)
 
     def build_embed(self, guild: discord.Guild, page: int = 0) -> discord.Embed:
+        """Render a compact, readable roster without exposing Discord snowflake IDs."""
         rows = self._sort_entries(guild, self.get_entries(guild.id))
         total_pages = max(1, math.ceil(len(rows) / PAGE_SIZE))
         page = max(0, min(int(page), total_pages - 1))
         start = page * PAGE_SIZE
         visible = rows[start:start + PAGE_SIZE]
 
+        available_count = sum(row.get("ic_rights_status") == IC_RIGHTS_AVAILABLE for row in rows)
+        needed_count = sum(row.get("ic_rights_status") == IC_RIGHTS_NEEDED for row in rows)
+        unknown_count = len(rows) - available_count - needed_count
+
         embed = discord.Embed(
-            title="🎮 Roblox-Namensliste · BOCHUM RP",
+            title="🎮 ROBLOX-TEAMLISTE",
             description=(
-                "Trage deinen Roblox-Benutzernamen ein oder bearbeite deinen vorhandenen Eintrag.\n"
-                "Deine Discord-Identität und Teamrolle werden automatisch übernommen.\n"
-                "Wähle unten zusätzlich aus, ob du IC-Rechte bereits hast oder noch benötigst."
+                "**BOCHUM RP · TEAMÜBERSICHT**\n"
+                "Alle registrierten Roblox-Namen auf einen Blick. "
+                "Discord-Anzeigename und Teamrolle werden automatisch übernommen. "
+                "Verwalte deinen eigenen Eintrag über die Buttons unterhalb der Übersicht."
             ),
-            color=pulse_color("danger"),
+            color=pulse_color("brand"),
         )
+        embed.add_field(name="MITGLIEDER", value=f"**{len(rows)}**", inline=True)
+        embed.add_field(name="IC-RECHTE VORHANDEN", value=f"**{available_count}**", inline=True)
+        embed.add_field(name="IC-RECHTE BENÖTIGT", value=f"**{needed_count}**", inline=True)
+        embed.add_field(name="STATUS OFFEN", value=f"**{unknown_count}**", inline=True)
+
         if not visible:
             embed.add_field(
                 name="Noch keine Einträge",
                 value="Das Team kann sich über **Roblox-Namen eintragen** hinzufügen.",
                 inline=False,
             )
-        for row in visible:
+
+        for index, row in enumerate(visible, start=start + 1):
             member = guild.get_member(int(row["user_id"]))
             role_name = str(row.get("team_role_name") or "Teamrolle")
             if member is not None:
@@ -410,16 +422,31 @@ class RobloxTeamRosterCog(commands.Cog):
                     role_name = str(current_role.name)
                 elif getattr(getattr(member, "guild_permissions", None), "administrator", False):
                     role_name = "Administrator"
+
+            # Embed fields do not resolve raw <@id> mention strings into readable names.
+            # Prefer the live server nickname/display name and fall back to the stored snapshot.
+            display_name = (
+                getattr(member, "display_name", None) if member is not None else None
+            ) or row.get("discord_name") or "Unbekanntes Mitglied"
+            display_name = discord.utils.escape_mentions(
+                discord.utils.escape_markdown(str(display_name).strip())
+            )[:100]
             role_name = discord.utils.escape_markdown(role_name)[:100]
             username = discord.utils.escape_markdown(str(row["roblox_username"]))[:20]
-            ic_status = IC_RIGHTS_LABELS.get(str(row.get("ic_rights_status")), IC_RIGHTS_LABELS["unknown"])
+            ic_status = IC_RIGHTS_LABELS.get(
+                str(row.get("ic_rights_status")), IC_RIGHTS_LABELS["unknown"]
+            )
             embed.add_field(
-                name=f"{role_name} · <@{int(row['user_id'])}>",
-                value=f"**Roblox:** {username}\n**IC-Rechte:** {ic_status}",
+                name=f"{display_name} · {role_name}",
+                value=f"**Roblox:** `{username}`\n**IC-Rechte:** {ic_status}",
                 inline=False,
             )
 
-        embed.set_footer(text=f"Pulse · {len(rows)} Einträge · Seite {page + 1}/{total_pages}")
+        embed.set_footer(
+            text=pulse_footer_text(
+                f"{len(rows)} Mitglieder · Seite {page + 1}/{total_pages}"
+            )
+        )
         return embed
 
     def _configure_page_buttons(self, guild: discord.Guild) -> None:
