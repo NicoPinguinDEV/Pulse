@@ -295,6 +295,29 @@ class RobloxTeamRosterCog(commands.Cog):
         finally:
             conn.close()
 
+    def update_role_metadata(self, guild_id: int, role: object) -> bool:
+        """Refresh cached role names/positions when a configured Discord role changes."""
+        conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
+        try:
+            cursor = conn.execute(
+                """
+                UPDATE roblox_team_roster
+                SET team_role_name = ?, team_role_position = ?, updated_at = ?
+                WHERE guild_id = ? AND team_role_id = ?
+                """,
+                (
+                    str(getattr(role, "name", "Teamrolle"))[:100],
+                    _safe_int(getattr(role, "position", 0)),
+                    _utc_now(),
+                    int(guild_id),
+                    int(getattr(role, "id")),
+                ),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+        finally:
+            conn.close()
+
     def delete_entry(self, guild_id: int, user_id: int) -> bool:
         conn = pulse_sqlite.connect(DB_NAME, row_factory=None)
         try:
@@ -538,6 +561,13 @@ class RobloxTeamRosterCog(commands.Cog):
         else:
             self.update_member_snapshot(after.guild.id, after, self.team_role_for(after))
         await self.refresh_panel()
+
+    @commands.Cog.listener()
+    async def on_guild_role_update(self, before: discord.Role, after: discord.Role):
+        if before.name == after.name and before.position == after.position:
+            return
+        if self.update_role_metadata(after.guild.id, after):
+            await self.refresh_panel()
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
