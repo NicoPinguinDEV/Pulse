@@ -232,8 +232,11 @@ class AutoChannelMusic(commands.Cog):
 
     @commands.Cog.listener()
     async def on_voice_state_update(self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState):
-        if getattr(member, "bot", False):
+        bot_user_id = getattr(getattr(self.bot, "user", None), "id", None)
+        if getattr(member, "bot", False) and getattr(member, "id", None) != bot_user_id:
             return
+        # The bot's own event must be reconciled for external disconnect/move recovery;
+        # has_human_members() still excludes every bot from occupancy decisions.
         await self.reconcile(member.guild)
 
     @commands.Cog.listener()
