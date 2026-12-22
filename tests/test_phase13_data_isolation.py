@@ -109,6 +109,7 @@ import pulse_transcripts, pulse_welcome, cogs.citizen_role
 import cogs.abmeldung as ab, cogs.activity_check as ac, cogs.teamliste as tl, cogs.buero_system as bs
 import cogs.flaggenquiz as fq, cogs.rp_verwaltung as rp, cogs.pulse_suite as su, cogs.social_promo as sp
 import cogs.ai_moderation as aim, cogs.role_nickname_prefixes as rn
+import cogs.roblox_team_roster as rr
 out = {
   "DATA_DIR": str(pulse_paths.DATA_DIR), "ws.DATA_DIR": str(ws.DATA_DIR), "ws.BASE_DIR": str(ws.BASE_DIR),
   "STATIC_CSS": str(ws.STATIC_CSS), "DB_PATH": pulse_db.DB_PATH,
@@ -122,7 +123,7 @@ out = {
   "ticket_design.PANEL": pulse_ticket_design.PANEL_IMAGE_DIR,
   "abmeldung": ab.DB_NAME, "activity": ac.DB_NAME, "activity.abm": ac.ABMELDUNGEN_DB, "teamliste": tl.DB_NAME,
   "buero": bs.DB_NAME, "flaggen": fq.DB_NAME, "rp": rp.DB_NAME, "suite": su.DB_PATH, "social": str(sp.DATA_FILE),
-  "ai_cases": str(aim.CASES_PATH), "role_state": str(rn.STATE_FILE),
+  "ai_cases": str(aim.CASES_PATH), "role_state": str(rn.STATE_FILE), "roblox_roster": rr.ROSTER_DB_NAME,
 }
 print(json.dumps(out))
 """
@@ -159,7 +160,7 @@ class ModulePathTests(unittest.TestCase):
                         "SHIFTS_FILE": "shifts.json", "LOGS_FILE": "logs.json", "AUDIT_FILE": "audit_logs.json",
                         "MEETINGS_FILE": "meetings.json", "BACKUP_DIR": "backups", "SECRET_FILE": ".session_secret",
                         "DB_PATH": "pulse.db", "buero": "buero_system.db", "flaggen": "flaggenquiz.db",
-                        "rp": "rp_verwaltung.db"}
+                        "rp": "rp_verwaltung.db", "roblox_roster": "roblox_team_roster.db"}
             for key, value in expected.items():
                 with self.subTest(key=key):
                     self.assertEqual(out[key], value)
