@@ -6,7 +6,7 @@ Pulse veröffentlicht und verwaltet das Panel automatisch in Kanal `151824020354
 
 ## Eintragen und Bearbeiten
 
-Teammitglieder klicken auf **Roblox-Namen eintragen** und geben in dem Modal ausschließlich ihren Roblox-Benutzernamen ein. Der Discord-Benutzer, die Discord-ID und die aktuelle höchste konfigurierte Teamrolle werden automatisch aus Discord ermittelt.
+Teammitglieder klicken auf **Roblox-Namen eintragen** und geben in dem Modal ausschließlich ihren Roblox-Benutzernamen ein. Der Discord-Anzeigename und die aktuelle höchste konfigurierte Teamrolle werden automatisch aus Discord ermittelt. In der öffentlichen Liste wird ausschließlich der lesbare Discord-Anzeigename angezeigt – keine rohe Nutzer-ID und kein `<@...>`-Platzhalter.
 
 Pro Server und Discord-Mitglied ist nur ein Datensatz möglich. Eine erneute Registrierung wird abgewiesen. Mit **Eigenen Eintrag bearbeiten** kann das Mitglied ausschließlich seinen eigenen Roblox-Benutzernamen ändern.
 
@@ -27,7 +27,7 @@ Bis zur ersten Auswahl wird der Status als **Noch nicht angegeben** dargestellt.
 - Die höchste Teamrolle und die Reihenfolge werden anhand der aktuellen Discord-Rollenhierarchie neu berechnet, auch wenn sich die Position mehrerer Rollen ändert. Rollen-Umbenennungen werden aktualisiert. Wird eine konfigurierte Teamrolle gelöscht, gleicht Pulse die Einträge mit den aktuellen Rollen ab und übernimmt die nächste passende Teamrolle oder entfernt den Eintrag, wenn keine mehr vorhanden ist.
 - Verliert ein Mitglied seine letzte konfigurierte Teamrolle, wird der Eintrag entfernt.
 - Beim Verlassen des Servers wird der Eintrag entfernt.
-- Die Liste nutzt Seiten mit jeweils bis zu 20 Einträgen, damit Discord-Nachrichtenlimits nicht zum Abschneiden der Liste führen.
+- Die Liste nutzt Seiten mit jeweils bis zu 20 Einträgen, damit Discord-Nachrichtenlimits nicht zum Abschneiden der Liste führen. Das Embed zeigt oben kompakte Kennzahlen für Mitglieder, vorhandene/benötigte IC-Rechte und noch offene Statusangaben. Jeder Eintrag wird mit Discord-Anzeigename, Teamrolle, Roblox-Name und IC-Status sauber getrennt dargestellt.
 - Alle Daten werden getrennt von Abmeldungen, Melonly und den vorhandenen Roblox-Spielerakten gespeichert.
 
 ## Tests
