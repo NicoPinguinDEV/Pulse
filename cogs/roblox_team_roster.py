@@ -361,13 +361,21 @@ class RobloxTeamRosterCog(commands.Cog):
 
     def _sort_entries(self, guild: discord.Guild, rows: list[dict]) -> list[dict]:
         def key(row: dict):
-            role_id = _safe_int(row.get("team_role_id"))
-            role = guild.get_role(role_id) if role_id else None
-            if role is not None:
-                role_key = discord_role_sort_key(role)
+            user_id = int(row["user_id"])
+            member = guild.get_member(user_id)
+            current_role = self.team_role_for(member) if member is not None else None
+            if current_role is not None:
+                # The highest configured role is recalculated from live positions.
+                # A different configured role may have moved above the previously saved role.
+                role_key = discord_role_sort_key(current_role)
             else:
-                role_key = (-_safe_int(row.get("team_role_position")), -role_id)
-            return (*role_key, str(row.get("discord_name") or "").casefold(), int(row["user_id"]))
+                role_id = _safe_int(row.get("team_role_id"))
+                role = guild.get_role(role_id) if role_id else None
+                if role is not None:
+                    role_key = discord_role_sort_key(role)
+                else:
+                    role_key = (-_safe_int(row.get("team_role_position")), -role_id)
+            return (*role_key, str(row.get("discord_name") or "").casefold(), user_id)
 
         return sorted(rows, key=key)
 
@@ -578,8 +586,12 @@ class RobloxTeamRosterCog(commands.Cog):
     async def on_guild_role_update(self, before: discord.Role, after: discord.Role):
         if before.name == after.name and before.position == after.position:
             return
-        if self.update_role_metadata(after.guild.id, after):
-            await self.refresh_panel()
+        if int(after.id) not in self._configured_team_role_ids():
+            return
+        # Keep the saved snapshot for uncached members fresh and recalculate live
+        # highest-role order for cached members, even when another role moved.
+        self.update_role_metadata(after.guild.id, after)
+        await self.refresh_panel()
 
     @commands.Cog.listener()
     async def on_guild_role_delete(self, role: discord.Role):
