@@ -27,7 +27,7 @@ class IdTests(unittest.TestCase):
                                    for k, v in snapshot.items()})
 
     def test_modules_use_the_central_values(self):
-        from cogs import application_reminders, honeypot, tickets, notruf_hamburg_stats
+        from cogs import application_reminders, honeypot, tickets, notruf_hamburg_stats, roblox_team_roster
         import webserver
 
         self.assertEqual(webserver.WARN_ROLE_IDS, pulse_ids.WARN_ROLE_IDS)
@@ -43,6 +43,7 @@ class IdTests(unittest.TestCase):
         )
         self.assertEqual(pulse_ids.CITIZEN_ROLE_ID, 1531303733311307997)
         self.assertEqual(notruf_hamburg_stats.DEFAULT_CHANNEL_ID, pulse_ids.NOTRUF_HAMBURG_STATS_CHANNEL_ID)
+        self.assertEqual(roblox_team_roster.ROSTER_CHANNEL_ID, pulse_ids.ROBLOX_TEAM_ROSTER_CHANNEL_ID)
 
     def test_no_new_module_level_id_literals(self):
         offenders = []
