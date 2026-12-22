@@ -162,6 +162,17 @@ class DiscordLogRegressionTests(unittest.TestCase):
             method.index("await message.edit(embeds=embeds"),
         )
 
+    def test_flag_quiz_round_uses_styled_send_and_keeps_persistent_button_ids(self):
+        source = read_source("cogs/flaggenquiz.py")
+        start_round = get_method(source, "start_new_round")
+        self.assertIn("await send_styled(", start_round)
+        self.assertIn("allowed_mentions=discord.AllowedMentions.none()", start_round)
+        self.assertNotIn("await channel.send(embed=embed, view=view)", start_round)
+        self.assertIn('custom_id="quiz_hint"', source)
+        self.assertIn('custom_id="quiz_skip"', source)
+        view = get_method(source, "cog_load")
+        self.assertIn("self.bot.add_view(QuizView(self))", view)
+
     def test_teamlist_compares_complete_embed_before_patching(self):
         source = read_source("cogs/teamliste.py")
         method = get_method(source, "update_teamlist")
