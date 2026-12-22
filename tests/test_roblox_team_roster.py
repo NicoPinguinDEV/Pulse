@@ -50,7 +50,7 @@ class RobloxRosterStorageTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.db_path = Path(self.temp_dir.name) / "roblox_team_roster.db"
-        self.db_patch = patch.object(roster, "DB_NAME", self.db_path)
+        self.db_patch = patch.object(roster, "ROSTER_DB_NAME", self.db_path)
         self.db_patch.start()
         self.addCleanup(self.db_patch.stop)
         self.addCleanup(self.temp_dir.cleanup)
