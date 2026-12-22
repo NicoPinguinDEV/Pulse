@@ -1,0 +1,186 @@
+"""Automated tests for priority-based automatic voice music."""
+from __future__ import annotations
+
+import asyncio
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import discord
+
+from cogs import auto_channel_music as music
+
+
+class FakeMember:
+    def __init__(self, *, bot=False):
+        self.bot = bot
+
+
+class FakeVoiceClient:
+    def __init__(self, guild, channel, bot):
+        self.guild = guild
+        self.channel = channel
+        self.bot = bot
+        self.connected = True
+        self.playing = False
+        self.play_calls = 0
+        self.move_calls = []
+        self.disconnect_calls = 0
+        self.after = None
+
+    def is_connected(self):
+        return self.connected
+
+    def is_playing(self):
+        return self.playing
+
+    def is_paused(self):
+        return False
+
+    def play(self, _source, *, after=None):
+        self.playing = True
+        self.play_calls += 1
+        self.after = after
+
+    def stop(self):
+        self.playing = False
+
+    async def move_to(self, channel):
+        self.channel = channel
+        self.move_calls.append(channel.id)
+
+    async def disconnect(self, force=False):
+        self.connected = False
+        self.playing = False
+        self.disconnect_calls += 1
+        if self in self.bot.voice_clients:
+            self.bot.voice_clients.remove(self)
+
+
+class FakeVoiceChannel(discord.VoiceChannel):
+    def __init__(self, channel_id, guild):
+        self.id = channel_id
+        self.guild = guild
+        self.members = []
+        self.connect_calls = 0
+        self.connect_error = None
+        self.client = None
+
+    async def connect(self, self_deaf=True):
+        self.connect_calls += 1
+        await asyncio.sleep(0)
+        if self.connect_error:
+            raise self.connect_error
+        self.client = FakeVoiceClient(self.guild, self, self.guild.bot)
+        self.guild.bot.voice_clients.append(self.client)
+        return self.client
+
+
+class AutoMusicTests(unittest.TestCase):
+    def setUp(self):
+        self.bot = SimpleNamespace(voice_clients=[], guilds=[], loop=None, get_cog=lambda _name: None)
+        self.guild = SimpleNamespace(id=1, bot=self.bot)
+        self.primary = FakeVoiceChannel(music.PRIMARY_CHANNEL_ID, self.guild)
+        self.secondary = FakeVoiceChannel(music.SECONDARY_CHANNEL_ID, self.guild)
+        self.channels = {self.primary.id: self.primary, self.secondary.id: self.secondary}
+        self.guild.get_channel = self.channels.get
+        self.bot.get_guild = lambda guild_id: self.guild if guild_id == 1 else None
+        self.bot.guilds = [self.guild]
+        self.cog = music.AutoChannelMusic(self.bot)
+        self.path = Path("/tmp/pulse-test-track.mp3")
+        self.path.touch()
+        self.addCleanup(self.path.unlink, missing_ok=True)
+        self.path_patch = patch.object(self.cog, "_music_path", return_value=self.path)
+        self.path_patch.start()
+        self.addCleanup(self.path_patch.stop)
+        self.source_patch = patch.object(music.discord, "FFmpegPCMAudio", return_value=object())
+        self.source_patch.start()
+        self.addCleanup(self.source_patch.stop)
+
+    def test_selects_primary_when_both_channels_are_occupied(self):
+        self.primary.members = [FakeMember()]
+        self.secondary.members = [FakeMember()]
+        self.assertIs(music.select_priority_channel(self.guild), self.primary)
+
+    def test_selects_secondary_when_primary_is_empty(self):
+        self.secondary.members = [FakeMember()]
+        self.assertIs(music.select_priority_channel(self.guild), self.secondary)
+
+    def test_bots_do_not_count_as_users(self):
+        self.primary.members = [FakeMember(bot=True)]
+        self.secondary.members = [FakeMember(bot=True)]
+        self.assertIsNone(music.select_priority_channel(self.guild))
+
+    def test_connects_once_and_starts_one_player(self):
+        async def scenario():
+            self.primary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            await self.cog.reconcile(self.guild)
+        asyncio.run(scenario())
+        self.assertEqual(self.primary.connect_calls, 1)
+        self.assertEqual(self.primary.client.play_calls, 1)
+
+    def test_moves_managed_music_between_channels_without_restarting_it(self):
+        async def scenario():
+            self.secondary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            client = self.secondary.client
+            self.primary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            self.primary.members = []
+            await self.cog.reconcile(self.guild)
+            return client
+        client = asyncio.run(scenario())
+        self.assertEqual(client.move_calls, [self.primary.id, self.secondary.id])
+        self.assertEqual(client.play_calls, 1)
+
+    def test_disconnects_when_both_channels_become_empty(self):
+        async def scenario():
+            self.primary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            client = self.primary.client
+            self.primary.members = []
+            await self.cog.reconcile(self.guild)
+            return client
+        client = asyncio.run(scenario())
+        self.assertEqual(client.disconnect_calls, 1)
+        self.assertFalse(client.connected)
+
+    def test_does_not_take_over_a_voice_client_owned_by_another_cog(self):
+        async def scenario():
+            other_channel = FakeVoiceChannel(999, self.guild)
+            self.primary.members = [FakeMember()]
+            existing = FakeVoiceClient(self.guild, other_channel, self.bot)
+            existing.playing = True
+            self.bot.voice_clients.append(existing)
+            await self.cog.reconcile(self.guild)
+            return existing
+        existing = asyncio.run(scenario())
+        self.assertTrue(existing.connected)
+        self.assertEqual(self.primary.connect_calls, 0)
+        self.assertEqual(existing.move_calls, [])
+
+    def test_voice_connection_failure_is_handled(self):
+        self.primary.members = [FakeMember()]
+        self.primary.connect_error = RuntimeError("voice unavailable")
+        asyncio.run(self.cog.reconcile(self.guild))
+        self.assertEqual(self.primary.connect_calls, 1)
+        self.assertIsNone(self.primary.client)
+
+    def test_simultaneous_voice_events_create_only_one_connection(self):
+        async def scenario():
+            self.primary.members = [FakeMember()]
+            member = SimpleNamespace(bot=False, guild=self.guild)
+            await asyncio.gather(
+                self.cog.on_voice_state_update(member, None, None),
+                self.cog.on_voice_state_update(member, None, None),
+                self.cog.on_voice_state_update(member, None, None),
+            )
+        asyncio.run(scenario())
+        self.assertEqual(self.primary.connect_calls, 1)
+        self.assertEqual(self.primary.client.play_calls, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
