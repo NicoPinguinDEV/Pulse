@@ -581,6 +581,40 @@ class RobloxTeamRosterCog(commands.Cog):
             await self.refresh_panel()
 
     @commands.Cog.listener()
+    async def on_guild_role_delete(self, role: discord.Role):
+        """Re-evaluate saved members when a configured team role is deleted."""
+        guild = role.guild
+        affected = [
+            entry for entry in self.get_entries(guild.id)
+            if _safe_int(entry.get("team_role_id")) == int(role.id)
+        ]
+        changed = False
+        for entry in affected:
+            member = guild.get_member(int(entry["user_id"]))
+            if member is None:
+                try:
+                    member = await guild.fetch_member(int(entry["user_id"]))
+                except discord.NotFound:
+                    changed = self.delete_entry(guild.id, int(entry["user_id"])) or changed
+                    continue
+                except (discord.Forbidden, discord.HTTPException) as exc:
+                    print(
+                        "⚠️ Roblox-Namensliste: Mitglied nach Rollenlöschung nicht prüfbar "
+                        f"({type(exc).__name__}); Eintrag bleibt vorerst erhalten."
+                    )
+                    continue
+
+            if self.is_team_member(member):
+                changed = self.update_member_snapshot(
+                    guild.id, member, self.team_role_for(member)
+                ) or changed
+            else:
+                changed = self.delete_entry(guild.id, member.id) or changed
+
+        if changed:
+            await self.refresh_panel()
+
+    @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
         if self.delete_entry(member.guild.id, member.id):
             await self.refresh_panel()
