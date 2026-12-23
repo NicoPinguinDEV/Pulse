@@ -220,7 +220,8 @@ class DashboardRenderingTests(unittest.TestCase):
             self.assertEqual(captured["scripts"], "")
 
     def test_mobile_layout_rules_keep_pages_within_the_phone_width(self):
-        css = Path(pulse_jobs.__file__).with_name("pulse_pro.py").read_text(encoding="utf-8")
+        css = (Path(pulse_jobs.__file__).with_name("pulse_pro.py").read_text(encoding="utf-8")
+               + Path(pulse_jobs.__file__).with_name("pulse_pro_styles.py").read_text(encoding="utf-8"))
         # Calendar: the minimum width belongs inside the scroll box, not on its parent section.
         self.assertNotIn(".calendar-main{min-width:680px}", css)
         self.assertIn(".calendar-scroll>.cal-weekdays,.calendar-scroll>.cal-grid{min-width:650px}", css)

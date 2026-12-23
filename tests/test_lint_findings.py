@@ -103,7 +103,7 @@ class UndefinedNameGuard(unittest.TestCase):
                         elif isinstance(member, types.FunctionType):
                             yield member
 
-        for module in ws._PULSE_WEB_MODULES:
+        for module in (*ws._PULSE_WARNING_MODULES, *ws._PULSE_WEB_MODULES):
             source_file = Path(module.__file__).resolve()
             for function in functions_in(module):
                 if Path(function.__code__.co_filename).resolve() != source_file:

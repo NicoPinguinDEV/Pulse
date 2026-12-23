@@ -246,7 +246,7 @@
  "GET /wiki -> pulse_features.register.<locals>.wiki_page",
  "GET /wiki/{page_id} -> pulse_features.register.<locals>.wiki_detail",
  "GET /wissen -> pulse_wiki_pages.register.<locals>.wiki_search_page",
- "POST /action -> pulse_web.administration.handle_action",
+ "POST /action -> pulse_web.action_dispatch.handle_action",
  "POST /activity-check/setup -> pulse_pro.register.<locals>.activity_check_setup",
  "POST /admin/betrieb/rechte-soll -> pulse_ops_pages.register.<locals>.save_rights_target",
  "POST /admin/commands/sync -> pulse_admin.register.<locals>.admin_commands_sync",
