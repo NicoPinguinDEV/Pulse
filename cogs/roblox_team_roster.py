@@ -25,6 +25,7 @@ import pulse_ids
 ROSTER_CHANNEL_ID = pulse_ids.ROBLOX_TEAM_ROSTER_CHANNEL_ID
 ROSTER_DB_NAME = pulse_paths.data_file("roblox_team_roster.db")
 PAGE_SIZE = 20
+LEADERSHIP_ROLE_ID = pulse_ids.TEAM_HIRE_GROUP_ROLE_IDS["fuehrungsebene"]
 IC_RIGHTS_AVAILABLE = "available"
 IC_RIGHTS_NEEDED = "needed"
 IC_RIGHTS_LABELS = {
@@ -142,6 +143,14 @@ class RobloxTeamRosterCog(commands.Cog):
             if _safe_int(getattr(role, "id", 0)) in role_ids
         ]
         return sorted(matching, key=discord_role_sort_key)[0] if matching else None
+
+    @staticmethod
+    def is_leadership_member(member: object) -> bool:
+        """Only the configured Führungsebene role may remove roster entries."""
+        return any(
+            _safe_int(getattr(role, "id", 0)) == LEADERSHIP_ROLE_ID
+            for role in (getattr(member, "roles", None) or ())
+        )
 
     @staticmethod
     def _role_snapshot(member: object, role: object | None) -> tuple[int | None, str, int]:
@@ -271,7 +280,13 @@ class RobloxTeamRosterCog(commands.Cog):
             conn.close()
 
     def update_member_snapshot(self, guild_id: int, member: object, role: object | None) -> bool:
-        role_id, role_name, role_position = self._role_snapshot(member, role)
+        # Keep the roster entry when the last team role is removed; only its
+        # cached team status changes. The IC-rights record remains untouched.
+        role_id, role_name, role_position = (
+            self._role_snapshot(member, role)
+            if role is not None
+            else (None, "Nicht mehr im Team", 0)
+        )
         conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
         try:
             cursor = conn.execute(
@@ -290,6 +305,24 @@ class RobloxTeamRosterCog(commands.Cog):
                     int(guild_id),
                     int(getattr(member, "id")),
                 ),
+            )
+            conn.commit()
+            return cursor.rowcount == 1
+        finally:
+            conn.close()
+
+    def mark_member_left_server(self, guild_id: int, user_id: int) -> bool:
+        """Keep the IC-rights record but mark that the Discord member left the guild."""
+        conn = pulse_sqlite.connect(ROSTER_DB_NAME, row_factory=None)
+        try:
+            cursor = conn.execute(
+                """
+                UPDATE roblox_team_roster
+                SET team_role_id = NULL, team_role_name = 'Server verlassen',
+                    team_role_position = 0, updated_at = ?
+                WHERE guild_id = ? AND user_id = ?
+                """,
+                (_utc_now(), int(guild_id), int(user_id)),
             )
             conn.commit()
             return cursor.rowcount == 1
@@ -397,7 +430,7 @@ class RobloxTeamRosterCog(commands.Cog):
                 "**BOCHUM RP · TEAMÜBERSICHT**\n"
                 "Alle registrierten Roblox-Namen auf einen Blick. "
                 "Discord-Anzeigename und Teamrolle werden automatisch übernommen. "
-                "Verwalte deinen eigenen Eintrag über die Buttons unterhalb der Übersicht."
+                "Ehemalige Teammitglieder bleiben gespeichert, bis die Führungsebene sie entfernt."
             ),
             color=pulse_color("brand"),
         )
@@ -420,8 +453,8 @@ class RobloxTeamRosterCog(commands.Cog):
                 current_role = self.team_role_for(member)
                 if current_role is not None:
                     role_name = str(current_role.name)
-                elif getattr(getattr(member, "guild_permissions", None), "administrator", False):
-                    role_name = "Administrator"
+                else:
+                    role_name = "Nicht mehr im Team"
 
             # Embed fields do not resolve raw <@id> mention strings into readable names.
             # Prefer the live server nickname/display name and fall back to the stored snapshot.
@@ -594,6 +627,40 @@ class RobloxTeamRosterCog(commands.Cog):
         else:
             await interaction.followup.send("❌ Dein Eintrag konnte nicht aktualisiert werden.", ephemeral=True)
 
+    async def _open_remove_entry(self, interaction: discord.Interaction) -> None:
+        if interaction.guild is None:
+            await interaction.response.send_message(
+                "Diese Funktion ist nur auf dem Server verfügbar.", ephemeral=True
+            )
+            return
+        if not self.is_leadership_member(interaction.user):
+            await interaction.response.send_message(
+                "❌ Nur Mitglieder der Führungsebene dürfen Einträge aus der IC-Rechteliste entfernen.",
+                ephemeral=True,
+            )
+            return
+
+        rows = self._sort_entries(
+            interaction.guild, self.get_entries(interaction.guild.id)
+        )
+        total_pages = max(1, math.ceil(len(rows) / PAGE_SIZE))
+        page = max(0, min(int(self.view.page), total_pages - 1))
+        self.view.page = page
+        visible = rows[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]
+        if not visible:
+            await interaction.response.send_message(
+                "ℹ️ Auf dieser Seite befinden sich keine Einträge.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.send_message(
+            f"Wähle einen Eintrag von Seite **{page + 1}/{total_pages}** aus. "
+            "Nur die Führungsebene kann diese Entfernung bestätigen.",
+            view=RobloxRosterRemovalView(self, interaction.guild.id, visible),
+            ephemeral=True,
+        )
+
     @commands.Cog.listener()
     async def on_ready(self):
         await self.ensure_panel()
@@ -604,10 +671,13 @@ class RobloxTeamRosterCog(commands.Cog):
             return
         if self.get_entry(after.guild.id, after.id) is None:
             return
-        if not self.is_team_member(after):
-            self.delete_entry(after.guild.id, after.id)
+        if self.is_team_member(after):
+            self.update_member_snapshot(
+                after.guild.id, after, self.team_role_for(after)
+            )
         else:
-            self.update_member_snapshot(after.guild.id, after, self.team_role_for(after))
+            # Losing team roles must never erase the IC-rights record.
+            self.update_member_snapshot(after.guild.id, after, None)
         await self.refresh_panel()
 
     async def _sync_guild_team_roles(self, guild: discord.Guild, reason: str) -> None:
@@ -620,7 +690,9 @@ class RobloxTeamRosterCog(commands.Cog):
                 try:
                     member = await guild.fetch_member(user_id)
                 except discord.NotFound:
-                    changed = self.delete_entry(guild.id, user_id) or changed
+                    changed = self.mark_member_left_server(
+                        guild.id, user_id
+                    ) or changed
                     continue
                 except (discord.Forbidden, discord.HTTPException) as exc:
                     print(
@@ -634,7 +706,9 @@ class RobloxTeamRosterCog(commands.Cog):
                     guild.id, member, self.team_role_for(member)
                 ) or changed
             else:
-                changed = self.delete_entry(guild.id, user_id) or changed
+                changed = self.update_member_snapshot(
+                    guild.id, member, None
+                ) or changed
 
         if changed:
             await self.refresh_panel()
@@ -664,9 +738,99 @@ class RobloxTeamRosterCog(commands.Cog):
         await self._sync_guild_team_roles(guild, "Rollenlöschung")
 
     @commands.Cog.listener()
+    async def on_member_join(self, member: discord.Member):
+        # A returning member keeps their existing record; refresh only the role snapshot.
+        if self.get_entry(member.guild.id, member.id) is None:
+            return
+        role = self.team_role_for(member) if self.is_team_member(member) else None
+        self.update_member_snapshot(member.guild.id, member, role)
+        await self.refresh_panel()
+
+    @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
-        if self.delete_entry(member.guild.id, member.id):
+        # Leaving Discord is not authorization to erase a person's IC-rights record.
+        if self.mark_member_left_server(member.guild.id, member.id):
             await self.refresh_panel()
+
+
+class RobloxRosterRemovalSelect(discord.ui.Select):
+    """Ephemeral, page-scoped removal selector for Führungsebene members."""
+
+    def __init__(self, cog: RobloxTeamRosterCog, guild_id: int, entries: list[dict]):
+        self.cog = cog
+        self.guild_id = int(guild_id)
+        options = []
+        for entry in entries[:PAGE_SIZE]:
+            display_name = str(entry.get("discord_name") or "Unbekannt")[:55]
+            username = str(entry.get("roblox_username") or "")[:20]
+            role_name = str(entry.get("team_role_name") or "Unbekannt")[:45]
+            status = IC_RIGHTS_LABELS.get(
+                str(entry.get("ic_rights_status")), IC_RIGHTS_LABELS["unknown"]
+            )
+            options.append(
+                discord.SelectOption(
+                    label=f"{display_name} · {username}"[:100],
+                    value=str(int(entry["user_id"])),
+                    description=f"{role_name} · {status}"[:100],
+                )
+            )
+        super().__init__(
+            placeholder="Eintrag von dieser Listenseite auswählen",
+            min_values=1,
+            max_values=1,
+            options=options,
+            custom_id="pulse_roblox_roster:remove_select",
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.guild is None or int(interaction.guild.id) != self.guild_id:
+            await interaction.response.send_message(
+                "❌ Diese Auswahl gehört zu einem anderen Server.",
+                ephemeral=True,
+            )
+            return
+        # Re-check the role at confirmation time; opening the selector is not enough.
+        if not self.cog.is_leadership_member(interaction.user):
+            await interaction.response.send_message(
+                "❌ Nur Mitglieder der Führungsebene dürfen Einträge entfernen.",
+                ephemeral=True,
+            )
+            return
+
+        user_id = _safe_int(self.values[0])
+        entry = self.cog.get_entry(self.guild_id, user_id)
+        if entry is None:
+            await interaction.response.send_message(
+                "ℹ️ Dieser Eintrag wurde bereits entfernt. Bitte öffne die Auswahl erneut.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.defer(ephemeral=True)
+        if self.cog.delete_entry(self.guild_id, user_id):
+            await self.cog.refresh_panel()
+            display_name = discord.utils.escape_mentions(
+                discord.utils.escape_markdown(
+                    str(entry.get("discord_name") or "Unbekannt")
+                )
+            )[:80]
+            await interaction.followup.send(
+                f"✅ **{display_name}** wurde aus der IC-Rechteliste entfernt.",
+                ephemeral=True,
+            )
+        else:
+            await interaction.followup.send(
+                "❌ Der Eintrag konnte nicht entfernt werden.",
+                ephemeral=True,
+            )
+
+
+class RobloxRosterRemovalView(PulseView):
+    """Short-lived private confirmation surface for leadership-only removals."""
+
+    def __init__(self, cog: RobloxTeamRosterCog, guild_id: int, entries: list[dict]):
+        super().__init__(timeout=120)
+        self.add_item(RobloxRosterRemovalSelect(cog, guild_id, entries))
 
 
 class RobloxUsernameModal(discord.ui.Modal):
@@ -787,6 +951,15 @@ class RobloxRosterView(PulseView):
         self.add_item(self.previous_button)
         self.add_item(self.next_button)
         self.add_item(ICRightsSelect(cog))
+        self.remove_button = discord.ui.Button(
+            label="Eintrag entfernen",
+            emoji="🗑️",
+            style=discord.ButtonStyle.danger,
+            custom_id="pulse_roblox_roster:remove",
+            row=2,
+        )
+        self.remove_button.callback = self._remove_entry_callback
+        self.add_item(self.remove_button)
 
     async def _register_callback(self, interaction: discord.Interaction):
         await self.cog._open_register(interaction)
@@ -799,6 +972,9 @@ class RobloxRosterView(PulseView):
 
     async def _next_callback(self, interaction: discord.Interaction):
         await self.cog._change_page(interaction, 1)
+
+    async def _remove_entry_callback(self, interaction: discord.Interaction):
+        await self.cog._open_remove_entry(interaction)
 
 
 async def setup(bot: commands.Bot):
