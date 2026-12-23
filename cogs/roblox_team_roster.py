@@ -825,7 +825,7 @@ class RobloxRosterRemovalSelect(discord.ui.Select):
             )
 
 
-class RobloxRosterRemovalView(discord.ui.View):
+class RobloxRosterRemovalView(PulseView):
     """Short-lived private confirmation surface for leadership-only removals."""
 
     def __init__(self, cog: RobloxTeamRosterCog, guild_id: int, entries: list[dict]):
