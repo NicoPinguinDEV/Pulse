@@ -48,8 +48,8 @@ class CallSiteTests(unittest.TestCase):
     def block(self, path, start, end):
         root = Path(__file__).resolve().parents[1]
         if path == "webserver.py":
-            sources = ("webserver.py", "pulse_web/ui.py", "pulse_web/dashboard.py", "pulse_web/tickets.py", "pulse_web/team.py", "pulse_web/applications.py", "pulse_web/backups.py", "pulse_web/administration.py")
-            source = "\n".join((root / name).read_text(encoding="utf-8") for name in sources)
+            from tests.source_catalog import dashboard_source
+            source = dashboard_source()
         else:
             source = (root / path).read_text(encoding="utf-8")
         begin = source.index(start)

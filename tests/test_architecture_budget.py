@@ -14,12 +14,12 @@ MAX_WEB_DOMAIN_LINES = 2_500
 # Temporary per-module ceilings: approximately 5% growth over main@d3af5f6.
 # These are guardrails, not target sizes; future extraction PRs should lower them.
 HOTSPOT_LINE_BUDGETS = {
-    "pulse_pro.py": 4_220,
-    "pulse_ultimate.py": 3_902,
-    "pulse_db.py": 2_850,
+    "pulse_pro.py": 3_300,
+    "pulse_ultimate.py": 3_500,
+    "pulse_db.py": 1_900,
     "pulse_shared/services/scheduled_announcements.py": 300,
     "pulse_shared/services/wiki.py": 320,
-    "webserver.py": 3_519,
+    "webserver.py": 2_300,
     "cogs/pulse_suite.py": 3_160,
 }
 IGNORED_PARTS = {

@@ -98,7 +98,7 @@ class CommandCenterInteractionTests(unittest.TestCase):
         self.assertNotIn('href="/suite/tasks"', manager)
 
     def test_command_palette_supports_ctrl_k_and_restores_focus_on_close(self):
-        source = (ROOT / "pulse_pro.py").read_text(encoding="utf-8")
+        source = (ROOT / "pulse_pro_scripts.py").read_text(encoding="utf-8")
         script = source.split('PRO_JS = r"""', 1)[1].split('"""', 1)[0]
         self.assertIn("(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'", script)
         self.assertIn("aria-hidden","".join(script.split()))

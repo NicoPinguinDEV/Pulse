@@ -8,7 +8,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / "pulse_pro.py").read_text(encoding="utf-8")
+SOURCE = (ROOT / "pulse_pro.py").read_text(encoding="utf-8") + "\n" + (ROOT / "pulse_pro_styles.py").read_text(encoding="utf-8")
 SHELL_SOURCE = (ROOT / "pulse_pro_shell.py").read_text(encoding="utf-8")
 
 

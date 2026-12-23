@@ -129,7 +129,7 @@ class DiscordLogRegressionTests(unittest.TestCase):
         source = read_source("pulse_pro.py")
         calendar_page = get_method(source, "calendar_v5")
         event_route = get_method(source, "create_calendar_event_v5")
-        database = read_source("pulse_db.py")
+        from pulse_schema.core_schema import SCHEMA_SQL as database
         self.assertIn("range(42)", calendar_page)
         self.assertIn("cal-grid", calendar_page)
         self.assertIn('name="starts_at" type="datetime-local"', calendar_page)
