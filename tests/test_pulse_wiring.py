@@ -17,8 +17,8 @@ NOBODY = {"can_view_dashboard": True}
 
 def record_event_calls(path):
     if path == "webserver.py":
-        sources = ("webserver.py", "pulse_web/ui.py", "pulse_web/dashboard.py", "pulse_web/tickets.py", "pulse_web/team.py", "pulse_web/applications.py", "pulse_web/backups.py", "pulse_web/administration.py")
-        source = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in sources)
+        from tests.source_catalog import dashboard_source
+        source = dashboard_source()
     else:
         source = (ROOT / path).read_text(encoding="utf-8")
     tree = ast.parse(source)

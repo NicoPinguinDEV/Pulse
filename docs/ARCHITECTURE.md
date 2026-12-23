@@ -14,6 +14,8 @@ Pulse ist bewusst ein gemeinsamer Prozess für Discord-Bot und FastAPI-Dashboard
 | `pulse_web/` | Nach Fachgebiet extrahierte Dashboard-Routen und UI | `_compat.py` bindet Handler derzeit noch an den globalen Namensraum von `webserver.py`; Dateien gelten daher noch nicht als eigenständige Services |
 | `cogs/` | Discord-Commands, Events, Views und Integrationen | Discord-Präsentation bleibt von wiederverwendbarer Geschäftslogik getrennt |
 | `pulse_shared/services/` | Wiederverwendbare fachliche Services, etwa Wiki, Ankündigungen und Schulungszuweisungen | Keine direkte Abhängigkeit von Discord, FastAPI, Cogs, Web-Routen oder globalen Laufzeitmodulen |
+| `pulse_schema/` | Geordnete SQL-Definitionen f?r Core und Ultimate | SQL-Reihenfolge und bestehende Migrationen bleiben erhalten |
+| `pulse_pro_styles.py`, `pulse_pro_scripts.py` | Eingebettete Dashboard-Stile und Skripte | ?ffentliche Konstanten bleiben ?ber `pulse_pro` erreichbar |
 | `pulse_db.py` und weitere Stores | Bestehende Persistenz-APIs und fachliche Datenzugriffe | Öffentliche Funktionssignaturen und Datenbanken bleiben kompatibel |
 | `pulse_sqlite.py` | Gemeinsamer SQLite-Verbindungslebenszyklus und Verbindungsmetriken | Bestehende Row-Formate müssen explizit erhalten werden |
 
@@ -88,3 +90,16 @@ Die Ruff-Abdeckung wird schrittweise dateiweise erweitert. Ein Modul wird erst d
 - Keine VPS-Deployments.
 - Keine Zusammenlegung vorhandener SQLite- oder JSON-Speicher.
 - Keine Löschung oder Umbenennung bestehender Funktionen, Routen, Commands oder Identifikatoren.
+
+## Aufteilung der Verwaltungsfunktionen
+
+Die Dashboard-Verwaltung liegt in `pulse_web/administration.py`,
+`team_actions.py` und `action_dispatch.py`. Die Warnungslogik ist in
+Regeln, Aktionen, Bereinigung und Rollensynchronisierung aufgeteilt.
+Die Module werden weiterhin in der bisherigen Reihenfolge ?ber den
+Kompatibilit?tslader eingebunden. Dadurch bleiben bestehende globale
+Bindings und Tests mit Laufzeit-Patches funktionsf?hig.
+
+Neue fachliche Logik sollte ?ber explizite Schnittstellen in Services
+bereitgestellt werden. Die schrittweise Abl?sung des Kompatibilit?tsladers
+bleibt eine separate Aufgabe mit Parit?tstests.

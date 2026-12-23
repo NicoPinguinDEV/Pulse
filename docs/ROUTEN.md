@@ -50,7 +50,7 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| POST | `/action` | `pulse_web.administration.handle_action` | pulse_web/administration.py:871 | angemeldet (+ can_manage_applications, can_promote, is_admin) |
+| POST | `/action` | `pulse_web.action_dispatch.handle_action` | pulse_web/action_dispatch.py:7 | angemeldet (+ can_manage_applications, can_promote, is_admin) |
 
 ### `/activity-check` (2)
 

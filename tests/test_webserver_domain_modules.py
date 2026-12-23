@@ -15,6 +15,8 @@ EXPECTED_MODULES = (
     "pulse_web.applications",
     "pulse_web.backups",
     "pulse_web.administration",
+    "pulse_web.team_actions",
+    "pulse_web.action_dispatch",
 )
 
 EXPECTED_LEGACY_EXPORTS = (
