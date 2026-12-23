@@ -23,13 +23,14 @@ Bis zur ersten Auswahl wird der Status als **Noch nicht angegeben** dargestellt.
 
 ## Automatische Synchronisierung und Zugriff
 
-- Nur aktuelle Mitglieder mit mindestens einer konfigurierten Teamrolle dürfen einen Eintrag anlegen oder bearbeiten. Administratorrechte allein reichen nicht aus; Bot-Konten sind ausgeschlossen.
-- Die höchste Teamrolle und die Reihenfolge werden anhand der aktuellen Discord-Rollenhierarchie neu berechnet, auch wenn sich die Position mehrerer Rollen ändert. Rollen-Umbenennungen werden aktualisiert. Wird eine konfigurierte Teamrolle gelöscht, gleicht Pulse die Einträge mit den aktuellen Rollen ab und übernimmt die nächste passende Teamrolle oder entfernt den Eintrag, wenn keine mehr vorhanden ist.
-- Verliert ein Mitglied seine letzte konfigurierte Teamrolle, wird der Eintrag entfernt.
-- Beim Verlassen des Servers wird der Eintrag entfernt.
-- Die Liste nutzt Seiten mit jeweils bis zu 20 Einträgen, damit Discord-Nachrichtenlimits nicht zum Abschneiden der Liste führen. Das Embed zeigt oben kompakte Kennzahlen für Mitglieder, vorhandene/benötigte IC-Rechte und noch offene Statusangaben. Jeder Eintrag wird mit Discord-Anzeigename, Teamrolle, Roblox-Name und IC-Status sauber getrennt dargestellt.
+- Nur aktuelle Mitglieder mit mindestens einer konfigurierten Teamrolle dürfen einen Eintrag anlegen oder ihren eigenen Eintrag bearbeiten. Administratorrechte allein reichen dafür nicht aus; Bot-Konten sind ausgeschlossen.
+- Die höchste Teamrolle und die Reihenfolge werden anhand der aktuellen Discord-Rollenhierarchie neu berechnet. Rollen-Umbenennungen und Rollenpositionen werden aktualisiert.
+- **Ein Verlust der Teamrolle löscht niemals den Eintrag.** Pulse markiert die Person stattdessen als „Nicht mehr im Team“; Roblox-Name und IC-Rechte-Status bleiben erhalten.
+- **Auch beim Verlassen des Discord-Servers bleibt der Eintrag gespeichert** und wird als „Server verlassen“ markiert. Kehrt die Person mit Teamrolle zurück, wird ihr bestehender Eintrag wieder mit der aktuellen Rolle synchronisiert.
+- **Löschen ist ausschließlich der Führungsebene vorbehalten.** Dafür gibt es unter dem Panel den Button „Eintrag entfernen“. Die berechtigte Person wählt einen Eintrag der aktuell angezeigten Listenseite aus. Pulse prüft die Rolle `1561359045238067300` sowohl beim Öffnen als auch unmittelbar vor dem Löschen. Eine Administratorberechtigung ohne diese Rolle reicht nicht aus.
+- Die Liste nutzt Seiten mit jeweils bis zu 20 Einträgen, damit Discord-Nachrichtenlimits nicht zum Abschneiden der Liste führen. Das Embed zeigt kompakte Kennzahlen für Mitglieder, vorhandene/benötigte IC-Rechte und offene Statusangaben. Jeder Eintrag zeigt Discord-Anzeigename, Teamstatus bzw. Teamrolle, Roblox-Name und IC-Status.
 - Alle Daten werden getrennt von Abmeldungen, Melonly und den vorhandenen Roblox-Spielerakten gespeichert.
 
 ## Tests
 
-`tests/test_roblox_team_roster.py` prüft Username-Validierung, Teamrollenauflösung, eindeutige Einträge, Bearbeitung, IC-Rechte-Status, Rollenmetadaten und serverbezogene Löschungen.
+`tests/test_roblox_team_roster.py` prüft Username-Validierung, Teamrollenauflösung, Eintragserhalt nach Team-Kick/Serveraustritt, Rechteprüfung der Führungsebene, manuelles Entfernen, Bearbeitung und IC-Rechte-Status.
