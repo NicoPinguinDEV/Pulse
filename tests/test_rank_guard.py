@@ -113,9 +113,8 @@ class ActorTargetManagementTests(unittest.TestCase):
     def test_admin_can_manage_any_existing_non_bot_target(self):
         self.assertEqual(self.check(member(1, [], admin=True), member(2, [40]), admin=True), "")
     def test_profile_guard_is_wired_to_the_ultimate_update_route(self):
-        import inspect
-        import pulse_ultimate
-        source = inspect.getsource(pulse_ultimate.register)
+        from tests.source_catalog import component_source
+        source = component_source("pulse_ultimate")
         self.assertIn("actor_target_management_problem", source)
         self.assertIn("ordered_team_role_ids(ctx.guild", source)
         self.assertIn("Ungültiger interner Teamstatus", source)
