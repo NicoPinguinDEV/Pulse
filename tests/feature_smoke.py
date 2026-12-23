@@ -35,7 +35,21 @@ from pulse_intelligence import (
 
 
 def read(name: str) -> str:
-    return (ROOT / name).read_text(encoding="utf-8")
+    source = (ROOT / name).read_text(encoding="utf-8")
+    # Static checks follow the logical component across extracted source files.
+    if name == "pulse_db.py":
+        paths = sorted((ROOT / "pulse_schema").glob("core_*.py"))
+    elif name == "pulse_ultimate.py":
+        paths = sorted((ROOT / "pulse_schema").glob("ultimate_*.py"))
+    elif name == "webserver.py":
+        paths = [ROOT / "pulse_web" / (part + ".py") for part in (
+            "warning_rules", "warning_actions", "warning_cleanup", "warning_roles",
+        )]
+    elif name == "pulse_pro.py":
+        paths = [ROOT / "pulse_pro_styles.py", ROOT / "pulse_pro_scripts.py"]
+    else:
+        paths = []
+    return source + "".join("\n" + path.read_text(encoding="utf-8") for path in paths)
 
 
 def parse(name: str) -> ast.Module:
@@ -64,6 +78,8 @@ def main() -> None:
         "pulse_web/applications.py",
         "pulse_web/backups.py",
         "pulse_web/administration.py",
+        "pulse_web/team_actions.py",
+        "pulse_web/action_dispatch.py",
     )
     web = read("webserver.py") + "\n" + "\n".join(read(path) for path in web_domain_paths)
     pro = read("pulse_pro.py")
