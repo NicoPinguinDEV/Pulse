@@ -194,8 +194,9 @@ class SourceGuardTests(unittest.TestCase):
         voice = read("cogs/voice_support.py")
         self.assertIn('Path(__file__).resolve().parents[1] / "assets" / "voice_support_after_hours.mp3.b64"', voice)
         self.assertIn('STATIC_CSS = BASE_DIR / "static" / "pulse.css"', read("pulse_web/ui.py"))
-        self.assertIn("os.path.join(ws.BASE_DIR,'cogs')", read("pulse_pro.py"))
-        self.assertIn('Path(ws.DATA_DIR) / "assets"', read("pulse_pro.py"))  # uploaded music = data
+        from tests.source_catalog import component_source
+        self.assertIn("os.path.join(ws.BASE_DIR,'cogs')", component_source("pulse_pro"))
+        self.assertIn('Path(ws.DATA_DIR) / "assets"', component_source("pulse_pro"))  # uploaded music = data
 
     def test_pulse_paths_is_imported_after_dotenv_in_main(self):
         main = read("main.py")

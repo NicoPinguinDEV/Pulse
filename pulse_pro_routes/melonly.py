@@ -1,45 +1,40 @@
 """Melonly routes for pulse_pro."""
 
+import pulse_pro as pro
 from pulse_pro import (
-    Cookie,
-    Form,
-    HTTPException,
-    JSONResponse,
     Request,
-    db,
-    render_pro_page,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
 
 def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_player_file, melonly_player_file_html, melonly_types_for, ws):
-    async def melonly_player_file_api(request: Request, roblox_id: str="", username: str="", user_session: str=Cookie(None)):
+    async def melonly_player_file_api(request: Request, roblox_id: str="", username: str="", user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session)
         if not ws.can_access_melonly(c):
-            raise HTTPException(403,"Dafür fehlt dir die Berechtigung für Melonly.")
+            raise pro.HTTPException(403,"Dafür fehlt dir die Berechtigung für Melonly.")
         melonly_types=melonly_types_for(c)
         if not melonly_types:
-            raise HTTPException(403,"Dafür fehlt dir eine Melonly-Berechtigung. Bitte wende dich an die Führungsebene.")
+            raise pro.HTTPException(403,"Dafür fehlt dir eine Melonly-Berechtigung. Bitte wende dich an die Führungsebene.")
         client_key=f"melonly-file:{c.user.get('id')}:{request.client.host if request.client else 'unknown'}"
         if ws.rate_limited(client_key,limit=120,window=60):
-            return JSONResponse({"success":False,"message":"Zu viele Abfragen. Bitte kurz warten."},status_code=429)
+            return pro.JSONResponse({"success":False,"message":"Zu viele Abfragen. Bitte kurz warten."},status_code=429)
         from pulse_melonly import is_player_id
         rid=str(roblox_id or "").strip()
         if not is_player_id(rid):
-            return JSONResponse({"success":False,"message":"Ungültige Roblox Player ID."},status_code=400)
+            return pro.JSONResponse({"success":False,"message":"Ungültige Roblox Player ID."},status_code=400)
         file=melonly_player_file(rid,username)
         edit_log_id=str(request.query_params.get("edit_log") or "")
-        return JSONResponse({"success":True,"roblox_id":rid,"username":file["username"],"counts":file["counts"],
+        return pro.JSONResponse({"success":True,"roblox_id":rid,"username":file["username"],"counts":file["counts"],
                              "html":melonly_player_file_html(c,file,melonly_types,edit_log_id)},
                             headers={"Cache-Control":"no-store"})
 
-    async def melonly_page(request: Request, user_session: str=Cookie(None)):
+    async def melonly_page(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session)
         if not ws.can_access_melonly(c):
-            raise HTTPException(403,"Dafür fehlt dir die Berechtigung für Melonly.")
+            raise pro.HTTPException(403,"Dafür fehlt dir die Berechtigung für Melonly.")
         melonly_types=melonly_types_for(c)
         if not melonly_types:
-            raise HTTPException(403,"Dafür fehlt dir eine Melonly-Berechtigung. Bitte wende dich an die Führungsebene.")
+            raise pro.HTTPException(403,"Dafür fehlt dir eine Melonly-Berechtigung. Bitte wende dich an die Führungsebene.")
 
         repository=ws.get_melonly_repository()
         # Listing visibility remains the complete historical Melonly log, as before.
@@ -335,13 +330,13 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
         });
         </script>''';
 
-        return render_pro_page(ws,"Melonly",c,"melonly",body,head)
+        return pro.render_pro_page(ws,"Melonly",c,"melonly",body,head)
 
     async def add_shift_note_dashboard(
         request: Request,
-        note: str = Form(...),
-        return_to: str = Form(""),
-        user_session: str = Cookie(None),
+        note: str = pro.Form(...),
+        return_to: str = pro.Form(""),
+        user_session: str = pro.Cookie(None),
     ):
         """Create a note for the signed-in member's currently active shift."""
         c = cctx(request, user_session, perm=None)
@@ -350,7 +345,7 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
         # return to the actor's own teamakte, never to a user-supplied URL.
         back_url = "/me" if str(return_to or "").strip() == "/me" else (f"/member/{actor_id}" if actor_id else "/team")
         if not (c.perms.get("can_add_notes") or c.perms.get("is_admin")):
-            raise HTTPException(403, "Dafür fehlt dir die Berechtigung zum Erstellen von Schichtnotizen.")
+            raise pro.HTTPException(403, "Dafür fehlt dir die Berechtigung zum Erstellen von Schichtnotizen.")
         content = str(note or "").strip()
         if not content:
             return ws.back(back_url, "Bitte gib eine Schichtnotiz ein.", False)
@@ -371,7 +366,7 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
             or pulse_shift_utils.shift_event_id(actor_id, active_shift.get("started_at_iso"))
         )
         try:
-            note_id = db.create_shift_note(
+            note_id = pro.db.create_shift_note(
                 event_id, c.guild.id, actor_id,
                 c.user.get("global_name") or c.user.get("username") or "Teammitglied",
                 content,
@@ -386,23 +381,23 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
 
     async def confirm_auto_closed_shift_duration(
         request: Request,
-        target_user_id: int = Form(...),
-        shift_event_id: str = Form(...),
-        duration_minutes: int = Form(...),
-        reason: str = Form(...),
-        user_session: str = Cookie(None),
+        target_user_id: int = pro.Form(...),
+        shift_event_id: str = pro.Form(...),
+        duration_minutes: int = pro.Form(...),
+        reason: str = pro.Form(...),
+        user_session: str = pro.Cookie(None),
     ):
         """E-2: a higher-ranked leader confirms the real duration of a shift closed automatically after 24 h."""
         c = cctx(request, user_session)
         actor_id = int(c.user["id"])
         target = c.guild.get_member(int(target_user_id))
         if not target or target.bot or target.id == actor_id:
-            raise HTTPException(404, "Teammitglied nicht gefunden.")
+            raise pro.HTTPException(404, "Teammitglied nicht gefunden.")
         if not (c.perms.get("can_promote") or c.perms.get("is_admin")):
-            raise HTTPException(403, "Nur die Führungsebene darf eine Schichtdauer bestätigen.")
+            raise pro.HTTPException(403, "Nur die Führungsebene darf eine Schichtdauer bestätigen.")
         role_ids = c.config.get("team_role_ids", [])
         if not c.perms.get("is_admin") and ws.team_rank(c.member, role_ids) <= ws.team_rank(target, role_ids):
-            raise HTTPException(403, "Du darfst nur die Schichtdauer eines niedriger eingestuften Teammitglieds bestätigen.")
+            raise pro.HTTPException(403, "Du darfst nur die Schichtdauer eines niedriger eingestuften Teammitglieds bestätigen.")
         back_url = f"/member/{target.id}#shift-history"
         reason_text = str(reason or "").strip()
         if len(reason_text) < 5:
@@ -440,20 +435,20 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
 
     async def admin_end_shift(
         request: Request,
-        target_user_id: int = Form(...),
-        reason: str = Form("Manuell durch Führungskraft beendet"),
-        user_session: str = Cookie(None),
+        target_user_id: int = pro.Form(...),
+        reason: str = pro.Form("Manuell durch Führungskraft beendet"),
+        user_session: str = pro.Cookie(None),
     ):
         c=cctx(request,user_session)
         if not (c.perms.get("can_promote") or c.perms.get("is_admin")):
-            raise HTTPException(403,"Nur die Führungsebene darf fremde Schichten beenden.")
+            raise pro.HTTPException(403,"Nur die Führungsebene darf fremde Schichten beenden.")
         target=c.guild.get_member(int(target_user_id))
         if not target or target.bot:
             return ws.back("/team-status","Teammitglied wurde nicht gefunden.",False)
         # AC-02: same rank rule as confirm_auto_closed_shift_duration – only shifts of lower-ranked members (admins excepted).
         role_ids = c.config.get("team_role_ids", [])
         if not c.perms.get("is_admin") and ws.team_rank(c.member, role_ids) <= ws.team_rank(target, role_ids):
-            raise HTTPException(403,"Du darfst nur die Schicht eines niedriger eingestuften Teammitglieds beenden.")
+            raise pro.HTTPException(403,"Du darfst nur die Schicht eines niedriger eingestuften Teammitglieds beenden.")
         shifts_db=ws.load_shifts()
         active=shifts_db.setdefault("active_shifts",{})
         shift=active.get(str(target.id))

@@ -1,7 +1,6 @@
 """Regression tests for the Pulse voice support scheduling helpers."""
 import ast
 from datetime import datetime
-from pathlib import Path
 from zoneinfo import ZoneInfo
 import unittest
 
@@ -41,8 +40,7 @@ class VoiceSupportDutyTests(unittest.TestCase):
 
 class VoiceSupportDependencyTests(unittest.TestCase):
     def test_dashboard_uses_neutral_schedule_module_not_discord_cog(self):
-        root = Path(__file__).resolve().parents[1]
-        source = (root / "pulse_pro.py").read_text(encoding="utf-8")
+        source = __import__("tests.source_catalog", fromlist=["component_source"]).component_source("pulse_pro")
         tree = ast.parse(source)
 
         imports = [

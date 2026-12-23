@@ -1,20 +1,15 @@
 """Settings routes for pulse_pro."""
 
+import pulse_pro as pro
 from pulse_pro import (
-    Cookie,
-    EXTRA_PERMS,
-    Form,
     PERMISSION_LABELS,
     Request,
-    normalize_role_prefix,
-    render_pro_page,
-    uuid,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
 
 def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, e, legacy_recommended_role_profile, pill, recommended_role_profile, ws):
-    async def settings_v5(request: Request, user_session: str=Cookie(None)):
+    async def settings_v5(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         roles=[r for r in c.guild.roles if not r.is_default() and not r.managed]
         role_ids=c.config.get('team_role_ids',[])
@@ -32,7 +27,7 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
             profile_notice=f'<section class="pulse-alert mb-5"><strong>🔐 Empfohlene Standardrechte wurden gesetzt.</strong><div class="text-slate-400 mt-1">Die Standardprofile sind aktiv. PK erhält mehr Rechte als Teamleitung; Support bekommt keine Kicks, Bans oder BOLO-Einträge. Bitte prüfe die Karten unten.</div></section>'
         elif role_ids and profile_version < 2:
             permission_map=c.config.setdefault('permissions',{})
-            keys=tuple(dict.fromkeys((*ws.PERM_KEYS,*EXTRA_PERMS)))
+            keys=tuple(dict.fromkeys((*ws.PERM_KEYS,*pro.EXTRA_PERMS)))
             migrated=0
             preserved=0
             for raw_id in role_ids:
@@ -56,8 +51,8 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
             if migrated or preserved:
                 profile_notice=f'<section class="pulse-alert mb-5"><strong>🔐 Rollen-Hierarchie korrigiert.</strong><div class="text-slate-400 mt-1">{migrated} unveränderte Standardprofile wurden aktualisiert; {preserved} manuell angepasste Profile blieben erhalten. PK liegt jetzt über Teamleitung.</div></section>'
         cfg=c.config.get('permissions',{})
-        permission_labels=PERMISSION_LABELS
-        permission_fields=[(key,permission_labels.get(key,key.replace('can_','').replace('_',' ').title())) for key in (*ws.PERM_KEYS,*EXTRA_PERMS)]
+        permission_labels=pro.PERMISSION_LABELS
+        permission_fields=[(key,permission_labels.get(key,key.replace('can_','').replace('_',' ').title())) for key in (*ws.PERM_KEYS,*pro.EXTRA_PERMS)]
         cards=[]
         for rid in role_ids:
             role=c.guild.get_role(rid)
@@ -254,9 +249,9 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
             presets_action = "<form action=\"/settings/pro-presets\" method=\"post\" onsubmit=\"return confirm('Empfohlene Profile für ALLE ausgewählten Teamrollen anwenden? Manuell konfigurierte Rechte werden überschrieben.');\"><button class=\"pulse-btn primary\">Empfohlene Profile erneut anwenden</button></form>"
 
         body=f'''<div class="pulse-topbar"><div><div class="pulse-section-title">⚙ Einstellungen</div><div class="pulse-section-sub">Teamrollen, Berechtigungen und Audit.</div></div></div>{profile_notice}<section class="pulse-card mb-5"><div class="pulse-card-b flex flex-col gap-4"><div class="flex flex-col md:flex-row md:items-center justify-between gap-3"><div><div class="pulse-section-title">🔐 Empfohlene Rechteprofile</div><div class="pulse-section-sub">Ordnet allen aktuell ausgewählten Teamrollen neue Standardrechte anhand ihres Discord-Rollennamens zu. Bereits manuell gesetzte Rechte werden dabei überschrieben.</div></div>{presets_action}</div><div class="pulse-alert"><strong>🛑 Alle Rollenrechte entziehen</strong><div class="text-slate-400 mt-1">Setzt jede gespeicherte Rollenberechtigung in Pulse auf „aus“ – einschließlich aller aktuell ausgewählten Teamrollen. Die Teamrollenauswahl und andere Einstellungen bleiben erhalten. Serverinhaber und echte Discord-Administratoren behalten den technischen Adminzugriff.</div><form action="/settings/pro-clear-all" method="post" onsubmit="return confirm('Wirklich ALLE Pulse-Berechtigungen für sämtliche Rollen deaktivieren? Nur Serverinhaber und echte Discord-Administratoren behalten Adminzugriff.');" class="mt-3"><button class="pulse-btn bad">Alle Rollenrechte entziehen</button></form></div></div></section><div class="pulse-two"><section class="pulse-card"><div class="pulse-card-h"><div class="pulse-section-title">👥 Teamrollen</div></div><div class="pulse-card-b"><form action="/settings/pro-roles" method="post"><div class="grid sm:grid-cols-2">{team_boxes}</div><button class="pulse-btn primary mt-3">Teamrollen speichern</button></form></div></section><section class="pulse-card"><div class="pulse-card-h"><div class="pulse-section-title">🎯 Wochenziel</div></div><div class="pulse-card-b"><form action="/settings/pro-goal" method="post" class="flex gap-2"><input class="pulse-input" type="number" min="0.5" max="100" step="0.5" name="weekly_goal" aria-label="Wochenziel in Stunden" value="{float(c.config.get('weekly_goal_hours',3.0)):g}"><button class="pulse-btn primary">Speichern</button></form></div></section></div>{dashboard_roles_section}{nickname_prefix_section}<div class="grid md:grid-cols-2 gap-4 mt-5">{"".join(cards)}</div>{warn_role_card}<section class="pulse-card mt-5"><div class="pulse-card-h"><div class="pulse-section-title">📜 Audit-Log</div></div><div class="pulse-card-b space-y-2 max-h-[520px] overflow-auto">{audit or '<div class="pulse-empty">Keine Audit-Einträge.</div>'}</div></section>'''
-        return render_pro_page(ws,'Einstellungen',c,'settings',body)
+        return pro.render_pro_page(ws,'Einstellungen',c,'settings',body)
 
-    async def settings_dashboard_profile_save(request: Request, user_session: str=Cookie(None)):
+    async def settings_dashboard_profile_save(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         form=await request.form()
         name=str(form.get("dashboard_profile_name") or "").strip()[:40]
@@ -276,7 +271,7 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
         if not profile_key:
             if len(profiles)>=50:
                 return ws.back('/settings','Es können maximal 50 digitale Zwischenrollen angelegt werden.',False)
-            profile_key=f"dash_{uuid.uuid4().hex[:10]}"
+            profile_key=f"dash_{pro.uuid.uuid4().hex[:10]}"
 
         allowed_ids={int(value) for value in c.config.get("team_role_ids",[]) if str(value).isdigit()}
         selected_ids=set()
@@ -294,7 +289,7 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
                 return ws.back('/settings','Mindestens eine ausgewählte Discord-Teamrolle ist ungültig. Bitte lade die Seite neu.',False)
             valid_roles.append(rid)
 
-        permission_keys=tuple(dict.fromkeys((*ws.PERM_KEYS,*EXTRA_PERMS)))
+        permission_keys=tuple(dict.fromkeys((*ws.PERM_KEYS,*pro.EXTRA_PERMS)))
         permissions={key:bool(form.get(key)) for key in permission_keys}
         profiles[profile_key]={
             "name":name,
@@ -311,7 +306,7 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
         )
         return ws.back('/settings',f'Digitale Zwischenrolle „{name}“ gespeichert.')
 
-    async def settings_dashboard_profile_delete(request: Request, user_session: str=Cookie(None)):
+    async def settings_dashboard_profile_delete(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         form=await request.form()
         profile_key=str(form.get("dashboard_profile_id") or "").strip()
@@ -328,7 +323,7 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
         )
         return ws.back('/settings',f'Digitale Zwischenrolle „{profile_name}“ wurde gelöscht.')
 
-    async def settings_nickname_prefix_save(request: Request, user_session: str=Cookie(None)):
+    async def settings_nickname_prefix_save(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         form=await request.form()
         try:
@@ -339,7 +334,7 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
         if not role or role.is_default() or role.managed:
             return ws.back('/settings','Diese Discord-Rolle ist ungültig oder wird von einer Integration verwaltet.',False)
         try:
-            prefix=normalize_role_prefix(form.get("nickname_prefix_value"))
+            prefix=pro.normalize_role_prefix(form.get("nickname_prefix_value"))
         except ValueError as exc:
             return ws.back('/settings',str(exc),False)
 
@@ -361,13 +356,13 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
             prefix_cog.start_sync_existing_members(queue_if_running=True)
         return ws.back('/settings',f'Namenspräfix „{prefix}“ für „{role.name}“ gespeichert. Bestehende Mitglieder werden mit synchronisiert.')
 
-    async def settings_nickname_prefix_default(request: Request, user_session: str=Cookie(None)):
+    async def settings_nickname_prefix_default(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         form=await request.form()
         raw_prefix=str(form.get("nickname_default_prefix") or "").strip()
         if raw_prefix:
             try:
-                prefix=normalize_role_prefix(raw_prefix)
+                prefix=pro.normalize_role_prefix(raw_prefix)
             except ValueError as exc:
                 return ws.back('/settings',str(exc),False)
         else:
@@ -385,7 +380,7 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
             prefix_cog.start_sync_existing_members(queue_if_running=True)
         return ws.back('/settings',f'Standardpräfix {"„"+prefix+"“" if prefix else "deaktiviert"}. Bestehende Mitglieder werden ebenfalls synchronisiert.')
 
-    async def settings_nickname_prefix_delete(request: Request, user_session: str=Cookie(None)):
+    async def settings_nickname_prefix_delete(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         form=await request.form()
         try:
@@ -409,7 +404,7 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
             prefix_cog.start_sync_existing_members(queue_if_running=True)
         return ws.back('/settings',f'Namenspräfix für „{role_name}“ entfernt. Bestehende Mitglieder werden auf die verbleibende Präfixregel umgestellt.')
 
-    async def settings_nickname_prefix_sync(request: Request, user_session: str=Cookie(None)):
+    async def settings_nickname_prefix_sync(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         bot=getattr(request.app.state,"bot",None)
         cog=bot.get_cog("RoleNicknamePrefixes") if bot else None
@@ -424,15 +419,15 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
         )
         return ws.back('/settings','Namenspräfix-Synchronisierung im Hintergrund gestartet. Den Fortschritt findest du in den Hosting-Logs.')
 
-    async def settings_save(request: Request, role_id: int=Form(...), user_session: str=Cookie(None)):
+    async def settings_save(request: Request, role_id: int=pro.Form(...), user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True); role=c.guild.get_role(role_id)
         if not role or role_id not in c.config.get('team_role_ids',[]): return ws.back('/settings','Ungültige Teamrolle.',False)
         form=await request.form(); cfg=c.config.setdefault('permissions',{}); rp={}
-        for k in ws.PERM_KEYS + EXTRA_PERMS: rp[k]=bool(form.get(k))
+        for k in ws.PERM_KEYS + pro.EXTRA_PERMS: rp[k]=bool(form.get(k))
         cfg[str(role_id)]=rp; ws.save_json(ws.CONFIG_FILE,c.config); ws.log_audit(c.user.get('global_name'),c.user['id'],'Rechte Gespeichert',f'Rolle {role.name}')
         return ws.back('/settings','Rollenrechte gespeichert.')
 
-    async def settings_roles(request: Request, user_session: str=Cookie(None)):
+    async def settings_roles(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         form=await request.form()
         vals=[]
@@ -446,7 +441,7 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
         vals=sorted(set(vals),key=lambda rid:c.guild.get_role(rid).position)
         c.config['team_role_ids']=vals
         permission_map=c.config.setdefault('permissions',{})
-        no_rights={key:False for key in tuple(dict.fromkeys((*ws.PERM_KEYS,*EXTRA_PERMS)))}
+        no_rights={key:False for key in tuple(dict.fromkeys((*ws.PERM_KEYS,*pro.EXTRA_PERMS)))}
         keep_roles_disabled=bool(c.config.get("all_role_permissions_disabled"))
         for rid in vals:
             role=c.guild.get_role(rid)
@@ -458,19 +453,19 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
         ws.log_audit(c.user.get('global_name') or c.user.get('username'),c.user['id'],'Team-Rollen Geändert',','.join(str(x) for x in vals))
         return ws.back('/settings','Teamrollen und Standardrechte gespeichert.')
 
-    async def settings_profiles(request: Request, user_session: str=Cookie(None)):
+    async def settings_profiles(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         if c.config.get("all_role_permissions_disabled"):
             return ws.back('/settings','Der globale Rechte-Reset ist aktiv. Automatische Standardprofile bleiben gesperrt; nutze bei Bedarf die einzelne Rechtekarte einer Rolle.',False)
         changed=apply_recommended_role_profiles(c)
         return ws.back('/settings',f'Empfohlene Rechteprofile für {len(changed)} Teamrollen angewendet. Prüfe die Rechtekarten und passe sie anschließend bei Bedarf an.')
 
-    async def settings_clear_all_permissions(request: Request, user_session: str=Cookie(None)):
+    async def settings_clear_all_permissions(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         count=clear_all_role_permissions(c)
         return ws.back('/settings',f'Pulse-Rechte für {count} Rollen vollständig deaktiviert. Nur Serverinhaber und echte Discord-Administratoren behalten den Adminzugriff.')
 
-    async def settings_warn_roles(request: Request, user_session: str=Cookie(None)):
+    async def settings_warn_roles(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         selected={str(level):ws.WARN_ROLE_IDS[level] for level in range(1,6)}
         c.config['warn_role_ids']=selected
@@ -489,14 +484,14 @@ def register(apply_recommended_role_profiles, cctx, clear_all_role_permissions, 
             msg += ' Mindestens eine Warn-Rolle muss noch geprüft werden.'
         return ws.back('/settings',msg,ok)
 
-    async def settings_warn_sync(request: Request, user_session: str=Cookie(None)):
+    async def settings_warn_sync(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True)
         report=await ws.reconcile_warning_roles(c.guild,c.config)
         msg=f"Warn-Rollen abgeglichen: {report['updated']}/{report['checked']} synchron."
         if report.get('failed'):
             msg += f" {report['failed']} Fehler – Systemstatus/Verwarnungszentrale prüfen."
         return ws.back('/settings',msg,not report.get('failed'))
-    async def settings_goal(request: Request, weekly_goal: float=Form(...), user_session: str=Cookie(None)):
+    async def settings_goal(request: Request, weekly_goal: float=pro.Form(...), user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None,admin=True); weekly_goal=max(.5,min(100,float(weekly_goal))); c.config['weekly_goal_hours']=round(weekly_goal,1); ws.save_json(ws.CONFIG_FILE,c.config); ws.log_audit(c.user.get('global_name'),c.user['id'],'Wochenziel Geändert',f'{weekly_goal:g}h'); return ws.back('/settings','Wochenziel gespeichert.')
 
     preserve_endpoint_names((settings_v5, settings_dashboard_profile_save, settings_dashboard_profile_delete, settings_nickname_prefix_save, settings_nickname_prefix_default, settings_nickname_prefix_delete, settings_nickname_prefix_sync, settings_save, settings_roles, settings_profiles, settings_clear_all_permissions, settings_warn_roles, settings_warn_sync, settings_goal,), "pulse_pro")

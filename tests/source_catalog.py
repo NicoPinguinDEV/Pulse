@@ -37,4 +37,7 @@ def component_source(name):
     """Read the entry point and the route modules it registers."""
     source = (ROOT / (name + ".py")).read_text(encoding="utf-8")
     folder = ROOT / (name + "_routes")
+    if name == "pulse_pro":
+        source += "\n" + (ROOT / "pulse_pro_styles.py").read_text(encoding="utf-8")
+        source += "\n" + (ROOT / "pulse_pro_scripts.py").read_text(encoding="utf-8")
     return source + "".join("\n" + p.read_text(encoding="utf-8") for p in sorted(folder.glob("*.py")))

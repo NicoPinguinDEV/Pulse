@@ -1,27 +1,22 @@
 """Members routes for pulse_pro."""
 
+import pulse_pro as pro
 from pulse_pro import (
-    Cookie,
-    HTTPException,
     Request,
-    credited_shift_seconds,
-    db,
     fmt_dt,
-    needs_duration_confirmation,
-    render_pro_page,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
 
 def register(can_see_member_notes, can_see_member_warnings, card, cctx, e, member_role, pill, ws):
-    async def member_v5(request: Request, user_id: int, user_session: str=Cookie(None)):
+    async def member_v5(request: Request, user_id: int, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session)
         target=c.guild.get_member(user_id)
         if not target or target.bot:
-            raise HTTPException(404,'Teammitglied nicht gefunden.')
+            raise pro.HTTPException(404,'Teammitglied nicht gefunden.')
         ids=c.config.get('team_role_ids',[])
         if ids and not any(r.id in ids for r in target.roles) and target.id != c.user['id']:
-            raise HTTPException(404,'Teammitglied nicht gefunden.')
+            raise pro.HTTPException(404,'Teammitglied nicht gefunden.')
 
         teamdb=ws.load_json(ws.DATA_FILE,{})
         entry=teamdb.setdefault(str(target.id),{})
@@ -41,7 +36,7 @@ def register(can_see_member_notes, can_see_member_warnings, card, cctx, e, membe
 
         is_own_profile = str(c.user.get('id')) == str(target.id)
         can_see_shift_notes = bool(is_own_profile or c.perms.get('can_promote') or c.perms.get('is_admin'))
-        shift_note_rows = db.list_shift_notes(c.guild.id, target.id, limit=10) if can_see_shift_notes else []
+        shift_note_rows = pro.db.list_shift_notes(c.guild.id, target.id, limit=10) if can_see_shift_notes else []
         shift_note_items = ''.join(
             f'<div class="pulse-row items-start"><div class="pulse-row-main">'
             f'<div class="pulse-row-meta">{e(str(item.get("created_at") or "—"))}</div>'
@@ -71,9 +66,9 @@ def register(can_see_member_notes, can_see_member_warnings, card, cctx, e, membe
             f'{shift_note_items or "<div class=pulse-empty>Noch keine Schichtnotizen.</div>"}</div></section>'
         ) if can_see_shift_notes else ''
 
-        tickets=ws.pulse_ticket_access.filter_tickets(c,[t for t in db.list_tickets(limit=2000) if str(t.get('user_id'))==str(target.id) or str(t.get('claimed_by_id'))==str(target.id)])  # AC-07: only tickets the viewer may see
-        tasks=[t for t in db.list_tasks(limit=2000,include_archived=True) if str(t.get('assignee_id'))==str(target.id) or str(t.get('creator_id'))==str(target.id)]
-        evs=[x for x in db.events(limit=2000) if str(x.get('actor_id'))==str(target.id) or (x.get('target_type')=='user' and str(x.get('target_id'))==str(target.id))][:40]
+        tickets=ws.pulse_ticket_access.filter_tickets(c,[t for t in pro.db.list_tickets(limit=2000) if str(t.get('user_id'))==str(target.id) or str(t.get('claimed_by_id'))==str(target.id)])  # AC-07: only tickets the viewer may see
+        tasks=[t for t in pro.db.list_tasks(limit=2000,include_archived=True) if str(t.get('assignee_id'))==str(target.id) or str(t.get('creator_id'))==str(target.id)]
+        evs=[x for x in pro.db.events(limit=2000) if str(x.get('actor_id'))==str(target.id) or (x.get('target_type')=='user' and str(x.get('target_id'))==str(target.id))][:40]
         role=member_role(target,ids)
         role_color=f'#{max([r for r in target.roles if r.id in ids],key=lambda r:r.position).color.value:06x}' if any(r.id in ids for r in target.roles) else '#B94732'
         avatar=f'https://cdn.discordapp.com/avatars/{target.id}/{target.avatar.key}.png' if target.avatar else 'https://cdn.discordapp.com/embed/avatars/0.png'
@@ -190,10 +185,10 @@ def register(can_see_member_notes, can_see_member_warnings, card, cctx, e, membe
             if ev.get('duration_confirmed'):
                 who=e(str(ev.get('duration_confirmed_by_name') or ev.get('duration_confirmed_by') or 'Führungskraft'))
                 shift_rows.append(f'<div class="pulse-row"><div class="pulse-row-main"><div class="pulse-row-title">✅ Bestätigt · {closed_at}</div>'
-                                  f'<div class="pulse-row-meta">{ws.fmt_duration(credited_shift_seconds(ev))} angerechnet · {who} · {e(str(ev.get("duration_confirmed_at") or ""))}</div>'
+                                  f'<div class="pulse-row-meta">{ws.fmt_duration(pro.credited_shift_seconds(ev))} angerechnet · {who} · {e(str(ev.get("duration_confirmed_at") or ""))}</div>'
                                   f'<div class="pulse-row-meta">{e(str(ev.get("duration_confirmation_reason") or ""))}</div></div></div>')
                 continue
-            if not needs_duration_confirmation(ev):
+            if not pro.needs_duration_confirmation(ev):
                 continue
             measured=f' · gemessen {ws.fmt_duration(int(ev.get("measured_seconds") or 0))}' if ev.get('measured_seconds') else ''
             title=f'<div class="pulse-row-title">⏳ Unbestätigte automatische Beendigung · {closed_at}</div>'
@@ -230,7 +225,7 @@ def register(can_see_member_notes, can_see_member_warnings, card, cctx, e, membe
         # U-10: everything chronologically in one place; E-3 is applied inside pulse_timeline.build as well.
         import pulse_timeline
         # Events by the person and about them (team protection uses 'team_member', the suite audit 'suite').
-        all_events=[x for x in db.events(limit=2000) if str(x.get('actor_id'))==str(target.id) or (x.get('target_type') in ('user','team_member','suite') and str(x.get('target_id'))==str(target.id))]
+        all_events=[x for x in pro.db.events(limit=2000) if str(x.get('actor_id'))==str(target.id) or (x.get('target_type') in ('user','team_member','suite') and str(x.get('target_id'))==str(target.id))]
         timeline=pulse_timeline.build(warns=warns,shifts=hist,tickets=tickets,tasks=tasks,events=all_events,notes=entry.get('notes',[]),
                                       show_warns=can_see_warns,show_notes=can_see_notes,user_id=target.id)
         import pulse_teamakte_pages  # Audit #71/#75/#76: 360° overview, goals, promotion package
@@ -238,7 +233,7 @@ def register(can_see_member_notes, can_see_member_warnings, card, cctx, e, membe
         body+=shift_note_section
         body+=shift_confirmation_html
         body+=f'<section class="pulse-card mt-4" id="zeitleiste"><div class="pulse-card-h"><div><div class="pulse-section-title">🕓 Zeitleiste</div><div class="pulse-section-sub">Warnungen, Schichten, Tickets, Aufgaben, Ereignisse und Notizen – neueste zuerst.</div></div></div><div class="pulse-card-b">{pulse_timeline.render(timeline,f"/member/{target.id}",request.query_params.get("tl",""),ws.time_tag)}</div></section>'
-        return render_pro_page(ws,f'Teamakte · {target.display_name}',c,'team',body)
+        return pro.render_pro_page(ws,f'Teamakte · {target.display_name}',c,'team',body)
 
     preserve_endpoint_names((member_v5,), "pulse_pro")
     return (member_v5,)

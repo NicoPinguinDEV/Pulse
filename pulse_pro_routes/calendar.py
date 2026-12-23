@@ -1,22 +1,16 @@
 """Calendar routes for pulse_pro."""
 
+import pulse_pro as pro
 from pulse_pro import (
-    Cookie,
-    Form,
     Request,
     credited_shift_seconds,
-    datetime,
-    db,
     initials,
-    render_pro_page,
-    timedelta,
-    timezone,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
 
 def register(card, cctx, e, pill, team, work_stats, ws):
-    async def stats_v5(request: Request, user_session: str=Cookie(None)):
+    async def stats_v5(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm='can_view_analytics'); s=work_stats(c); members=team(c.guild,c.config.get('team_role_ids',[])); shifts=ws.load_shift_state(); active=shifts.get('active_shifts',{}); week=[]
         if "history" in shifts:
             hist=shifts.get("history",[])
@@ -31,35 +25,35 @@ def register(card, cctx, e, pill, team, work_stats, ws):
         rows=''.join(f'<div class="pulse-row"><div class="flex items-center gap-3"><div class="pulse-avatar">{e(initials(n))}</div><div><div class="pulse-row-title">{e(n)}</div><div class="pulse-progress mt-2 w-[180px]"><span style="width:{round(v/maxs*100)}%"></span></div></div></div><div class="pulse-time font-bold">{ws.fmt_duration(v)}</div></div>' for v,n in week[:20])
         closed=sum(1 for t in s['tickets'] if t['status']=='closed'); rated=[t['rating'] for t in s['tickets'] if t.get('rating')]; avg=sum(rated)/len(rated) if rated else 0
         body=f'''<div class="pulse-topbar"><div><div class="pulse-section-title">◒ Team-Analytics</div><div class="pulse-section-sub">Zahlen für Planung, Support und Aktivität.</div></div><a href="/export/team.csv" class="pulse-btn ghost">⇩ CSV Export</a></div><div class="pulse-stat-grid"><div class="pulse-stat"><div class="icon">⏱</div><div class="label">Dienststunden</div><div class="value">{total_seconds/3600:.1f}h</div></div><div class="pulse-stat"><div class="icon">▣</div><div class="label">Tickets gesamt</div><div class="value">{len(s['tickets'])}</div></div><div class="pulse-stat"><div class="icon">★</div><div class="label">Ø Ticketbewertung</div><div class="value">{avg:.1f}</div></div><div class="pulse-stat"><div class="icon">!</div><div class="label">Warnungen</div><div class="value">{sum(len(v.get('warns_list',[])) for v in ws.load_json(ws.DATA_FILE,{}).values() if isinstance(v,dict))}</div></div></div><div class="pulse-two">{card('Dienstzeit diese Woche',rows or '<div class="pulse-empty">Keine Daten.</div>','⏱')}{card('Support',f'<div class="grid grid-cols-2 gap-3"><div class="pulse-stat"><div class="label">Geschlossen</div><div class="value">{closed}</div></div><div class="pulse-stat"><div class="label">Offen</div><div class="value">{len(s["tickets"])-closed}</div></div></div>','▣')}</div>'''
-        return render_pro_page(ws,'Analytics',c,'stats',body)
+        return pro.render_pro_page(ws,'Analytics',c,'stats',body)
 
-    async def calendar_v5(request: Request, user_session: str=Cookie(None), month: str=""):
+    async def calendar_v5(request: Request, user_session: str=pro.Cookie(None), month: str=""):
         c = cctx(request, user_session)
         local_tz = ws.now_de().tzinfo
         month_value = str(month or ws.now_de().strftime("%Y-%m"))[:7]
         try:
-            month_date = datetime.strptime(month_value, "%Y-%m").date()
+            month_date = pro.datetime.strptime(month_value, "%Y-%m").date()
         except (TypeError, ValueError):
             month_date = ws.now_de().date()
             month_value = month_date.strftime("%Y-%m")
 
         first_day = month_date.replace(day=1)
-        grid_start = first_day - timedelta(days=first_day.weekday())
-        grid_end = grid_start + timedelta(days=42)
-        range_start = datetime.combine(grid_start, datetime.min.time(), tzinfo=local_tz).astimezone(timezone.utc).isoformat(timespec="seconds")
-        range_end = datetime.combine(grid_end, datetime.min.time(), tzinfo=local_tz).astimezone(timezone.utc).isoformat(timespec="seconds")
+        grid_start = first_day - pro.timedelta(days=first_day.weekday())
+        grid_end = grid_start + pro.timedelta(days=42)
+        range_start = pro.datetime.combine(grid_start, pro.datetime.min.time(), tzinfo=local_tz).astimezone(pro.timezone.utc).isoformat(timespec="seconds")
+        range_end = pro.datetime.combine(grid_end, pro.datetime.min.time(), tzinfo=local_tz).astimezone(pro.timezone.utc).isoformat(timespec="seconds")
 
         def parse_calendar_datetime(value):
             if not value:
                 return None
             raw = str(value).strip()
             try:
-                parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                parsed = pro.datetime.fromisoformat(raw.replace("Z", "+00:00"))
             except (TypeError, ValueError):
                 parsed = None
                 for fmt in ("%d.%m.%Y %H:%M", "%d.%m.%Y", "%Y-%m-%d"):
                     try:
-                        parsed = datetime.strptime(raw, fmt)
+                        parsed = pro.datetime.strptime(raw, fmt)
                         break
                     except ValueError:
                         continue
@@ -78,7 +72,7 @@ def register(card, cctx, e, pill, team, work_stats, ws):
         except Exception:
             interview_index = {}
         calendar_events = []
-        for event in db.list_calendar_events(range_start, range_end, 2000):
+        for event in pro.db.list_calendar_events(range_start, range_end, 2000):
             start_dt = parse_calendar_datetime(event.get("starts_at"))
             end_dt = parse_calendar_datetime(event.get("ends_at")) or start_dt
             if start_dt is None:
@@ -129,7 +123,7 @@ def register(card, cctx, e, pill, team, work_stats, ws):
 
         by_day = {}
         for offset in range(42):
-            day = grid_start + timedelta(days=offset)
+            day = grid_start + pro.timedelta(days=offset)
             day_events = []
             for event in calendar_events:
                 if event["start"].date() <= day <= event["end"].date():
@@ -139,15 +133,15 @@ def register(card, cctx, e, pill, team, work_stats, ws):
 
         month_names = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
         month_label = f"{month_names[month_date.month - 1]} {month_date.year}"
-        previous_month = (first_day - timedelta(days=1)).strftime("%Y-%m")
-        next_month = (first_day + timedelta(days=32)).replace(day=1).strftime("%Y-%m")
+        previous_month = (first_day - pro.timedelta(days=1)).strftime("%Y-%m")
+        next_month = (first_day + pro.timedelta(days=32)).replace(day=1).strftime("%Y-%m")
         today = ws.now_de().date()
         weekdays = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
         weekday_html = "".join(f'<div class="cal-weekday">{name}</div>' for name in weekdays)
         day_cells = []
         event_icons = {"event": "📌", "meeting": "◫", "training": "🎓", "announcement": "📢", "leave": "☾", "interview": "🎙️"}
         for offset in range(42):
-            day = grid_start + timedelta(days=offset)
+            day = grid_start + pro.timedelta(days=offset)
             day_key = day.isoformat()
             outside = day.month != month_date.month
             today_class = " cal-today" if day == today else ""
@@ -246,18 +240,18 @@ def register(card, cctx, e, pill, team, work_stats, ws):
             + f'<aside class="pulse-card p-5 calendar-form"><div class="pulse-section-title mb-1">＋ Neues Event</div>'
               f'<div class="pulse-section-sub mb-4">Termine werden im Pulse-Datenbestand gespeichert.</div>{create_form}</aside></div>'
         )
-        return render_pro_page(ws,'Kalender',c,'calendar',body)
+        return pro.render_pro_page(ws,'Kalender',c,'calendar',body)
 
     async def create_calendar_event_v5(
         request: Request,
-        title: str = Form(...),
-        starts_at: str = Form(...),
-        ends_at: str = Form(""),
-        category: str = Form("event"),
-        location: str = Form(""),
-        description: str = Form(""),
-        month: str = Form(""),
-        user_session: str = Cookie(None),
+        title: str = pro.Form(...),
+        starts_at: str = pro.Form(...),
+        ends_at: str = pro.Form(""),
+        category: str = pro.Form("event"),
+        location: str = pro.Form(""),
+        description: str = pro.Form(""),
+        month: str = pro.Form(""),
+        user_session: str = pro.Cookie(None),
     ):
         c = cctx(request, user_session)
         title = str(title or "").strip()
@@ -273,10 +267,10 @@ def register(card, cctx, e, pill, team, work_stats, ws):
             return ws.back(f"/calendar?month={safe_month}", "Ort oder Beschreibung ist zu lang.", False)
 
         def localize(raw):
-            parsed = datetime.fromisoformat(str(raw).strip())
+            parsed = pro.datetime.fromisoformat(str(raw).strip())
             if parsed.tzinfo is None:
                 parsed = parsed.replace(tzinfo=ws.now_de().tzinfo)
-            return parsed.astimezone(timezone.utc)
+            return parsed.astimezone(pro.timezone.utc)
 
         try:
             start_dt = localize(starts_at)
@@ -285,11 +279,11 @@ def register(card, cctx, e, pill, team, work_stats, ws):
             return ws.back(f"/calendar?month={safe_month}", "Bitte gültige Start- und Endzeitpunkte auswählen.", False)
         if end_dt and end_dt <= start_dt:
             return ws.back(f"/calendar?month={safe_month}", "Das Ende muss nach dem Beginn liegen.", False)
-        if end_dt and end_dt - start_dt > timedelta(days=366):
+        if end_dt and end_dt - start_dt > pro.timedelta(days=366):
             return ws.back(f"/calendar?month={safe_month}", "Events dürfen höchstens 366 Tage dauern.", False)
 
         try:
-            db.create_calendar_event(
+            pro.db.create_calendar_event(
                 title, start_dt.isoformat(timespec="seconds"),
                 end_dt.isoformat(timespec="seconds") if end_dt else None,
                 category, location, description, c.user.get("id"),
@@ -304,20 +298,20 @@ def register(card, cctx, e, pill, team, work_stats, ws):
         )
         return ws.back(f"/calendar?month={safe_month}", "Event wurde erfolgreich eingetragen.", True)
 
-    async def search_v5(request: Request, q: str="", user_session: str=Cookie(None)):
+    async def search_v5(request: Request, q: str="", user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session); q=(q or '').strip().lower(); results=[]
         if q:
             for m in team(c.guild,c.config.get('team_role_ids',[])):
                 if q in f'{m.display_name} {m.name} {m.id}'.lower(): results.append(('◌',m.display_name,'Teammitglied',f'/member/{m.id}'))
-            for t in ws.pulse_ticket_access.filter_tickets(c,db.list_tickets(limit=1000)) if (c.perms.get('can_manage_tickets') or c.perms.get('can_promote') or c.perms.get('is_admin')) else []:
+            for t in ws.pulse_ticket_access.filter_tickets(c,pro.db.list_tickets(limit=1000)) if (c.perms.get('can_manage_tickets') or c.perms.get('can_promote') or c.perms.get('is_admin')) else []:
                 if q in f'{t["id"]} {t["user_name"]} {t["category"]}'.lower(): results.append(('▣',t['id'],'Ticket', '/tickets'))
-            for x in db.announcements(300):
+            for x in pro.db.announcements(300):
                 if q in f'{x["title"]} {x["content"]}'.lower(): results.append(('✦',x['title'],'Ankündigung','/announcements'))
-            for x in db.wiki_pages():
+            for x in pro.db.wiki_pages():
                 if q in f'{x["title"]} {x["category"]} {x["content"]}'.lower(): results.append(('▤',x['title'],'Wiki',f'/wiki/{x["id"]}'))
         rows=''.join(f'<a href="{e(r[3])}" class="pulse-row"><div class="pulse-avatar">{r[0]}</div><div class="pulse-row-main"><div class="pulse-row-title">{e(r[1])}</div><div class="pulse-row-meta">{e(r[2])}</div></div></a>' for r in results[:100])
         body=f'''<div class="pulse-topbar"><div><div class="pulse-section-title">⌕ Globale Suche</div><div class="pulse-section-sub">Mitglieder, Tickets, Wiki und Ankündigungen.</div></div></div><form class="pulse-search mb-4" style="max-width:none"><span>⌕</span><input autofocus name="q" value="{e(q)}" placeholder="Name, Discord-ID, Ticket-ID, Stichwort…"><button class="pulse-btn primary">Suchen</button></form><div class="space-y-2">{rows or ('<div class="pulse-empty">Keine Treffer.</div>' if q else '<div class="pulse-empty">Suche nach einem Begriff.</div>')}</div>'''
-        return render_pro_page(ws,'Suche',c,'search',body)
+        return pro.render_pro_page(ws,'Suche',c,'search',body)
 
     # ---------------- Professional member profile ----------------
     def can_see_member_warnings(c,target_id):

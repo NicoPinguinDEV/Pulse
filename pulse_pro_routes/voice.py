@@ -1,29 +1,18 @@
 """Voice routes for pulse_pro."""
 
+import pulse_pro as pro
 from pulse_pro import (
-    Cookie,
-    DAYS,
-    DAY_NAMES,
-    DEFAULT_HOURS,
-    HTTPException,
-    Path,
     Request,
-    db,
-    discord,
-    os,
-    re,
-    render_pro_page,
-    uuid,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
 
 def register(cctx, e, ws):
-    async def voice_support_v5(request: Request, user_session: str=Cookie(None)):
+    async def voice_support_v5(request: Request, user_session: str=pro.Cookie(None)):
         c = cctx(request, user_session)
         if not (c.perms.get("can_manage_tickets") or c.perms.get("can_promote") or c.perms.get("is_admin")):
-            raise HTTPException(403, "Dafür fehlt dir die Berechtigung.")
-        cfg = db.get_setting("voice_support_config", {})
+            raise pro.HTTPException(403, "Dafür fehlt dir die Berechtigung.")
+        cfg = pro.db.get_setting("voice_support_config", {})
         cfg = cfg if isinstance(cfg, dict) else {}
         hours = cfg.get("hours", {})
         if not isinstance(hours, dict):
@@ -47,19 +36,19 @@ def register(cctx, e, ws):
         for role in roles:
             sel = " selected" if str(role.id) == str(cfg.get("duty_role_id") or "0") else ""
             duty_role_options.append(f'<option value="{role.id}"{sel}>{e(role.name)} · {role.id}</option>')
-        defaults = {day: value.copy() for day, value in DEFAULT_HOURS.items()}
+        defaults = {day: value.copy() for day, value in pro.DEFAULT_HOURS.items()}
         schedule_rows = []
-        for day in DAYS:
+        for day in pro.DAYS:
             item = {**defaults[day], **(hours.get(day, {}) if isinstance(hours.get(day), dict) else {})}
             checked = "checked" if item.get("enabled", False) else ""
             start = e(str(item.get("start") or defaults[day]["start"]))
             end = e(str(item.get("end") or defaults[day]["end"]))
             schedule_rows.append(
-                f'<div class="pulse-row items-center"><div class="pulse-row-main"><label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" name="hours_{day}_enabled" value="1" {checked}>{DAY_NAMES[day]}</label></div>'
+                f'<div class="pulse-row items-center"><div class="pulse-row-main"><label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" name="hours_{day}_enabled" value="1" {checked}>{pro.DAY_NAMES[day]}</label></div>'
                 f'<input type="time" class="pulse-input !w-[120px]" name="hours_{day}_start" value="{start}">'
                 f'<span class="text-xs text-slate-400">bis</span><input type="time" class="pulse-input !w-[120px]" name="hours_{day}_end" value="{end}"></div>'
             )
-        cases = db.get_setting("voice_support_cases", {})
+        cases = pro.db.get_setting("voice_support_cases", {})
         cases = cases if isinstance(cases, dict) else {}
         case_rows = []
         for channel_key, case in sorted(cases.items(), key=lambda pair: str(pair[1].get("created_at", "")) if isinstance(pair[1], dict) else ""):
@@ -76,7 +65,7 @@ def register(cctx, e, ws):
                 f'<div class="pulse-row-meta">Fall {e(case.get("case_id") or "—")} · seit {e(case.get("created_at") or "—")}</div></div>'
                 f'<div class="flex gap-2">{case_link}</div></div>'
             )
-        rating_rows = db.get_setting("voice_support_ratings", [])
+        rating_rows = pro.db.get_setting("voice_support_ratings", [])
         rating_rows = rating_rows if isinstance(rating_rows, list) else []
         rated = [int(x.get("rating", 0)) for x in rating_rows if isinstance(x, dict) and str(x.get("rating", "")).isdigit() and 1 <= int(x.get("rating", 0)) <= 5]
         average_rating = (sum(rated) / len(rated)) if rated else 0
@@ -104,21 +93,21 @@ def register(cctx, e, ws):
               <section class="pulse-card"><div class="pulse-card-h"><div><div class="pulse-section-title">⭐ Bewertungen & Wartemusik</div><div class="pulse-section-sub">Nach dem Support kann der Nutzer bewerten. Die Wartemusik braucht eine MP3-, OGG- oder WAV-Datei und FFmpeg auf dem Host.</div></div></div><div class="pulse-card-b grid md:grid-cols-2 gap-4">
                 <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="ratings_enabled" value="1" {"checked" if cfg.get("ratings_enabled", True) else ""}>Support-Bewertungen aktivieren</label>
                 <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="waiting_music_enabled" value="1" {"checked" if cfg.get("waiting_music_enabled") else ""}>Wartemusik aktivieren</label>
-                <label class="block text-xs font-bold md:col-span-2">Wartemusik-Datei (bestehende Einstellung)<input type="file" name="waiting_music_file" accept=".mp3,.ogg,.wav,audio/mpeg,audio/ogg,audio/wav" class="pulse-input mt-2"><span class="pulse-section-sub mt-1">Aktuell hinterlegt: {e(os.path.basename(str(cfg.get('waiting_music_path') or 'Keine Datei')))}</span></label>
+                <label class="block text-xs font-bold md:col-span-2">Wartemusik-Datei (bestehende Einstellung)<input type="file" name="waiting_music_file" accept=".mp3,.ogg,.wav,audio/mpeg,audio/ogg,audio/wav" class="pulse-input mt-2"><span class="pulse-section-sub mt-1">Aktuell hinterlegt: {e(pro.os.path.basename(str(cfg.get('waiting_music_path') or 'Keine Datei')))}</span></label>
                 <div class="pulse-card md:col-span-2">
                   <div class="pulse-card-h"><div><div class="pulse-section-title">🔊 Eigene Support-Audios</div><div class="pulse-section-sub">Die beiden Audios werden separat gespeichert und über diesen Bildschirm geändert. Erlaubt: MP3, WAV, OGG, FLAC oder M4A · maximal 10 MB je Datei.</div></div></div>
                   <div class="pulse-card-b grid md:grid-cols-2 gap-4">
                     <div class="space-y-3">
                       <div class="text-xs font-bold">🟢 Eröffnungsansage während der Supportzeiten</div>
                       <div class="pulse-section-sub">Diese Eröffnungsansage wird pro Supportfall genau einmal abgespielt. Anschließend läuft die aktivierte Wartemusik automatisch in Schleife, bis der Supporter übernimmt oder der Bürger den Warteraum verlässt.</div>
-                      <div class="pulse-section-sub">Aktuell: <strong>{e(os.path.basename(str(cfg.get('custom_opening_audio_path') or 'Keine eigene Audio')))}</strong></div>
+                      <div class="pulse-section-sub">Aktuell: <strong>{e(pro.os.path.basename(str(cfg.get('custom_opening_audio_path') or 'Keine eigene Audio')))}</strong></div>
                       <label class="block text-xs font-bold">Eigene Audio hochladen<input type="file" name="custom_opening_audio_file" accept=".mp3,.wav,.ogg,.flac,.m4a,audio/*" class="pulse-input mt-2"></label>
                       <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="remove_custom_opening_audio" value="1"> Eigene Audio entfernen und auf Standard zurücksetzen</label>
                     </div>
                     <div class="space-y-3">
                       <div class="text-xs font-bold">🌙 Außerhalb der Supportzeiten</div>
                       <div class="pulse-section-sub">Wird einmal im gemeinsamen Warteraum abgespielt. Ohne eigene Datei bleibt die integrierte deutsche Standardansage aktiv.</div>
-                      <div class="pulse-section-sub">Aktuell: <strong>{e(os.path.basename(str(cfg.get('custom_after_hours_audio_path') or 'Deutsche Standardansage')))}</strong></div>
+                      <div class="pulse-section-sub">Aktuell: <strong>{e(pro.os.path.basename(str(cfg.get('custom_after_hours_audio_path') or 'Deutsche Standardansage')))}</strong></div>
                       <label class="block text-xs font-bold">Eigene Ansage hochladen<input type="file" name="custom_after_hours_audio_file" accept=".mp3,.wav,.ogg,.flac,.m4a,audio/*" class="pulse-input mt-2"></label>
                       <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="remove_custom_after_hours_audio" value="1"> Eigene Ansage entfernen und Standardansage verwenden</label>
                     </div>
@@ -151,7 +140,7 @@ def register(cctx, e, ws):
             body = (f'<section class="pulse-alert mb-4" role="alert"><strong>🔇 Warteschleifen-Audio nicht verfügbar</strong>'
                     f'<div class="text-slate-400 mt-1">{e(audio.get("message"))} – Bürger im Warteraum hören nichts, Fälle funktionieren trotzdem.</div></section>') + body
         import pulse_voice_queue as vq
-        stats = vq.supporter_stats(db.get_setting(vq.HISTORY_KEY, []) or [], db.get_setting("voice_support_ratings", []) or [])
+        stats = vq.supporter_stats(pro.db.get_setting(vq.HISTORY_KEY, []) or [], pro.db.get_setting("voice_support_ratings", []) or [])
         fmt = lambda v, unit: f"{v} {unit}" if v is not None else "–"
         stat_rows = "".join(
             f'<div class="pulse-row"><div class="pulse-row-main"><div class="pulse-row-title">{e(r["name"])}</div>'
@@ -161,9 +150,9 @@ def register(cctx, e, ws):
         body += (f'<section class="pulse-card mt-4"><div class="pulse-card-h"><div><div class="pulse-section-title">📊 Supporter-Statistik</div>'
                  f'<div class="pulse-section-sub">Median der letzten {vq.HISTORY_MAX} abgeschlossenen Fälle.</div></div></div>'
                  f'<div class="pulse-card-b space-y-2">{stat_rows}</div></section>')
-        return render_pro_page(ws, "Voice-Support", c, "voice-support", body)
+        return pro.render_pro_page(ws, "Voice-Support", c, "voice-support", body)
 
-    async def voice_support_save(request: Request, user_session: str=Cookie(None)):
+    async def voice_support_save(request: Request, user_session: str=pro.Cookie(None)):
         c = cctx(request, user_session, perm=None, admin=True)
         form = await request.form()
         def form_id(key):
@@ -180,29 +169,29 @@ def register(cctx, e, ws):
         duty_mode = form.get("duty_mode") == "1"
         notification_enabled = form.get("notification_enabled") == "1"
         duty_message_enabled = form.get("duty_message_enabled") == "1"
-        if waiting and not isinstance(waiting, discord.VoiceChannel):
+        if waiting and not isinstance(waiting, pro.discord.VoiceChannel):
             return ws.back("/voice-support", "Der Warteraum muss ein normaler Sprachkanal sein.", False)
-        if notify and not isinstance(notify, discord.TextChannel):
+        if notify and not isinstance(notify, pro.discord.TextChannel):
             return ws.back("/voice-support", "Der Benachrichtigungskanal muss ein Textkanal sein.", False)
-        if checkin and not isinstance(checkin, discord.TextChannel):
+        if checkin and not isinstance(checkin, pro.discord.TextChannel):
             return ws.back("/voice-support", "Der Check-in-Kanal muss ein Textkanal sein.", False)
         if support_role and (support_role.managed or support_role.is_default()):
             return ws.back("/voice-support", "Diese Support-Rolle kann nicht verwendet werden.", False)
         if duty_role and (duty_role.managed or duty_role.is_default()):
             return ws.back("/voice-support", "Diese Bereitschaftsrolle kann nicht verwendet werden.", False)
-        if enabled and (not isinstance(waiting, discord.VoiceChannel) or not support_role):
+        if enabled and (not isinstance(waiting, pro.discord.VoiceChannel) or not support_role):
             return ws.back("/voice-support", "Zum Aktivieren bitte einen gemeinsamen Warteraum und eine Support-Rolle auswählen.", False)
         if duty_mode and (not duty_role or (duty_message_enabled and not checkin)):
             return ws.back("/voice-support", "Für den Bereitschaftsmodus bitte Bereitschafts-Rolle und Check-in-Kanal auswählen.", False)
         room_name = str(form.get("room_name") or "Support").strip()[:60] or "Support"
         hours = {}
-        for day in DAYS:
-            start = str(form.get(f"hours_{day}_start") or DEFAULT_HOURS[day]["start"])
-            end = str(form.get(f"hours_{day}_end") or DEFAULT_HOURS[day]["end"])
-            if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", start) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", end):
+        for day in pro.DAYS:
+            start = str(form.get(f"hours_{day}_start") or pro.DEFAULT_HOURS[day]["start"])
+            end = str(form.get(f"hours_{day}_end") or pro.DEFAULT_HOURS[day]["end"])
+            if not pro.re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", start) or not pro.re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", end):
                 return ws.back("/voice-support", "Öffnungszeiten müssen im Format HH:MM angegeben werden.", False)
             hours[day] = {"enabled": form.get(f"hours_{day}_enabled") == "1", "start": start, "end": end}
-        previous = db.get_setting("voice_support_config", {})
+        previous = pro.db.get_setting("voice_support_config", {})
         previous = previous if isinstance(previous, dict) else {}
         def valid_audio_signature(extension, data):
             if extension == ".mp3":
@@ -221,7 +210,7 @@ def register(cctx, e, ws):
         waiting_music_upload = form.get("waiting_music_file")
         waiting_music_data = None
         if waiting_music_upload and getattr(waiting_music_upload, "filename", ""):
-            music_extension = os.path.splitext(os.path.basename(str(waiting_music_upload.filename)))[1].lower()
+            music_extension = pro.os.path.splitext(pro.os.path.basename(str(waiting_music_upload.filename)))[1].lower()
             if music_extension not in {".mp3", ".ogg", ".wav"}:
                 return ws.back("/voice-support", "Die Wartemusik muss MP3, OGG oder WAV sein.", False)
             waiting_music_data = await waiting_music_upload.read(8 * 1024 * 1024 + 1)
@@ -229,7 +218,7 @@ def register(cctx, e, ws):
                 return ws.back("/voice-support", "Die Wartemusik-Datei darf maximal 8 MB groß sein.", False)
             if len(waiting_music_data) < 100 or not valid_audio_signature(music_extension, waiting_music_data):
                 return ws.back("/voice-support", "Die Wartemusik ist leer, beschädigt oder passt nicht zur Dateiendung.", False)
-            music_path = os.path.join("assets", "support_wait" + music_extension)
+            music_path = pro.os.path.join("assets", "support_wait" + music_extension)
 
         # Validate both custom clips before writing either one so a bad second upload
         # never leaves a half-updated audio configuration.
@@ -247,7 +236,7 @@ def register(cctx, e, ws):
             if not raw:
                 return
             try:
-                candidate = Path(raw)
+                candidate = pro.Path(raw)
                 if not candidate.is_absolute():
                     candidate = ws.DATA_DIR / candidate
                 candidate = candidate.resolve()
@@ -261,7 +250,7 @@ def register(cctx, e, ws):
             old_path = str(previous.get(config_key) or "").strip()
             upload = form.get(upload_key)
             if upload and getattr(upload, "filename", ""):
-                extension = os.path.splitext(os.path.basename(str(upload.filename)))[1].lower()
+                extension = pro.os.path.splitext(pro.os.path.basename(str(upload.filename)))[1].lower()
                 if extension not in ws.VOICE_SUPPORT_AUDIO_EXTENSIONS:
                     return ws.back("/voice-support", "Audioformat nicht unterstützt. Erlaubt sind MP3, WAV, OGG, FLAC und M4A.", False)
                 data = await upload.read(ws.MAX_VOICE_SUPPORT_AUDIO_BYTES + 1)
@@ -281,17 +270,17 @@ def register(cctx, e, ws):
         written_audio_paths = []
         try:
             if waiting_music_data is not None:
-                asset_dir = Path(ws.DATA_DIR) / "assets"  # Phase 13: uploaded waiting music = runtime data
+                asset_dir = pro.Path(ws.DATA_DIR) / "assets"  # Phase 13: uploaded waiting music = runtime data
                 asset_dir.mkdir(parents=True, exist_ok=True)
-                (Path(ws.DATA_DIR) / music_path).write_bytes(waiting_music_data)
+                (pro.Path(ws.DATA_DIR) / music_path).write_bytes(waiting_music_data)
 
             audio_dir.mkdir(parents=True, exist_ok=True)
             for audio_type, config_key, old_path, extension, data in prepared_audio:
-                target = audio_dir / f"{c.guild.id}_support_{audio_type}_{uuid.uuid4().hex[:8]}{extension}"
+                target = audio_dir / f"{c.guild.id}_support_{audio_type}_{pro.uuid.uuid4().hex[:8]}{extension}"
                 temporary = target.with_name(target.name + ".uploading")
                 temporary.write_bytes(data)
-                os.replace(temporary, target)
-                relative_path = target.resolve().relative_to(Path(ws.DATA_DIR).resolve()).as_posix()
+                pro.os.replace(temporary, target)
+                relative_path = target.resolve().relative_to(pro.Path(ws.DATA_DIR).resolve()).as_posix()
                 new_audio_paths[config_key] = relative_path
                 written_audio_paths.append((relative_path, audio_type))
                 if old_path:
@@ -300,13 +289,13 @@ def register(cctx, e, ws):
             config = {
                 **previous,
                 "guild_id": c.guild.id, "active": enabled, "room_name": room_name,
-                "waiting_room_channel_id": waiting.id if isinstance(waiting, discord.VoiceChannel) else 0,
-                "notification_channel_id": notify.id if isinstance(notify, discord.TextChannel) else 0,
+                "waiting_room_channel_id": waiting.id if isinstance(waiting, pro.discord.VoiceChannel) else 0,
+                "notification_channel_id": notify.id if isinstance(notify, pro.discord.TextChannel) else 0,
                 "support_role_id": support_role.id if support_role else 0,
                 "notes_enabled": form.get("notes_enabled") == "1",
                 "notification_enabled": notification_enabled,
                 "hours": hours,
-                "duty_mode": duty_mode, "checkin_channel_id": checkin.id if isinstance(checkin, discord.TextChannel) else 0,
+                "duty_mode": duty_mode, "checkin_channel_id": checkin.id if isinstance(checkin, pro.discord.TextChannel) else 0,
                 "duty_role_id": duty_role.id if duty_role else 0, "duty_message_enabled": duty_message_enabled,
                 "ratings_enabled": form.get("ratings_enabled") == "1",
                 "waiting_music_enabled": form.get("waiting_music_enabled") == "1",
@@ -319,7 +308,7 @@ def register(cctx, e, ws):
                     config[config_key] = stored_path
                 else:
                     config.pop(config_key, None)
-            db.set_setting("voice_support_config", config)
+            pro.db.set_setting("voice_support_config", config)
         except Exception as exc:
             for new_path, audio_type in written_audio_paths:
                 safe_remove_owned_audio(new_path, audio_type)
@@ -328,7 +317,7 @@ def register(cctx, e, ws):
 
         for old_path, audio_type in removed_audio_paths:
             safe_remove_owned_audio(old_path, audio_type)
-        ws.log_audit(c.user.get("global_name") or c.user.get("username"), c.user["id"], "Voice-Support Konfiguration gespeichert", f"Aktiv={enabled}; Bereitschaft={duty_mode}; Warteraum={waiting.id if isinstance(waiting, discord.VoiceChannel) else 0}")
+        ws.log_audit(c.user.get("global_name") or c.user.get("username"), c.user["id"], "Voice-Support Konfiguration gespeichert", f"Aktiv={enabled}; Bereitschaft={duty_mode}; Warteraum={waiting.id if isinstance(waiting, pro.discord.VoiceChannel) else 0}")
         bot = getattr(request.app.state, "bot", None)
         cog = bot.get_cog("VoiceSupport") if bot else None
         if cog and duty_mode:

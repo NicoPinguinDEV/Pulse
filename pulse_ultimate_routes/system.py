@@ -1,31 +1,23 @@
 """System routes for pulse_ultimate."""
 
+import pulse_ultimate as ultimate
 from pulse_ultimate import (
-    API_SCOPES,
-    Cookie,
-    HTMLResponse,
     Request,
-    card,
-    ctx_auth,
-    db,
-    esc,
-    page,
-    setting,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
 
 def register(app):
-    @app.get("/ultimate/system", response_class=HTMLResponse)
-    async def ultimate_system(request: Request, user_session: str = Cookie(None)):
-        ctx = ctx_auth(request, user_session, manager=True)
+    @app.get("/ultimate/system", response_class=ultimate.HTMLResponse)
+    async def ultimate_system(request: Request, user_session: str = ultimate.Cookie(None)):
+        ctx = ultimate.ctx_auth(request, user_session, manager=True)
         import webserver
         checks = []
         guild = ctx.guild
         checks.append(("🟢", "Discord", "verbunden" if guild else "nicht verfügbar"))
         pulse_db_ok = False
         try:
-            with db.connect() as pulse_conn:
+            with ultimate.db.connect() as pulse_conn:
                 pulse_conn.execute("SELECT 1").fetchone()
             pulse_db_ok = True
         except Exception:
@@ -40,12 +32,12 @@ def register(app):
             checks.append(("🟢" if all(x["ok"] for x in wh) else "🔴", "Warnrollen", f"{sum(x['ok'] for x in wh)}/5 bereit"))
         except Exception:
             checks.append(("🟡", "Warnrollen", "nicht prüfbar"))
-        body = "<div class='grid g2'>" + "".join(card(f"<div class=row><b>{esc(n)}</b><span>{i} {esc(d)}</span></div>") for i,n,d in checks) + "</div>"
-        body += card("<h3>🛰 Live-Systemmonitor</h3><div id='pulse-monitor' class='tiny'>Systemdaten werden geladen …</div><div class='tiny' style='margin-top:8px'>Aktualisierung alle 15 Sekunden · nur für berechtigte Führungskräfte</div>")
-        body += card(f"<h3>🎨 Branding</h3><form method='post' action='/ultimate/system/branding' class='form'><input class='input' name='name' value='{esc((setting('branding',{}) or {}).get('name','Pulse TeamOS'))}'><input class='input' name='accent' value='{esc((setting('branding',{}) or {}).get('accent','#B94732'))}'><input class='input span2' name='logo_url' value='{esc((setting('branding',{}) or {}).get('logo_url',''))}' placeholder='Logo URL'><button class='btn primary span2'>Branding speichern</button></form>")
-        body += card("<h3>🔑 API-Zugriff</h3><form method='post' action='/ultimate/system/api-key' class='form'><input class='input span2' name='name' placeholder='z.B. Mobile App / externe Website' required><input type='hidden' name='scopes_sent' value='1'>" + "".join(f"<label class='tiny'><input type='checkbox' name='scopes' value='{k}' checked> {esc(v)}</label>" for k, v in API_SCOPES.items()) + "<select class='select span2' name='expires_days' aria-label='Gültigkeit'><option value='30'>30 Tage gültig</option><option value='90'>90 Tage gültig</option><option value='365' selected>1 Jahr gültig</option><option value='0'>unbefristet</option></select><button class='btn primary span2'>API-Key erstellen</button></form><div class='tiny' style='margin-top:8px'>Die v2-Endpunkte nutzen den Header X-Pulse-API-Key. Schlüssel werden nur einmal angezeigt.</div><div style='margin-top:8px'><a class='btn' href='/ultimate/system/api-keys'>🔑 Schlüssel verwalten</a></div>")
-        body += card("<h3>🛡 Sicherheitsmaßnahmen</h3><div class='tiny'>Rate Limits, signierte Sessions, Sicherheitsheader, Warnrollen-Healthcheck, Audit-Logs, Backups und Health-Endpunkt sind aktiv.</div>")
-        return page(ctx, "system", "System & Branding", "Diagnose, Feature Flags und visuelle Serveranpassungen.", body, """
+        body = "<div class='grid g2'>" + "".join(ultimate.card(f"<div class=row><b>{ultimate.esc(n)}</b><span>{i} {ultimate.esc(d)}</span></div>") for i,n,d in checks) + "</div>"
+        body += ultimate.card("<h3>🛰 Live-Systemmonitor</h3><div id='pulse-monitor' class='tiny'>Systemdaten werden geladen …</div><div class='tiny' style='margin-top:8px'>Aktualisierung alle 15 Sekunden · nur für berechtigte Führungskräfte</div>")
+        body += ultimate.card(f"<h3>🎨 Branding</h3><form method='post' action='/ultimate/system/branding' class='form'><input class='input' name='name' value='{ultimate.esc((ultimate.setting('branding',{}) or {}).get('name','Pulse TeamOS'))}'><input class='input' name='accent' value='{ultimate.esc((ultimate.setting('branding',{}) or {}).get('accent','#B94732'))}'><input class='input span2' name='logo_url' value='{ultimate.esc((ultimate.setting('branding',{}) or {}).get('logo_url',''))}' placeholder='Logo URL'><button class='btn primary span2'>Branding speichern</button></form>")
+        body += ultimate.card("<h3>🔑 API-Zugriff</h3><form method='post' action='/ultimate/system/api-key' class='form'><input class='input span2' name='name' placeholder='z.B. Mobile App / externe Website' required><input type='hidden' name='scopes_sent' value='1'>" + "".join(f"<label class='tiny'><input type='checkbox' name='scopes' value='{k}' checked> {ultimate.esc(v)}</label>" for k, v in ultimate.API_SCOPES.items()) + "<select class='select span2' name='expires_days' aria-label='Gültigkeit'><option value='30'>30 Tage gültig</option><option value='90'>90 Tage gültig</option><option value='365' selected>1 Jahr gültig</option><option value='0'>unbefristet</option></select><button class='btn primary span2'>API-Key erstellen</button></form><div class='tiny' style='margin-top:8px'>Die v2-Endpunkte nutzen den Header X-Pulse-API-Key. Schlüssel werden nur einmal angezeigt.</div><div style='margin-top:8px'><a class='btn' href='/ultimate/system/api-keys'>🔑 Schlüssel verwalten</a></div>")
+        body += ultimate.card("<h3>🛡 Sicherheitsmaßnahmen</h3><div class='tiny'>Rate Limits, signierte Sessions, Sicherheitsheader, Warnrollen-Healthcheck, Audit-Logs, Backups und Health-Endpunkt sind aktiv.</div>")
+        return ultimate.page(ctx, "system", "System & Branding", "Diagnose, Feature Flags und visuelle Serveranpassungen.", body, """
 async function loadPulseMonitor() {
   const out = document.getElementById('pulse-monitor');
   if (!out) return;
