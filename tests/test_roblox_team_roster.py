@@ -184,10 +184,11 @@ class RobloxRosterStorageTests(unittest.TestCase):
         view = roster.RobloxRosterView(self.cog)
         custom_ids = [item.custom_id for item in view.children]
         self.assertIsNone(view.timeout)
-        self.assertEqual(len(custom_ids), 5)
+        self.assertEqual(len(custom_ids), 6)
         self.assertTrue(all(custom_ids))
         self.assertEqual(len(custom_ids), len(set(custom_ids)))
         self.assertIn("pulse_roblox_roster:ic_rights", custom_ids)
+        self.assertIn("pulse_roblox_roster:remove", custom_ids)
 
     def test_member_can_have_independent_entries_in_different_guilds(self):
         self.assertTrue(self.cog.create_entry(147, self.member, "Roblox_Nico", self.role))
@@ -333,8 +334,11 @@ class RobloxRosterStorageTests(unittest.TestCase):
         self.assertEqual(entry["team_role_id"], next_role.id)
         self.assertEqual(entry["team_role_name"], next_role.name)
 
-    def test_deleted_last_team_role_removes_member_entry(self):
+    def test_deleted_last_team_role_preserves_ic_rights_entry(self):
         self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        self.cog.set_ic_rights(
+            147, self.member.id, roster.IC_RIGHTS_AVAILABLE
+        )
         member = SimpleNamespace(
             id=self.member.id,
             bot=False,
@@ -356,7 +360,118 @@ class RobloxRosterStorageTests(unittest.TestCase):
         ):
             import asyncio
             asyncio.run(self.cog.on_guild_role_delete(deleted_role))
+        entry = self.cog.get_entry(147, self.member.id)
+        self.assertIsNotNone(entry)
+        self.assertIsNone(entry["team_role_id"])
+        self.assertEqual(entry["team_role_name"], "Nicht mehr im Team")
+        self.assertEqual(entry["ic_rights_status"], roster.IC_RIGHTS_AVAILABLE)
+
+    def test_member_role_loss_keeps_the_roster_entry(self):
+        import asyncio
+
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        before = SimpleNamespace(
+            roles=[self.role], display_name="DiscordName"
+        )
+        after = SimpleNamespace(
+            id=self.member.id,
+            guild=SimpleNamespace(id=147),
+            roles=[],
+            display_name="DiscordName",
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        self.cog.refresh_panel = AsyncMock()
+        with patch.object(
+            roster.RobloxTeamRosterCog,
+            "_configured_team_role_ids",
+            return_value={self.role.id},
+        ):
+            asyncio.run(self.cog.on_member_update(before, after))
+
+        entry = self.cog.get_entry(147, self.member.id)
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["team_role_name"], "Nicht mehr im Team")
+        self.assertEqual(entry["roblox_username"], "Roblox_Nico")
+
+    def test_member_leaving_discord_keeps_the_roster_entry(self):
+        import asyncio
+
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        member = SimpleNamespace(
+            id=self.member.id,
+            guild=SimpleNamespace(id=147),
+            display_name="DiscordName",
+        )
+        self.cog.refresh_panel = AsyncMock()
+        asyncio.run(self.cog.on_member_remove(member))
+
+        entry = self.cog.get_entry(147, self.member.id)
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["team_role_name"], "Server verlassen")
+
+    def test_only_exact_leadership_role_is_authorized_for_removal(self):
+        leader = SimpleNamespace(
+            roles=[SimpleNamespace(id=1561359045238067300)],
+            guild_permissions=SimpleNamespace(administrator=False),
+        )
+        administrator_without_leadership = SimpleNamespace(
+            roles=[],
+            guild_permissions=SimpleNamespace(administrator=True),
+        )
+        ordinary_member = SimpleNamespace(roles=[])
+
+        self.assertTrue(roster.RobloxTeamRosterCog.is_leadership_member(leader))
+        self.assertFalse(
+            roster.RobloxTeamRosterCog.is_leadership_member(
+                administrator_without_leadership
+            )
+        )
+        self.assertFalse(
+            roster.RobloxTeamRosterCog.is_leadership_member(ordinary_member)
+        )
+
+    def test_removal_select_rechecks_leadership_before_deleting(self):
+        import asyncio
+
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        entry = self.cog.get_entry(147, self.member.id)
+        view = roster.RobloxRosterRemovalView(self.cog, 147, [entry])
+        selector = view.children[0]
+        selector._values = [str(self.member.id)]
+
+        interaction = SimpleNamespace(
+            guild=SimpleNamespace(id=147),
+            user=SimpleNamespace(roles=[]),
+            response=SimpleNamespace(send_message=AsyncMock()),
+        )
+        asyncio.run(selector.callback(interaction))
+
+        interaction.response.send_message.assert_awaited_once()
+        self.assertIsNotNone(self.cog.get_entry(147, self.member.id))
+
+    def test_leadership_can_remove_selected_roster_entry(self):
+        import asyncio
+
+        self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
+        entry = self.cog.get_entry(147, self.member.id)
+        view = roster.RobloxRosterRemovalView(self.cog, 147, [entry])
+        selector = view.children[0]
+        selector._values = [str(self.member.id)]
+
+        interaction = SimpleNamespace(
+            guild=SimpleNamespace(id=147),
+            user=SimpleNamespace(
+                roles=[SimpleNamespace(id=1561359045238067300)]
+            ),
+            response=SimpleNamespace(defer=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        self.cog.refresh_panel = AsyncMock()
+        asyncio.run(selector.callback(interaction))
+
         self.assertIsNone(self.cog.get_entry(147, self.member.id))
+        self.cog.refresh_panel.assert_awaited_once()
+        interaction.followup.send.assert_awaited_once()
 
     def test_entry_removal_is_scoped_to_guild_and_user(self):
         self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
