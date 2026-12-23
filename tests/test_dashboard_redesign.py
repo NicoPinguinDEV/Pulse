@@ -8,7 +8,9 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / "pulse_pro.py").read_text(encoding="utf-8") + "\n" + (ROOT / "pulse_pro_styles.py").read_text(encoding="utf-8")
+from tests.source_catalog import component_source
+
+SOURCE = component_source("pulse_pro")
 SHELL_SOURCE = (ROOT / "pulse_pro_shell.py").read_text(encoding="utf-8")
 
 
@@ -117,7 +119,7 @@ class DashboardRedesignTests(unittest.TestCase):
 
     def test_legacy_and_page_specific_accents_follow_the_shared_palette(self):
         legacy = (ROOT / "pulse_design.py").read_text(encoding="utf-8")
-        ultimate = (ROOT / "pulse_ultimate.py").read_text(encoding="utf-8")
+        ultimate = component_source("pulse_ultimate")
         home = (ROOT / "pulse_home.py").read_text(encoding="utf-8")
         ticket_builder = (ROOT / "pulse_ticket_builder.py").read_text(encoding="utf-8")
         admin = (ROOT / "pulse_admin.py").read_text(encoding="utf-8")

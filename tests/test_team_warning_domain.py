@@ -167,7 +167,7 @@ class WarningDomainTests(unittest.TestCase):
         self.assertFalse(Path(ws.DATA_FILE).exists())
 
     def test_slash_commands_use_the_domain_functions(self):
-        source = Path("cogs/pulse_suite.py").read_text(encoding="utf-8")
+        source = __import__("tests.source_catalog", fromlist=["component_source"]).component_source("cogs/pulse_suite")
         self.assertIn("web.issue_team_warning(", source)
         self.assertIn("web.revoke_team_warning(", source)
         self.assertIn("dauer_tage:app_commands.Range[int,1,365]=7", source)
@@ -203,7 +203,7 @@ class RankChangeDomainTests(WarningDomainTests):
         self.assertIn("entfernt", ws.send_dm_notification.await_args.args[1])
 
     def test_slash_promote_requires_probation_and_uses_the_shared_follow_up(self):
-        source = Path("cogs/pulse_suite.py").read_text(encoding="utf-8")
+        source = __import__("tests.source_catalog", fromlist=["component_source"]).component_source("cogs/pulse_suite")
         self.assertIn("probezeit:app_commands.Choice[int]", source)
         self.assertIn("web.finish_promotion(", source)
         self.assertIn("web.finish_demotion(", source)

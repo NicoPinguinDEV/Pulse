@@ -1,36 +1,29 @@
 """Activity routes for pulse_pro."""
 
+import pulse_pro as pro
 from pulse_pro import (
-    Cookie,
     Request,
-    closing,
-    datetime,
-    discord,
-    fmt_dt,
-    initials,
-    render_pro_page,
-    sqlite3,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
 
 def register(card, cctx, e, member_role, pill, team, ws):
-    async def activity_check_page(request: Request, user_session: str=Cookie(None)):
+    async def activity_check_page(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm="can_manage_checkins")
         today=ws.now_de().date().isoformat()
         selected_date=(request.query_params.get("date") or today).strip()
-        try: selected_date=datetime.fromisoformat(selected_date).date().isoformat()
+        try: selected_date=pro.datetime.fromisoformat(selected_date).date().isoformat()
         except Exception: selected_date=today
         check=None; responded={}; snapshot=[]; legacy=False; snapshot_version=0
         try:
-            with closing(sqlite3.connect(ws.ACTIVITY_DB)) as ax, ax:
-                ax.row_factory=sqlite3.Row
+            with pro.closing(pro.sqlite3.connect(ws.ACTIVITY_DB)) as ax, ax:
+                ax.row_factory=pro.sqlite3.Row
                 check=ax.execute("SELECT * FROM checks WHERE guild_id=? AND check_date=?",(c.guild.id,selected_date)).fetchone()
                 if check:
                     snapshot_version=int(check["snapshot_version"] or 0) if "snapshot_version" in check.keys() else 0
                     responded={int(r["user_id"]):r["reacted_at"] for r in ax.execute("SELECT user_id,reacted_at FROM responses WHERE check_id=?",(check["id"],)).fetchall()}
                     try: snapshot=[dict(r) for r in ax.execute("SELECT user_id,user_name,role_name FROM check_members WHERE check_id=? ORDER BY user_name COLLATE NOCASE",(check["id"],)).fetchall()]
-                    except sqlite3.Error: snapshot=[]
+                    except pro.sqlite3.Error: snapshot=[]
         except Exception as exc:
             print(f"Activity-Check-Webauswertung: Datenbank konnte nicht gelesen werden: {type(exc).__name__}: {exc}")
             check=None
@@ -38,7 +31,7 @@ def register(card, cctx, e, member_role, pill, team, ws):
             legacy=True
             role=None
             try:
-                with closing(sqlite3.connect(ws.ACTIVITY_DB)) as ax, ax:
+                with pro.closing(pro.sqlite3.connect(ws.ACTIVITY_DB)) as ax, ax:
                     rr=ax.execute("SELECT value FROM config WHERE key='activity_role_id'").fetchone()
                     if rr and rr[0]: role=c.guild.get_role(int(rr[0]))
             except Exception: pass
@@ -46,8 +39,8 @@ def register(card, cctx, e, member_role, pill, team, ws):
             snapshot=[{"user_id":m.id,"user_name":m.display_name,"role_name":member_role(m,c.config.get("team_role_ids",[]))} for m in members]
         history=[]
         try:
-            with closing(sqlite3.connect(ws.ACTIVITY_DB)) as hx, hx:
-                hx.row_factory=sqlite3.Row
+            with pro.closing(pro.sqlite3.connect(ws.ACTIVITY_DB)) as hx, hx:
+                hx.row_factory=pro.sqlite3.Row
                 history=[dict(r) for r in hx.execute("SELECT id,check_date,created_at,message_id FROM checks WHERE guild_id=? ORDER BY check_date DESC LIMIT 60",(c.guild.id,)).fetchall()]
                 for h in history:
                     h["responses"]=int(hx.execute("SELECT COUNT(*) FROM responses WHERE check_id=?",(h["id"],)).fetchone()[0])
@@ -63,8 +56,8 @@ def register(card, cctx, e, member_role, pill, team, ws):
             kind="good" if state=="confirmed" else "warn"; icon="✓" if state=="confirmed" else "⏳"; label="Bestätigt" if state=="confirmed" else "Offen"
             out=[]
             for p in items:
-                name=p.get("user_name") or "Unbekannt"; when=(" · bestätigt um "+e(fmt_dt(p.get("reacted_at")))) if p.get("reacted_at") else " · wartet auf Bestätigung"
-                out.append(f'<div class="pulse-row"><div class="flex items-center gap-3 min-w-0"><div class="pulse-avatar">{e(initials(name))}</div><div class="pulse-row-main"><div class="pulse-row-title">{e(name)}</div><div class="pulse-row-meta">{e(p.get("role_name") or "Team")}{when}</div></div></div>{pill(icon+" "+label,kind)}</div>')
+                name=p.get("user_name") or "Unbekannt"; when=(" · bestätigt um "+e(pro.fmt_dt(p.get("reacted_at")))) if p.get("reacted_at") else " · wartet auf Bestätigung"
+                out.append(f'<div class="pulse-row"><div class="flex items-center gap-3 min-w-0"><div class="pulse-avatar">{e(pro.initials(name))}</div><div class="pulse-row-main"><div class="pulse-row-title">{e(name)}</div><div class="pulse-row-meta">{e(p.get("role_name") or "Team")}{when}</div></div></div>{pill(icon+" "+label,kind)}</div>')
             return "".join(out)
         history_options="".join(f'<option value="{e(h["check_date"])}" {"selected" if h["check_date"]==selected_date else ""}>{e(h["check_date"])} · {h["responses"]} Antworten · {h["members"]} Team-Snapshot</option>' for h in history) or f'<option value="{e(selected_date)}">{e(selected_date)}</option>'
         state_note=(pill("Snapshot pro Check gespeichert","good") if check and not legacy and snapshot else (pill("Snapshot ist leer – automatische Warns ausgesetzt","warn") if check and not legacy and snapshot_version >= 1 and not snapshot else (pill("Alter Check ohne Snapshot","warn") if legacy else pill("Kein Check für dieses Datum","warn"))))
@@ -135,13 +128,13 @@ def register(card, cctx, e, member_role, pill, team, ws):
             + setup_panel
             + f'<section class="pulse-hero"><div class="pulse-hero-grid"><div><div class="pulse-kicker">Tagesauswertung · {e(selected_date)}</div><div class="pulse-title">{done} von {total} bestätigt</div><div class="pulse-sub">Der Teilnehmer-Snapshot wird beim Erstellen des Checks gespeichert. Spätere Rollenänderungen verändern vergangene Auswertungen nicht.</div></div><div class="pulse-hero-box"><div class="label">BESTÄTIGUNGSQUOTE</div><div class="value">{pct}%</div><div class="pulse-progress mt-3" style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.15)"><span style="width:{pct}%;background:white"></span></div></div></div></section>'
             + f'<div class="flex flex-wrap items-center gap-2 mb-4"><form method="get" action="/activity-check" class="flex flex-wrap gap-2"><select name="date" class="pulse-input" style="width:auto;min-width:310px">{history_options}</select><button class="pulse-btn ghost">Check öffnen</button></form><a href="/team#activity" class="pulse-btn ghost">↩ Teamliste</a></div>'
-            + f'<div class="pulse-stat-grid"><div class="pulse-stat"><div class="icon">👥</div><div class="label">Snapshot</div><div class="value">{total}</div></div><div class="pulse-stat"><div class="icon">✅</div><div class="label">Bestätigt</div><div class="value">{done}</div></div><div class="pulse-stat"><div class="icon">⏳</div><div class="label">Offen</div><div class="value">{open_n}</div></div><div class="pulse-stat"><div class="icon">◷</div><div class="label">Erstellt</div><div class="value">{e(fmt_dt(check["created_at"]) if check else "—")}</div></div></div>'
+            + f'<div class="pulse-stat-grid"><div class="pulse-stat"><div class="icon">👥</div><div class="label">Snapshot</div><div class="value">{total}</div></div><div class="pulse-stat"><div class="icon">✅</div><div class="label">Bestätigt</div><div class="value">{done}</div></div><div class="pulse-stat"><div class="icon">⏳</div><div class="label">Offen</div><div class="value">{open_n}</div></div><div class="pulse-stat"><div class="icon">◷</div><div class="label">Erstellt</div><div class="value">{e(pro.fmt_dt(check["created_at"]) if check else "—")}</div></div></div>'
             + f'<div class="pulse-grid"><div>{card("✅ Bestätigt",person_rows(confirmed,"confirmed"),"✓")}</div><div>{card("⏳ Noch offen",person_rows(open_members,"open"),"⏳")}</div></div>'
-            + f'<section class="pulse-card mt-5"><div class="pulse-card-h"><div><div class="pulse-section-title">🗂 Check-Historie</div><div class="pulse-section-sub">Jeder Tag ist ein eigener Datensatz.</div></div></div><div class="pulse-card-b space-y-2">{"".join(f'<a href="/activity-check?date={e(h["check_date"])}" class="pulse-row"><div class="pulse-row-main"><div class="pulse-row-title">{e(h["check_date"])}</div><div class="pulse-row-meta">{e(fmt_dt(h["created_at"]))} · {h["responses"]} Antworten · {h["members"]} Snapshot-Mitglieder · Nachricht {e(h["message_id"])}</div></div>{pill("Aktuell","good") if h["check_date"]==selected_date else pill("Öffnen")}</a>' for h in history)}</div></section>'
+            + f'<section class="pulse-card mt-5"><div class="pulse-card-h"><div><div class="pulse-section-title">🗂 Check-Historie</div><div class="pulse-section-sub">Jeder Tag ist ein eigener Datensatz.</div></div></div><div class="pulse-card-b space-y-2">{"".join(f'<a href="/activity-check?date={e(h["check_date"])}" class="pulse-row"><div class="pulse-row-main"><div class="pulse-row-title">{e(h["check_date"])}</div><div class="pulse-row-meta">{e(pro.fmt_dt(h["created_at"]))} · {h["responses"]} Antworten · {h["members"]} Snapshot-Mitglieder · Nachricht {e(h["message_id"])}</div></div>{pill("Aktuell","good") if h["check_date"]==selected_date else pill("Öffnen")}</a>' for h in history)}</div></section>'
         )
-        return render_pro_page(ws,"Activity Check",c,"activity-check",body)
+        return pro.render_pro_page(ws,"Activity Check",c,"activity-check",body)
 
-    async def activity_check_setup(request: Request, user_session: str=Cookie(None)):
+    async def activity_check_setup(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm="can_manage_checkins")
         bot=getattr(request.app.state,"bot",None)
         if bot is None:
@@ -156,7 +149,7 @@ def register(card, cctx, e, member_role, pill, team, ws):
                 return ws.back("/activity-check","Die ausgewählte Rolle ist ungültig.",False)
 
             channel=c.guild.get_channel(int(channel_raw))
-            if channel is None or not isinstance(channel,discord.TextChannel) or channel.guild.id != c.guild.id:
+            if channel is None or not isinstance(channel,pro.discord.TextChannel) or channel.guild.id != c.guild.id:
                 return ws.back("/activity-check","Der ausgewählte Kanal wurde auf diesem Discord-Server nicht gefunden.",False)
             role=None
             if int(role_raw)>0:
@@ -182,8 +175,8 @@ def register(card, cctx, e, member_role, pill, team, ws):
             activity_module.set_config("activity_role_id",role.id if role else 0)
 
             today=ws.now_de().date().isoformat()
-            with closing(sqlite3.connect(ws.ACTIVITY_DB,timeout=5.0)) as ax, ax:
-                ax.row_factory=sqlite3.Row
+            with pro.closing(pro.sqlite3.connect(ws.ACTIVITY_DB,timeout=5.0)) as ax, ax:
+                ax.row_factory=pro.sqlite3.Row
                 existing=ax.execute(
                     "SELECT id,snapshot_version FROM checks WHERE guild_id=? AND check_date=?",
                     (c.guild.id,today),
@@ -208,8 +201,8 @@ def register(card, cctx, e, member_role, pill, team, ws):
             except Exception as exc:
                 return ws.back("/activity-check",f"Activity Check konnte nicht erstellt werden: {type(exc).__name__}: {exc}",False)
 
-            with closing(sqlite3.connect(ws.ACTIVITY_DB,timeout=5.0)) as ax, ax:
-                ax.row_factory=sqlite3.Row
+            with pro.closing(pro.sqlite3.connect(ws.ACTIVITY_DB,timeout=5.0)) as ax, ax:
+                ax.row_factory=pro.sqlite3.Row
                 saved=ax.execute(
                     "SELECT id,snapshot_version,message_id FROM checks WHERE guild_id=? AND check_date=?",
                     (c.guild.id,today),

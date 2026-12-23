@@ -148,7 +148,7 @@ class DuplicateHintIntegrationContractTests(unittest.TestCase):
         self.assertIn("{duplicate_notice}", source)
 
     def test_suite_application_pages_require_recruiting_permission_before_matching(self):
-        source = (ROOT / "cogs/pulse_suite.py").read_text(encoding="utf-8")
+        source = __import__("tests.source_catalog", fromlist=["component_source"]).component_source("cogs/pulse_suite")
         tree = ast.parse(source)
         functions = {
             node.name: ast.get_source_segment(source, node) or ""

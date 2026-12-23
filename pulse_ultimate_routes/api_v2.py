@@ -1,42 +1,8 @@
 """Api V2 routes for pulse_ultimate."""
 
+import pulse_ultimate as ultimate
 from pulse_ultimate import (
-    API_EXPIRY_CHOICES,
-    API_SCOPES,
-    Cookie,
-    Form,
-    HTMLResponse,
-    HTTPException,
-    JSONResponse,
-    Path,
-    RAM_CRITICAL_MB,
-    RAM_EMERGENCY_MB,
-    RAM_RECOVERY_MB,
-    RAM_WARN_MB,
     Request,
-    audit,
-    case_rows,
-    container_memory_mb,
-    ctx_auth,
-    cx,
-    db,
-    esc,
-    hashlib,
-    iso,
-    member_stats,
-    memory_guard_level,
-    os,
-    process_peak_rss_mb,
-    process_rss_mb,
-    ram_trend_snapshot,
-    require_api_key,
-    secrets,
-    stats_context,
-    team_members,
-    time,
-    timedelta,
-    uid,
-    utcnow,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
@@ -45,49 +11,49 @@ def register(app):
     @app.post("/ultimate/system/api-key")
     async def ultimate_api_key_create(
         request: Request,
-        name: str = Form(...),
-        user_session: str = Cookie(None),
+        name: str = ultimate.Form(...),
+        user_session: str = ultimate.Cookie(None),
     ):
-        ctx = ctx_auth(request, user_session, manager=True)
+        ctx = ultimate.ctx_auth(request, user_session, manager=True)
         # Externe Schlüssel überdauern Teamaustritte (Sessions nicht) – deshalb nur Administratoren.
         if not ctx.perms.get("is_admin"):
-            raise HTTPException(status_code=403, detail="API-Keys dürfen nur Administratoren erstellen.")
+            raise ultimate.HTTPException(status_code=403, detail="API-Keys dürfen nur Administratoren erstellen.")
         form = await request.form()
-        scopes = [x for x in form.getlist("scopes") if x in API_SCOPES] if "scopes_sent" in form else list(API_SCOPES)
+        scopes = [x for x in form.getlist("scopes") if x in ultimate.API_SCOPES] if "scopes_sent" in form else list(ultimate.API_SCOPES)
         if not scopes:
-            return HTMLResponse("<p>Bitte mindestens einen Bereich wählen. <a href='/ultimate/system'>Zurück</a></p>", status_code=400)
-        days = API_EXPIRY_CHOICES.get(str(form.get("expires_days") or "365"), 365)
-        expires = iso(utcnow() + timedelta(days=days)) if days else None
-        raw = "pulse_" + secrets.token_urlsafe(32)
-        token_hash = hashlib.sha256(raw.encode()).hexdigest()
-        with cx() as c:
+            return ultimate.HTMLResponse("<p>Bitte mindestens einen Bereich wählen. <a href='/ultimate/system'>Zurück</a></p>", status_code=400)
+        days = ultimate.API_EXPIRY_CHOICES.get(str(form.get("expires_days") or "365"), 365)
+        expires = ultimate.iso(ultimate.utcnow() + ultimate.timedelta(days=days)) if days else None
+        raw = "pulse_" + ultimate.secrets.token_urlsafe(32)
+        token_hash = ultimate.hashlib.sha256(raw.encode()).hexdigest()
+        with ultimate.cx() as c:
             c.execute(
                 "INSERT INTO ultimate_api_keys(id,name,token_hash,created_by_id,created_at,revoked_at,scopes,expires_at)"
                 " VALUES(?,?,?,?,?,?,?,?)",
-                (uid("key"), name.strip()[:100], token_hash, str(ctx.user["id"]), iso(), None, ",".join(scopes), expires),
+                (ultimate.uid("key"), name.strip()[:100], token_hash, str(ctx.user["id"]), ultimate.iso(), None, ",".join(scopes), expires),
             )
-        audit(ctx, "API-Key erstellt", f"{name.strip()[:100]} · {','.join(scopes)} · " + (f"bis {expires[:10]}" if expires else "unbefristet"))
+        ultimate.audit(ctx, "API-Key erstellt", f"{name.strip()[:100]} · {','.join(scopes)} · " + (f"bis {expires[:10]}" if expires else "unbefristet"))
         # Token is returned exactly once.
-        return HTMLResponse(
+        return ultimate.HTMLResponse(
             f"<html><body style='font-family:system-ui;padding:30px;background:#070b12;color:#fff'>"  # design-lint: standalone (einmalige API-Key-Seite ohne Dashboard-Shell)
             f"<h2>API-Key erstellt</h2><p>Speichere diesen Schlüssel jetzt sicher:</p>"
-            f"<code style='display:block;padding:15px;background:#111b2a;border-radius:10px'>{esc(raw)}</code>"  # design-lint: standalone (einmalige API-Key-Seite ohne Dashboard-Shell)
+            f"<code style='display:block;padding:15px;background:#111b2a;border-radius:10px'>{ultimate.esc(raw)}</code>"  # design-lint: standalone (einmalige API-Key-Seite ohne Dashboard-Shell)
             f"<p>Der Token wird danach nicht erneut angezeigt.</p><a href='/ultimate/system'>Zurück</a></body></html>"
         )
 
     @app.get("/ultimate/api/v2/overview")
     async def ultimate_api_v2_overview(request: Request):
-        require_api_key(request, "overview")  # U-14
+        ultimate.require_api_key(request, "overview")  # U-14
         import webserver
         guild = getattr(request.app.state, "bot", None).get_guild(webserver.GUILD_ID) if getattr(request.app.state, "bot", None) else None
         if not guild:
-            raise HTTPException(503, "Discord nicht bereit.")
-        members = team_members(guild)
-        cases = case_rows(500)
-        with cx() as c:
+            raise ultimate.HTTPException(503, "Discord nicht bereit.")
+        members = ultimate.team_members(guild)
+        cases = ultimate.case_rows(500)
+        with ultimate.cx() as c:
             feedback = c.execute("SELECT COUNT(*) FROM ultimate_feedback WHERE status IN ('new','reviewing')").fetchone()[0]
             polls = c.execute("SELECT COUNT(*) FROM ultimate_polls WHERE active=1").fetchone()[0]
-        return JSONResponse({
+        return ultimate.JSONResponse({
             "version": getattr(webserver, "PULSE_VERSION", "unknown"),
             "team_total": len(members),
             "online": sum(str(m.status) in {"online","idle","dnd"} for m in members),
@@ -99,37 +65,37 @@ def register(app):
 
     @app.get("/ultimate/api/v2/team")
     async def ultimate_api_v2_team(request: Request):
-        require_api_key(request, "team")  # U-14
+        ultimate.require_api_key(request, "team")  # U-14
         import webserver
         bot = getattr(request.app.state, "bot", None)
         guild = bot.get_guild(webserver.GUILD_ID) if bot else None
         if not guild:
-            raise HTTPException(503, "Discord nicht bereit.")
+            raise ultimate.HTTPException(503, "Discord nicht bereit.")
         rows = []
-        shared = stats_context()
-        for m in team_members(guild):
-            s = member_stats(m, shared)
+        shared = ultimate.stats_context()
+        for m in ultimate.team_members(guild):
+            s = ultimate.member_stats(m, shared)
             rows.append({
                 "id": m.id, "name": m.display_name, "status": str(m.status),
                 "score": s["score"], "weekly_hours": round(s["weekly_seconds"]/3600, 2),
                 "warnings": s["warnings"], "activity_pct": s["activity_pct"],
             })
-        return JSONResponse({"ok": True, "members": rows})
+        return ultimate.JSONResponse({"ok": True, "members": rows})
 
     @app.get("/ultimate/metrics")
-    async def ultimate_metrics(request: Request, user_session: str = Cookie(None)):
-        ctx = ctx_auth(request, user_session, perm="can_view_analytics")
-        members = team_members(ctx.guild)
+    async def ultimate_metrics(request: Request, user_session: str = ultimate.Cookie(None)):
+        ctx = ultimate.ctx_auth(request, user_session, perm="can_view_analytics")
+        members = ultimate.team_members(ctx.guild)
         data = []
-        shared = stats_context()
+        shared = ultimate.stats_context()
         for m in members:
-            s = member_stats(m, shared)
+            s = ultimate.member_stats(m, shared)
             data.append({"id":m.id,"name":m.display_name,"score":s["score"],"weekly_hours":round(s["weekly_seconds"]/3600,2),"tickets":s["closed_tickets"],"warnings":(s["warnings"] if __import__("webserver").can_see_warnings(ctx.perms,ctx.user.get("id"),m.id) else None)})
-        return JSONResponse({"generated_at":iso(),"members":data})
+        return ultimate.JSONResponse({"generated_at":ultimate.iso(),"members":data})
 
     @app.get("/ultimate/api/monitor")
-    async def ultimate_api_monitor(request: Request, user_session: str = Cookie(None)):
-        ctx = ctx_auth(request, user_session, manager=True)
+    async def ultimate_api_monitor(request: Request, user_session: str = ultimate.Cookie(None)):
+        ctx = ultimate.ctx_auth(request, user_session, manager=True)
         import platform
         import shutil
         import webserver
@@ -141,14 +107,14 @@ def register(app):
         enabled_automations = 0
         automation_failures_24h = 0
         try:
-            with cx() as c:
+            with ultimate.cx() as c:
                 c.execute("SELECT 1").fetchone()
             ultimate_db_ok = True
-            with cx() as c:
+            with ultimate.cx() as c:
                 enabled_automations = int(c.execute(
                     "SELECT COUNT(*) FROM ultimate_automations WHERE enabled=1"
                 ).fetchone()[0])
-                cutoff = iso(utcnow() - timedelta(hours=24))
+                cutoff = ultimate.iso(ultimate.utcnow() - ultimate.timedelta(hours=24))
                 automation_failures_24h = int(c.execute(
                     "SELECT COUNT(*) FROM ultimate_automation_runs WHERE status='error' AND started_at>=?",
                     (cutoff,),
@@ -156,17 +122,17 @@ def register(app):
         except Exception:
             ultimate_db_ok = False
         try:
-            with db.connect() as c:
+            with ultimate.db.connect() as c:
                 c.execute("SELECT 1").fetchone()
             pulse_db_ok = True
         except Exception:
             pulse_db_ok = False
 
-        backup_dir = Path(webserver.BACKUP_DIR)
+        backup_dir = ultimate.Path(webserver.BACKUP_DIR)
         backup_files = []
         try:
             backup_files = sorted(
-                (name for name in os.listdir(backup_dir)
+                (name for name in ultimate.os.listdir(backup_dir)
                  if webserver.BACKUP_NAME_RE.fullmatch(name)),
                 key=lambda name: (backup_dir / name).stat().st_mtime,
                 reverse=True,
@@ -193,7 +159,7 @@ def register(app):
             "queue_max": int(getattr(mod, "max_queue_size", 0)) if mod else 0,
             "queue_drops": int(getattr(mod, "_queue_drops", 0)) if mod else 0,
             "paused_queue_drops": int(getattr(mod, "_paused_queue_drops", 0)) if mod else 0,
-            "paused_seconds": max(0, int(getattr(mod, "_paused_until", 0) - time.monotonic())) if mod else 0,
+            "paused_seconds": max(0, int(getattr(mod, "_paused_until", 0) - ultimate.time.monotonic())) if mod else 0,
             "rate_limit_failures": int(getattr(mod, "_rate_limit_failures", 0)) if mod else 0,
             "review_channel_ready": bool(guild and mod and guild.get_channel(getattr(mod, "review_channel_id", 0))),
         }
@@ -202,25 +168,25 @@ def register(app):
             "enabled": bool(support and getattr(support, "enabled", False) and getattr(support, "api_key", "")),
             "history_count": len(getattr(support, "_history", {})) if support else 0,
             "tracked_users": len(getattr(support, "_user_last_request", {})) if support else 0,
-            "paused_seconds": max(0, int(getattr(support, "_api_paused_until", 0) - time.monotonic())) if support else 0,
+            "paused_seconds": max(0, int(getattr(support, "_api_paused_until", 0) - ultimate.time.monotonic())) if support else 0,
         }
         discord_ready = bool(bot and bot.is_ready() and guild)
-        return JSONResponse({
+        return ultimate.JSONResponse({
             "ok": discord_ready and ultimate_db_ok and pulse_db_ok and disk_used_percent < 95,
-            "timestamp": iso(),
+            "timestamp": ultimate.iso(),
             "version": getattr(webserver, "PULSE_VERSION", "unknown"),
             "python": platform.python_version(),
-            "process_rss_mb": process_rss_mb(),
-            "container_memory_mb": container_memory_mb(),
-            "process_peak_rss_mb": process_peak_rss_mb(),
+            "process_rss_mb": ultimate.process_rss_mb(),
+            "container_memory_mb": ultimate.container_memory_mb(),
+            "process_peak_rss_mb": ultimate.process_peak_rss_mb(),
             "ram_guard": {
-                "level": memory_guard_level(container_memory_mb()),
-                "warn_mb": RAM_WARN_MB,
-                "critical_mb": RAM_CRITICAL_MB,
-                "emergency_mb": RAM_EMERGENCY_MB,
-                "recovery_mb": RAM_RECOVERY_MB,
+                "level": ultimate.memory_guard_level(ultimate.container_memory_mb()),
+                "warn_mb": ultimate.RAM_WARN_MB,
+                "critical_mb": ultimate.RAM_CRITICAL_MB,
+                "emergency_mb": ultimate.RAM_EMERGENCY_MB,
+                "recovery_mb": ultimate.RAM_RECOVERY_MB,
             },
-            "ram_trend": ram_trend_snapshot(),
+            "ram_trend": ultimate.ram_trend_snapshot(),
             "discord_cached_messages": len(getattr(bot, "cached_messages", ())) if bot else 0,
             "discord_message_cache_limit": getattr(bot, "pulse_message_cache_limit", None) if bot else None,
             "discord_ready": discord_ready,

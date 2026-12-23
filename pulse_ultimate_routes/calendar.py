@@ -1,36 +1,20 @@
 """Calendar routes for pulse_ultimate."""
 
+import pulse_ultimate as ultimate
 from pulse_ultimate import (
-    CalendarRsvpError,
-    Cookie,
-    Form,
-    HTMLResponse,
-    HTTPException,
-    RSVP_EVENT_KINDS,
-    RedirectResponse,
     Request,
-    audit,
-    card,
-    ctx_auth,
-    cx,
-    datetime,
-    esc,
-    iso,
-    page,
-    set_calendar_rsvp,
-    uid,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
 
 def register(app):
-    @app.get("/ultimate/calendar", response_class=HTMLResponse)
-    async def ultimate_calendar(request: Request, user_session: str = Cookie(None)):
-        ctx = ctx_auth(request, user_session)
-        with cx() as c:
+    @app.get("/ultimate/calendar", response_class=ultimate.HTMLResponse)
+    async def ultimate_calendar(request: Request, user_session: str = ultimate.Cookie(None)):
+        ctx = ultimate.ctx_auth(request, user_session)
+        with ultimate.cx() as c:
             rows = [dict(r) for r in c.execute(
                 "SELECT * FROM ultimate_calendar WHERE start_at>=? ORDER BY start_at LIMIT 100",
-                (iso(),),
+                (ultimate.iso(),),
             ).fetchall()]
             event_ids = [str(row["id"]) for row in rows]
             rsvps = []
@@ -49,13 +33,13 @@ def register(app):
         for event in rows:
             event_id = str(event["id"])
             event_kind = str(event.get("kind") or "").strip().casefold()
-            attendance_enabled = event_kind in RSVP_EVENT_KINDS
+            attendance_enabled = event_kind in ultimate.RSVP_EVENT_KINDS
             attendees = by_event.get(event_id, []) if attendance_enabled else []
             going = [entry for entry in attendees if entry["response"] == "going"]
             declined = [entry for entry in attendees if entry["response"] == "declined"]
             current = next((entry["response"] for entry in attendees if str(entry["user_id"]) == str(ctx.user["id"])), "")
             attendee_rows = "".join(
-                f"<div class='row'><span>{esc(entry['display_name'])}</span>"
+                f"<div class='row'><span>{ultimate.esc(entry['display_name'])}</span>"
                 f"<span class='pill'>{'✅ Dabei' if entry['response'] == 'going' else '❌ Abgesagt'}</span></div>"
                 for entry in attendees
             )
@@ -71,21 +55,21 @@ def register(app):
                     f"<b>Teilnehmerliste</b><span class='pill'>✅ {len(going)} Zusagen · ❌ {len(declined)} Absagen</span></div>"
                     f"{attendee_rows or '<div class=tiny>Noch keine Rückmeldungen.</div>'}"
                     f"<div class='row' style='margin-top:8px'>{choice}</div>"
-                    f"<form method='post' action='/ultimate/calendar/{esc(event_id)}/rsvp' class='flex flex-wrap gap-2'>"
+                    f"<form method='post' action='/ultimate/calendar/{ultimate.esc(event_id)}/rsvp' class='flex flex-wrap gap-2'>"
                     f"<button class='btn primary' name='response' value='going' type='submit'>✅ Zusagen</button>"
                     f"<button class='btn' name='response' value='declined' type='submit'>❌ Absagen</button>"
                     f"<button class='btn' name='response' value='remove' type='submit'>Rückmeldung löschen</button></form></div>"
                 )
             delete_form = (
-                f"<form method='post' action='/ultimate/calendar/{esc(event_id)}/delete' style='margin:0'>"
+                f"<form method='post' action='/ultimate/calendar/{ultimate.esc(event_id)}/delete' style='margin:0'>"
                 "<button class='btn' type='submit'>Löschen</button></form>"
                 if ctx.perms.get("can_promote") or ctx.perms.get("is_admin") else ""
             )
-            items.append(card(
-                f"<div class=row><div><b>{esc(event['title'])}</b>"
-                f"<div class=tiny>{esc(event['kind'])} · {esc(event['start_at'])}</div></div>{delete_form}</div>"
-                f"<div class=tiny>{esc(event['description'])}</div>"
-                f"<div class=tiny>{esc(event.get('location') or '')}</div>{attendance}"
+            items.append(ultimate.card(
+                f"<div class=row><div><b>{ultimate.esc(event['title'])}</b>"
+                f"<div class=tiny>{ultimate.esc(event['kind'])} · {ultimate.esc(event['start_at'])}</div></div>{delete_form}</div>"
+                f"<div class=tiny>{ultimate.esc(event['description'])}</div>"
+                f"<div class=tiny>{ultimate.esc(event.get('location') or '')}</div>{attendance}"
             ))
 
         body = f"""<div class="card"><h3>🗓 Termin erstellen</h3><form class="form" method="post" action="/ultimate/calendar/create">
@@ -96,62 +80,62 @@ def register(app):
           <textarea class="ta span2" name="description" placeholder="Beschreibung"></textarea>
           <button class="btn primary span2">Termin speichern</button></form>
           <div class="tiny">Wer zusagt, erhält innerhalb der letzten 24 Stunden vor dem Termin eine persönliche Pulse-Erinnerung. Optionale Direktnachrichten folgen den persönlichen Benachrichtigungs- und Ruhezeiteinstellungen.</div></div>
-          <div class="grid g2" style="margin-top:13px">{''.join(items) or card("<div class=tiny>Keine kommenden Termine.</div>")}</div>"""
-        return page(ctx, "calendar", "Team-Kalender", "Meetings, Schulungen, Events, Fristen und Übergaben.", body)
+          <div class="grid g2" style="margin-top:13px">{''.join(items) or ultimate.card("<div class=tiny>Keine kommenden Termine.</div>")}</div>"""
+        return ultimate.page(ctx, "calendar", "Team-Kalender", "Meetings, Schulungen, Events, Fristen und Übergaben.", body)
 
     @app.post("/ultimate/calendar/{event_id}/rsvp")
     async def ultimate_calendar_rsvp(
-        request: Request, event_id: str, response: str = Form(...),
-        user_session: str = Cookie(None),
+        request: Request, event_id: str, response: str = ultimate.Form(...),
+        user_session: str = ultimate.Cookie(None),
     ):
-        ctx = ctx_auth(request, user_session)
+        ctx = ultimate.ctx_auth(request, user_session)
         response = str(response or "").strip().casefold()
         display_name = str(ctx.user.get("global_name") or ctx.user.get("username") or "Teammitglied")
         try:
-            event = set_calendar_rsvp(event_id, ctx.user["id"], display_name, response)
-        except CalendarRsvpError as exc:
-            raise HTTPException(exc.status, exc.message)
+            event = ultimate.set_calendar_rsvp(event_id, ctx.user["id"], display_name, response)
+        except ultimate.CalendarRsvpError as exc:
+            raise ultimate.HTTPException(exc.status, exc.message)
         label = {"going": "zugesagt", "declined": "abgesagt", "remove": "zurückgezogen"}[response]
-        audit(ctx, "Kalenderteilnahme geändert", event_id, str(event["title"]), label)
-        return RedirectResponse("/ultimate/calendar", status_code=303)
+        ultimate.audit(ctx, "Kalenderteilnahme geändert", event_id, str(event["title"]), label)
+        return ultimate.RedirectResponse("/ultimate/calendar", status_code=303)
 
     @app.post("/ultimate/calendar/create")
     async def ultimate_calendar_create(
-        request: Request, title: str = Form(...), kind: str = Form("event"),
-        start_at: str = Form(...), end_at: str = Form(""),
-        location: str = Form(""), description: str = Form(""),
-        user_session: str = Cookie(None),
+        request: Request, title: str = ultimate.Form(...), kind: str = ultimate.Form("event"),
+        start_at: str = ultimate.Form(...), end_at: str = ultimate.Form(""),
+        location: str = ultimate.Form(""), description: str = ultimate.Form(""),
+        user_session: str = ultimate.Cookie(None),
     ):
-        ctx = ctx_auth(request, user_session, manager=True)
+        ctx = ultimate.ctx_auth(request, user_session, manager=True)
         try:
-            datetime.fromisoformat(start_at.replace("Z", "+00:00"))
+            ultimate.datetime.fromisoformat(start_at.replace("Z", "+00:00"))
         except ValueError:
-            raise HTTPException(400, "Ungültiges Startdatum.")
+            raise ultimate.HTTPException(400, "Ungültiges Startdatum.")
         kind = str(kind or "event").strip()[:40]
-        with cx() as c:
+        with ultimate.cx() as c:
             c.execute(
                 "INSERT INTO ultimate_calendar VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                (uid("cal"), title.strip()[:160], kind, start_at.strip()[:80],
+                (ultimate.uid("cal"), title.strip()[:160], kind, start_at.strip()[:80],
                  end_at.strip()[:80] or None, description[:2000], location[:300],
                  None, str(ctx.user["id"]),
-                 ctx.user.get("global_name") or ctx.user.get("username") or "Team", iso()),
+                 ctx.user.get("global_name") or ctx.user.get("username") or "Team", ultimate.iso()),
             )
-        audit(ctx, "Kalendertermin erstellt", "", title.strip(), start_at)
-        return RedirectResponse("/ultimate/calendar", status_code=303)
+        ultimate.audit(ctx, "Kalendertermin erstellt", "", title.strip(), start_at)
+        return ultimate.RedirectResponse("/ultimate/calendar", status_code=303)
 
     @app.get("/ultimate/calendar/{event_id}/delete")
-    async def ultimate_calendar_delete_link(request: Request, event_id: str, user_session: str = Cookie(None)):
+    async def ultimate_calendar_delete_link(request: Request, event_id: str, user_session: str = ultimate.Cookie(None)):
         # Old bookmarks/links must not delete anything: deleting via GET is CSRF-prone.
-        ctx_auth(request, user_session, manager=True)
-        return RedirectResponse("/ultimate/calendar", status_code=303)
+        ultimate.ctx_auth(request, user_session, manager=True)
+        return ultimate.RedirectResponse("/ultimate/calendar", status_code=303)
 
     @app.post("/ultimate/calendar/{event_id}/delete")
-    async def ultimate_calendar_delete(request: Request, event_id: str, user_session: str = Cookie(None)):
-        ctx = ctx_auth(request, user_session, manager=True)
-        with cx() as c:
+    async def ultimate_calendar_delete(request: Request, event_id: str, user_session: str = ultimate.Cookie(None)):
+        ctx = ultimate.ctx_auth(request, user_session, manager=True)
+        with ultimate.cx() as c:
             c.execute("DELETE FROM ultimate_calendar_rsvps WHERE event_id=?", (event_id,))
             c.execute("DELETE FROM ultimate_calendar WHERE id=?", (event_id,))
-        audit(ctx, "Kalendertermin gelöscht", event_id, "", "")
-        return RedirectResponse("/ultimate/calendar", status_code=303)
+        ultimate.audit(ctx, "Kalendertermin gelöscht", event_id, "", "")
+        return ultimate.RedirectResponse("/ultimate/calendar", status_code=303)
 
     preserve_endpoint_names((ultimate_calendar, ultimate_calendar_rsvp, ultimate_calendar_create, ultimate_calendar_delete_link, ultimate_calendar_delete,), "pulse_ultimate")

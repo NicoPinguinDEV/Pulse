@@ -1,31 +1,26 @@
 """Promotions routes for pulse_pro."""
 
+import pulse_pro as pro
 from pulse_pro import (
-    Cookie,
-    Form,
-    HTTPException,
     Request,
-    db,
-    discord,
     fmt_dt,
     initials,
-    render_pro_page,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
 
 def register(card, cctx, e, pill, team, ws):
-    async def promotions_page(request: Request, user_session: str=Cookie(None)):
+    async def promotions_page(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None); manager=c.perms.get('can_manage_promotions') or c.perms.get('can_promote') or c.perms.get('is_admin')
-        if not manager: raise HTTPException(403,'Dafür fehlt dir die Berechtigung.')
-        ids=c.config.get('team_role_ids',[]); roles=[r for r in c.guild.roles if r.id in ids and not r.managed]; members=team(c.guild,ids); pending=db.promotion_requests('pending',100)
+        if not manager: raise pro.HTTPException(403,'Dafür fehlt dir die Berechtigung.')
+        ids=c.config.get('team_role_ids',[]); roles=[r for r in c.guild.roles if r.id in ids and not r.managed]; members=team(c.guild,ids); pending=pro.db.promotion_requests('pending',100)
         role_opts=''.join(f'<option value="{r.id}">{e(r.name)}</option>' for r in sorted(roles,key=lambda r:r.position))
         member_opts=''.join(f'<option value="{m.id}">{e(m.display_name)}</option>' for m in members)
         rows=''.join(f'<article class="pulse-row"><div class="pulse-avatar">{e(initials(x["target_user_name"]))}</div><div class="pulse-row-main"><div class="pulse-row-title">{e(x["target_user_name"])} → <span class="text-indigo-500">{e(x["requested_role"])}</span></div><div class="pulse-row-meta">von {e(x["created_by_name"])} · {e(fmt_dt(x["created_at"]))}</div><div class="text-[11px] text-slate-500 mt-2 whitespace-pre-wrap">{e(x["reason"])}</div></div><div class="flex gap-2"><form action="/promotions/decide" method="post"><input type="hidden" name="promotion_id" value="{e(x["id"])}"><input type="hidden" name="status" value="approved"><button class="pulse-btn good">✓ Freigeben</button></form><form action="/promotions/decide" method="post"><input type="hidden" name="promotion_id" value="{e(x["id"])}"><input type="hidden" name="status" value="rejected"><button class="pulse-btn bad">✕ Ablehnen</button></form></div></article>' for x in pending)
         form_html=f'<form action="/promotions/create" method="post" class="space-y-3"><select name="target_user_id" required class="pulse-input"><option value="">Mitglied auswählen…</option>{member_opts}</select><select name="requested_role_id" required class="pulse-input"><option value="">Neue Rolle auswählen…</option>{role_opts}</select><input name="reason" required maxlength="2000" class="pulse-input" placeholder="Begründung"><button class="pulse-btn primary w-full">✓ Antrag erstellen</button></form>'
         empty_prom='<div class="pulse-empty">Keine offenen Beförderungsanträge.</div>'
         body=f'<div class="pulse-topbar"><div><div class="pulse-section-title">✓ Beförderungsverwaltung</div><div class="pulse-section-sub">Anträge nachvollziehbar anlegen, prüfen und auditieren.</div></div>{pill(str(len(pending))+" offen","warn")}</div><div class="pulse-grid"><div>{card("Offene Anträge",rows or empty_prom,"✓")}</div><div>{card("Antrag erstellen",form_html,"✓")}</div></div>'
-        return render_pro_page(ws,'Beförderungen',c,'approvals',body)
+        return pro.render_pro_page(ws,'Beförderungen',c,'approvals',body)
 
 
     def _promotion_role_problem(c, role, target) -> str:
@@ -52,9 +47,9 @@ def register(card, cctx, e, pill, team, ws):
 
     _promotion_decisions_running: set = set()
 
-    async def create_promotion(request: Request, target_user_id: int=Form(...), requested_role_id: int=Form(...), reason: str=Form(...), user_session: str=Cookie(None)):
+    async def create_promotion(request: Request, target_user_id: int=pro.Form(...), requested_role_id: int=pro.Form(...), reason: str=pro.Form(...), user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None); manager=c.perms.get('can_manage_promotions') or c.perms.get('can_promote') or c.perms.get('is_admin')
-        if not manager: raise HTTPException(403,'Dafür fehlt dir die Berechtigung.')
+        if not manager: raise pro.HTTPException(403,'Dafür fehlt dir die Berechtigung.')
         target=c.guild.get_member(target_user_id); role=c.guild.get_role(requested_role_id)
         if not target or not role: return ws.back('/approvals','Mitglied oder Zielrolle nicht gefunden.',False)
         if target.bot: return ws.back('/approvals','Bots können nicht befördert werden.',False)
@@ -64,16 +59,16 @@ def register(card, cctx, e, pill, team, ws):
         if problem: return ws.back('/approvals',problem,False)
         current=[r for r in target.roles if r.id in c.config.get('team_role_ids',[])]
         current_role=max(current,key=lambda r:r.position) if current else None
-        pid=db.create_promotion_request(target.id,target.display_name,current_role.name if current_role else '',role.name,reason.strip(),c.user['id'],c.user.get('global_name') or 'Team',role.id,current_role.id if current_role else None)
-        db.record_event('promotion_created','promotion',pid,c.user['id'],c.user.get('global_name') or 'Team',{'target':target.id,'role':role.id})
-        db.notify(target.id,'✓ Beförderungsantrag gestellt',f'{c.user.get("global_name")}: {current_role.name if current_role else "Team"} → {role.name}','info','/approvals',f'promotion:{pid}',86400)
+        pid=pro.db.create_promotion_request(target.id,target.display_name,current_role.name if current_role else '',role.name,reason.strip(),c.user['id'],c.user.get('global_name') or 'Team',role.id,current_role.id if current_role else None)
+        pro.db.record_event('promotion_created','promotion',pid,c.user['id'],c.user.get('global_name') or 'Team',{'target':target.id,'role':role.id})
+        pro.db.notify(target.id,'✓ Beförderungsantrag gestellt',f'{c.user.get("global_name")}: {current_role.name if current_role else "Team"} → {role.name}','info','/approvals',f'promotion:{pid}',86400)
         ws.log_audit(c.user.get('global_name'),c.user['id'],'Beförderungsantrag',f'{target.display_name} → {role.name}')
         return ws.back('/approvals','Beförderungsantrag erstellt.')
 
-    async def decide_promotion(request: Request, promotion_id: str=Form(...), status: str=Form(...), user_session: str=Cookie(None)):
+    async def decide_promotion(request: Request, promotion_id: str=pro.Form(...), status: str=pro.Form(...), user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None); manager=c.perms.get('can_manage_promotions') or c.perms.get('can_promote') or c.perms.get('is_admin')
-        if not manager: raise HTTPException(403,'Dafür fehlt dir die Berechtigung.')
-        req=next((x for x in db.promotion_requests('pending',200) if x['id']==promotion_id),None)
+        if not manager: raise pro.HTTPException(403,'Dafür fehlt dir die Berechtigung.')
+        req=next((x for x in pro.db.promotion_requests('pending',200) if x['id']==promotion_id),None)
         if not req: return ws.back('/approvals','Antrag nicht mehr offen.',False)
         if status not in ('approved','rejected'): return ws.back('/approvals','Ungültige Entscheidung.',False)
         if status=='approved' and str(req.get('created_by_id'))==str(c.user['id']) and not c.perms.get('is_admin'):
@@ -106,26 +101,26 @@ def register(card, cctx, e, pill, team, ws):
                 if remove: await target.remove_roles(*remove,reason=f'Pulse Beförderung von {c.user.get("global_name")}')
                 await target.add_roles(role,reason=f'Pulse Beförderung von {c.user.get("global_name")}')
                 msg=f'{req["target_user_name"]} wurde zu {role.name} befördert.'
-            except discord.Forbidden:
+            except pro.discord.Forbidden:
                 return ws.back('/approvals','Discord hat das Rollenupdate verweigert.',False)
-            except discord.HTTPException as exc:
+            except pro.discord.HTTPException as exc:
                 return ws.back('/approvals',f'Rollenupdate fehlgeschlagen (HTTP {exc.status}) – bitte erneut versuchen.',False)
         else: msg=f'{req["target_user_name"]}: Antrag abgelehnt.'
-        if not db.decide_promotion_request(promotion_id,status,c.user['id'],c.user.get('global_name') or 'Team'):
+        if not pro.db.decide_promotion_request(promotion_id,status,c.user['id'],c.user.get('global_name') or 'Team'):
             return ws.back('/approvals','Antrag wurde bereits entschieden.',False)
-        db.record_event('promotion_decided','promotion',promotion_id,c.user['id'],c.user.get('global_name') or 'Team',{'status':status})
-        target_id=req['target_user_id']; db.notify(target_id,'✓ Beförderungsantrag entschieden',msg,'success' if status=='approved' else 'warning','/team',f'promotion-decision:{promotion_id}',86400)
+        pro.db.record_event('promotion_decided','promotion',promotion_id,c.user['id'],c.user.get('global_name') or 'Team',{'status':status})
+        target_id=req['target_user_id']; pro.db.notify(target_id,'✓ Beförderungsantrag entschieden',msg,'success' if status=='approved' else 'warning','/team',f'promotion-decision:{promotion_id}',86400)
         ws.log_audit(c.user.get('global_name'),c.user['id'],'Beförderung Entscheiden',msg)
         return ws.back('/approvals',msg)
 
-    async def approvals_page(request: Request, user_session: str=Cookie(None)):
+    async def approvals_page(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session); can=c.perms.get('can_manage_applications') or c.perms.get('can_promote') or c.perms.get('is_admin')
-        if not can: raise HTTPException(403,'Dafür fehlt dir die Berechtigung.')
-        apps=ws.load_json(ws.APPS_FILE,{}); pending_apps=[(k,a) for k,a in apps.items() if a.get('status')=='pending']; pending_p=db.promotion_requests('pending',100)
+        if not can: raise pro.HTTPException(403,'Dafür fehlt dir die Berechtigung.')
+        apps=ws.load_json(ws.APPS_FILE,{}); pending_apps=[(k,a) for k,a in apps.items() if a.get('status')=='pending']; pending_p=pro.db.promotion_requests('pending',100)
         rows=''.join(f'<a href="/applications" class="pulse-row"><div class="pulse-avatar">✎</div><div class="pulse-row-main"><div class="pulse-row-title">{e(a.get("name","Bewerbung"))}</div><div class="pulse-row-meta">Bewerbung {e(k)} · {e(a.get("created_at"))}</div></div>{pill("Bewerbung","warn")}</a>' for k,a in pending_apps[:12])
         prows=''.join(f'<a href="/approvals" class="pulse-row"><div class="pulse-avatar">✓</div><div class="pulse-row-main"><div class="pulse-row-title">{e(x["target_user_name"])} → {e(x["requested_role"])}</div><div class="pulse-row-meta">{e(x["created_by_name"])} · {e(fmt_dt(x["created_at"]))}</div></div>{pill("Beförderung","good")}</a>' for x in pending_p[:12])
         body=f'''<div class="pulse-topbar"><div><div class="pulse-section-title">✓ Freigabecenter</div><div class="pulse-section-sub">Alles, was eine Entscheidung von der Teamleitung braucht.</div></div></div><div class="pulse-stat-grid"><div class="pulse-stat"><div class="icon">✎</div><div class="label">Bewerbungen</div><div class="value">{len(pending_apps)}</div></div><div class="pulse-stat"><div class="icon">✓</div><div class="label">Beförderungen</div><div class="value">{len(pending_p)}</div></div><div class="pulse-stat"><div class="icon">!</div><div class="label">Gesamt offen</div><div class="value">{len(pending_apps)+len(pending_p)}</div></div></div><div class="pulse-two">{card('Bewerbungen',rows or '<div class="pulse-empty">Keine offenen Bewerbungen.</div>','✎')}{card('Beförderungsanträge',prows or '<div class="pulse-empty">Keine offenen Anträge.</div>','✓')}</div>'''
-        return render_pro_page(ws,'Freigabecenter',c,'approvals',body)
+        return pro.render_pro_page(ws,'Freigabecenter',c,'approvals',body)
 
     # ---------------- Modern tasks ----------------
 

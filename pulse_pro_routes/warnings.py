@@ -1,11 +1,8 @@
 """Warnings routes for pulse_pro."""
 
+import pulse_pro as pro
 from pulse_pro import (
-    Cookie,
-    HTTPException,
     Request,
-    render_pro_page,
-    urlencode,
 )
 from pulse_registration_identity import preserve_endpoint_names
 
@@ -32,10 +29,10 @@ def register(card, cctx, e, pill, team, ws):
     def warn_order(selected):
         return sorted(selected,key=lambda x:(-len(x[1].get('date','')),x[0].display_name.lower()))
 
-    async def warns_v5(request: Request, user_session: str=Cookie(None)):
+    async def warns_v5(request: Request, user_session: str=pro.Cookie(None)):
         c=cctx(request,user_session,perm=None)
         if not c.perms.get('can_manage_team_warnings'):
-            raise HTTPException(403,'Dafür fehlt dir die Berechtigung für die Verwarnungszentrale.')
+            raise pro.HTTPException(403,'Dafür fehlt dir die Berechtigung für die Verwarnungszentrale.')
         import pulse_lists  # U-05
 
         teamdb,rows,history=collect_warns(c)
@@ -49,7 +46,7 @@ def register(card, cctx, e, pill, team, ws):
         selected,meta=pulse_lists.paginate(warn_order(selected),lp['page'],lp['per'])
         view_key='active' if only_active else 'history'
         pager_html=pulse_lists.pager('/warns',meta,{'view':view_key,'q':q})
-        csv_href='/warns.csv?'+urlencode({k:v for k,v in {'view':view_key,'q':q}.items() if v})
+        csv_href='/warns.csv?'+pro.urlencode({k:v for k,v in {'view':view_key,'q':q}.items() if v})
 
         def row(m,w,is_active):
             proof=ws.safe_url(w.get('proof'))
@@ -69,13 +66,13 @@ def register(card, cctx, e, pill, team, ws):
         body=f'''<div class="pulse-topbar"><div><div class="pulse-section-title">⚠ Verwarnungszentrale</div><div class="pulse-section-sub">Alle aktiven Team-Warnungen, Rücknahmen und Rollen-Synchronisierung an einem Ort.</div></div>{pill("System OK","good") if all(x["ok"] for x in role_health) else pill("Rollen prüfen","bad")}</div>
         <div class="pulse-stat-grid"><div class="pulse-stat"><div class="icon">⚠</div><div class="label">Aktive Warnungen</div><div class="value">{active_total}</div></div><div class="pulse-stat"><div class="icon">🚨</div><div class="label">5/5 Fälle</div><div class="value">{critical}</div></div><div class="pulse-stat"><div class="icon">↩</div><div class="label">Rücknahmen</div><div class="value">{history_total}</div></div><div class="pulse-stat"><div class="icon">👥</div><div class="label">Betroffene Teamler</div><div class="value">{len({m.id for m,w in rows})}</div></div></div>
         <div class="pulse-grid"><div><section class="pulse-card"><div class="pulse-card-h"><div><div class="pulse-section-title">{'Aktive Verwarnungen' if only_active else 'Warn-Historie'}</div><div class="pulse-section-sub">Suche nach Name, Warn-Grund, Aussteller oder Warn-ID.</div></div><div class="flex gap-2"><a href="/warns?view=active" class="pulse-btn {view_active}">Aktiv</a><a href="/warns?view=history" class="pulse-btn {view_hist}">Historie</a></div></div><div class="pulse-card-b"><form method="get" class="pulse-search mb-4" style="max-width:none"><input type="hidden" name="view" value="{'active' if only_active else 'history'}"><span>⌕</span><input name="q" value="{e(q)}" placeholder="Teammitglied, Grund, Warn-ID…"><button class="pulse-btn primary">Suchen</button></form><div class="space-y-2">{items or '<div class="pulse-empty">Keine passenden Verwarnungen gefunden.</div>'}</div>{pager_html}<a href="{e(csv_href)}" class="pulse-btn ghost mt-3 inline-block">⬇ CSV-Export</a></div></section></div><div>{card("⚙ Warnrollen",role_html,'⚙')}<div class="mt-4"><section class="pulse-alert"><strong>Hinweis</strong><div class="text-slate-400 mt-1">Eine zurückgezogene Warnung wird nicht gelöscht. Sie bleibt für Audit und Historie erhalten und zählt nicht mehr gegen die 5-Warn-Schwelle.</div></section></div></div></div>'''
-        return render_pro_page(ws,'Verwarnungszentrale',c,'warns',body)
+        return pro.render_pro_page(ws,'Verwarnungszentrale',c,'warns',body)
 
-    async def warns_csv(request: Request, user_session: str=Cookie(None)):
+    async def warns_csv(request: Request, user_session: str=pro.Cookie(None)):
         """U-05: the warning list (active or history, search applies) as CSV through csv_safe."""
         c=cctx(request,user_session,perm=None)
         if not c.perms.get('can_manage_team_warnings'): 
-            raise HTTPException(403,'Dafür fehlt dir die Berechtigung für die Verwarnungszentrale.')
+            raise pro.HTTPException(403,'Dafür fehlt dir die Berechtigung für die Verwarnungszentrale.')
         import pulse_lists
         _teamdb,rows,history=collect_warns(c)
         only_active=request.query_params.get('view','active')!='history'

@@ -24,7 +24,10 @@ class DesignLintTests(unittest.TestCase):
 
     def test_standalone_pages_are_the_only_exceptions(self):
         self.assertEqual(sorted(lint.STANDALONE_FILES), ["pulse_phase7.py", "pulse_ticket_builder.py"])
-        marked = [name for name in ("pulse_ultimate.py", "webserver.py") if lint.MARKER in (ROOT / name).read_text(encoding="utf-8")]
+        from tests.source_catalog import component_source
+        marked = ["pulse_ultimate.py"] if lint.MARKER in component_source("pulse_ultimate") else []
+        if lint.MARKER in (ROOT / "webserver.py").read_text(encoding="utf-8"):
+            marked.append("webserver.py")
         self.assertEqual(marked, ["pulse_ultimate.py"])
 
     def test_new_modules_use_no_inline_colors(self):

@@ -121,7 +121,7 @@ class EmploymentEventIntegrationTests(unittest.TestCase):
     def setUpClass(cls):
         from tests.source_catalog import dashboard_source
         cls.web = dashboard_source()
-        cls.suite = read_source("cogs/pulse_suite.py")
+        cls.suite = __import__("tests.source_catalog", fromlist=["component_source"]).component_source("cogs/pulse_suite")
         cls.next = read_source("cogs/pulse_next.py")
 
     def test_manual_hire_records_only_after_discord_role_add_succeeds(self):
