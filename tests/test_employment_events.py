@@ -23,14 +23,23 @@ VALID_EVENT = {
 
 
 def read_source(path: str) -> str:
-    return (ROOT / path).read_text(encoding="utf-8")
+    source = (ROOT / path).read_text(encoding="utf-8")
+    if path == "cogs/pulse_suite.py":
+        source += "".join("\n" + p.read_text(encoding="utf-8") for p in sorted((ROOT / "cogs/pulse_suite_routes").glob("*.py")))
+    return source
 
 
 def function_source(source: str, name: str) -> str:
     tree = ast.parse(source)
     for node in ast.walk(tree):
         if isinstance(node, (ast.AsyncFunctionDef, ast.FunctionDef)) and node.name == name:
-            return ast.get_source_segment(source, node) or ""
+            segment = ast.get_source_segment(source, node) or ""
+            if name == "handle_action":
+                for helper in ("handle_team_actions", "handle_applications_actions",
+                               "handle_meetings_actions", "handle_settings_actions"):
+                    match = next(n for n in ast.walk(tree) if isinstance(n, (ast.AsyncFunctionDef, ast.FunctionDef)) and n.name == helper)
+                    segment += "\n" + (ast.get_source_segment(source, match) or "").replace("ws.", "")
+            return segment
     raise AssertionError(f"Function {name!r} was not found")
 
 

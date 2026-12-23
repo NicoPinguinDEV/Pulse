@@ -49,6 +49,10 @@ def read(name: str) -> str:
         paths = [ROOT / "pulse_pro_styles.py", ROOT / "pulse_pro_scripts.py"]
     else:
         paths = []
+    if name in {"pulse_pro.py", "pulse_ultimate.py"}:
+        paths += sorted((ROOT / (Path(name).stem + "_routes")).glob("*.py"))
+    if name == "cogs/pulse_suite.py":
+        paths += sorted((ROOT / "cogs/pulse_suite_routes").glob("*.py"))
     return source + "".join("\n" + path.read_text(encoding="utf-8") for path in paths)
 
 
@@ -79,6 +83,10 @@ def main() -> None:
         "pulse_web/backups.py",
         "pulse_web/administration.py",
         "pulse_web/team_actions.py",
+        "pulse_web/action_team.py",
+        "pulse_web/action_applications.py",
+        "pulse_web/action_meetings.py",
+        "pulse_web/action_settings.py",
         "pulse_web/action_dispatch.py",
     )
     web = read("webserver.py") + "\n" + "\n".join(read(path) for path in web_domain_paths)

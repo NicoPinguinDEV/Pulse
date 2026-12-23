@@ -113,7 +113,7 @@ class RouteSnapshotTests(unittest.TestCase):
                 return f"{parent}.{node.attr}" if parent else None
             return None
 
-        tree = ast.parse(inspect.getsource(pulse_pro.register))
+        tree = ast.parse(__import__("tests.source_catalog", fromlist=["component_source"]).component_source("pulse_pro"))
         actual = []
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or expression_name(node.func) != "remove_and_add":
@@ -169,7 +169,7 @@ class RouteSnapshotTests(unittest.TestCase):
             "/api/team/discord-status": "get",
             "/robots.txt": "get",
         }
-        tree = ast.parse(inspect.getsource(pulse_pro.register))
+        tree = ast.parse(__import__("tests.source_catalog", fromlist=["component_source"]).component_source("pulse_pro"))
         direct = {}
         replaced = set()
 
