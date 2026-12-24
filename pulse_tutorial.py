@@ -254,12 +254,6 @@ def assets() -> str:
       open:'/stats'
     },
     {
-      title:'Weitere Funktionen',
-      text:'Unter „Erweiterte Funktionen“ findest du – abhängig von deinen Rechten – unter anderem Command Center, Abstimmungen, Feedback, Aufgaben und Operations Suite. Klappe den Bereich auf, um die verfügbaren Module zu entdecken.',
-      selector:'#pulseSidebar .pulse-advanced-group',
-      open:'/ultimate'
-    },
-    {
       title:'Schnell suchen statt lange klicken',
       text:'Über „Schnell suchen…“ findest du Seiten und Funktionen. Noch schneller geht es mit Strg+K (auf dem Mac: Cmd+K). Die Suche zeigt nur Bereiche, die für dich freigegeben sind.',
       selector:'#pulseSidebar button[onclick*="pulseTogglePalette"]'
