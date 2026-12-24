@@ -40,7 +40,7 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(html.count("location.reload()"), 2)  # guarded automatic refresh plus explicit button
         self.assertIn("function safeRefresh()", html)
         self.assertIn("if(dirty||document.hidden)return", html)
-        self.assertIn("setTimeout(function(){refreshTimer=null", html)
+        self.assertIn("refreshTimer=window.setTimeout", html)
         self.assertIn("sessionStorage.setItem(scrollKey", html)
         self.assertIn("addEventListener('input'", html)
         self.assertIn("addEventListener('change'", html)
