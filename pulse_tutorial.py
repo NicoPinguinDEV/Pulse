@@ -76,9 +76,9 @@ def assets() -> str:
   min-height:44px;padding:0 16px;border:1px solid rgba(255,118,92,.35);border-radius:999px;
   background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;font-size:12px;font-weight:850;
   box-shadow:0 12px 32px rgba(0,0,0,.24),0 0 0 4px rgba(255,118,92,.08);cursor:pointer;
-  transition:transform .18s ease,box-shadow .18s ease
+  transition:box-shadow .18s ease
 }
-#pulseTutorialLauncher:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(0,0,0,.28),0 0 0 5px rgba(255,118,92,.13)}
+#pulseTutorialLauncher:hover{box-shadow:0 16px 36px rgba(0,0,0,.28),0 0 0 5px rgba(255,118,92,.13)}
 #pulseTutorialLauncher .pulse-tour-launch-icon{display:grid;place-items:center;width:20px;height:20px;border:1px solid rgba(255,255,255,.55);border-radius:50%;font-size:12px}
 #pulseTutorialCard{
   position:fixed;right:20px;bottom:78px;z-index:100;width:min(440px,calc(100vw - 32px));
