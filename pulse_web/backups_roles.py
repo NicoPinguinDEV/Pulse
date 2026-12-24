@@ -576,5 +576,3 @@ async def restore_guild_structure(guild, backup: dict, exact_restore: bool = Fal
 
 
 MAX_BACKUP_UPLOAD_BYTES = 50 * 1024 * 1024
-
-

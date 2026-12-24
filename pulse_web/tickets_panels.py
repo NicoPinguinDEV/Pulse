@@ -352,5 +352,3 @@ async def pulse_ticket_category_save(
     ws.pulse_db.set_setting("ticket_system_config", settings)
     target = return_to if ws.re.fullmatch(r"/tickets/panels(\?[A-Za-z0-9_=&-]{0,120})?", str(return_to or "")) else "/tickets/panels"
     return ws.back(target, f"Kategorie „{cleaned_name}“ wurde gespeichert und steht im Panel-Builder zur Auswahl.", True)
-
-

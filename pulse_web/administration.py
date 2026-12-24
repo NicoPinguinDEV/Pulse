@@ -376,5 +376,3 @@ async def settings_page(request: ws.Request, user_session: str = ws.Cookie(None)
         </div>
     </div>"""
     return ws.render_page("Einstellungen & Rechte", ctx, "settings", body, head)
-
-

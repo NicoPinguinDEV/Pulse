@@ -238,5 +238,3 @@ async def upload_backup(
         return ws.back("/backups", f"Backup konnte nicht importiert werden ({type(exc).__name__}).", False)
     finally:
         await backup_file.close()
-
-

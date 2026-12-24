@@ -397,5 +397,3 @@ def _interview_record_delivery(app_id: str, revision: int, kind: str, ok: bool) 
     if isinstance(fresh.get(app_id), dict) and interviews.revision(fresh[app_id]) == revision:
         interviews.record_delivery(fresh[app_id], kind, ok)
         ws.save_json(ws.APPS_FILE, fresh)
-
-

@@ -693,5 +693,3 @@ async def static_pulse_css():
     if not STATIC_CSS.is_file():
         raise ws.HTTPException(status_code=404)
     return ws.FileResponse(STATIC_CSS, media_type="text/css", headers={"Cache-Control": "public, max-age=604800, immutable"})
-
-

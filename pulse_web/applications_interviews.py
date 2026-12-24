@@ -451,6 +451,3 @@ async def save_application_modules_config(request: ws.Request, user_session: str
         ", ".join(f"{ws.APPLICATION_CAREERS[key]['label']}: {'aktiv' if enabled else 'pausiert'}" for key, enabled in states.items()),
     )
     return ws.back("/applications/config", f"Bewerbungsmodule gespeichert: {enabled_count} von {len(states)} aktiv.")
-
-
-
