@@ -1,5 +1,6 @@
 """Browser test of the public website: real rendering, mobile layout, menu, consent. Local server only."""
 import json
+import os
 import socket
 import tempfile
 import threading
@@ -35,6 +36,21 @@ class PublicBrowserTests(unittest.TestCase):
         import webserver as ws
 
         cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        # Public routes intentionally stay locked by default. Give this isolated
+        # browser server synthetic, explicitly approved values so it exercises
+        # the public pages without depending on the developer's local .env.
+        cls.public_env = patch.dict(os.environ, {
+            "PULSE_PUBLIC_SITE_ENABLED": "1",
+            "PULSE_LEGAL_NAME": "Pulse E2E Test",
+            "PULSE_LEGAL_ADDRESS": "Teststraße 1|12345 Teststadt",
+            "PULSE_LEGAL_EMAIL": "e2e@example.invalid",
+            "PULSE_LEGAL_REVIEWED": "1",
+            "PULSE_TERMS_APPROVED": "1",
+            "PULSE_TERMS_EFFECTIVE_DATE": "2026-01-01",
+            "PULSE_LEGAL_DDG_ASSESSMENT": "not_applicable",
+            "PULSE_LEGAL_MSTV_18_2_ASSESSMENT": "not_applicable",
+        })
+        cls.public_env.start()
         cls.db = patch("pulse_db.DB_PATH", str(Path(cls.tmp.name) / "pulse.db"))
         cls.db.start()
         cls.port = free_port()
@@ -54,6 +70,7 @@ class PublicBrowserTests(unittest.TestCase):
             cls.playwright.stop()
             cls.server.should_exit = True
             cls.db.stop()
+            cls.public_env.stop()
             raise unittest.SkipTest(f"Chromium nicht verfügbar: {type(exc).__name__}")
         OUTPUT.mkdir(exist_ok=True)
 
@@ -64,6 +81,7 @@ class PublicBrowserTests(unittest.TestCase):
         cls.server.should_exit = True
         cls.thread.join(5)
         cls.db.stop()
+        cls.public_env.stop()
         cls.tmp.cleanup()
 
     def open(self, width, height, **options):
@@ -109,7 +127,7 @@ class PublicBrowserTests(unittest.TestCase):
     def test_team_login_stays_reachable(self):
         page = self.open(1280, 800)
         page.goto(self.base + "/", wait_until="load")
-        page.locator(".top-actions a", has_text="Team-Login").click()
+        page.locator('.top-actions a[href="/team-login"]', has_text="Anmelden").click()
         page.wait_for_url("**/team-login")
         self.assertTrue(page.locator("a", has_text="Mit Discord anmelden").is_visible())
 

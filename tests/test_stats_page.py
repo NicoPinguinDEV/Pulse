@@ -2,6 +2,7 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -26,7 +27,7 @@ class EmptyWeekStatsTests(unittest.TestCase):
 
     def test_get_loas_returns_empty_for_existing_database_without_legacy_table(self):
         path = Path(self.tmp.name) / "abmeldungen.db"
-        with sqlite3.connect(path):
+        with closing(sqlite3.connect(path)):
             pass
         with patch.object(ws, "DB_ABMELDUNGEN", str(path)):
             self.assertEqual(ws.get_loas(), {})
