@@ -60,7 +60,6 @@ def active_shift_profiles(ws, ctx, active):
 
 HOME_SHIFT_HEAD = """
 <style>
-.me-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .me-hero { overflow: visible; }
 .me-hero::after { display: none; }
 .me-shift-team { margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,.15); }
@@ -87,7 +86,9 @@ HOME_SHIFT_HEAD = """
 .me-shift-name { font-weight: 750; }
 .me-shift-name:hover { text-decoration: underline; }
 .me-shift-detail[hidden] { display: none; }
-@media (max-width: 800px) { .me-columns { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) {
+  .me-shift-avatar { width: 44px; height: 44px; display: grid; place-items: center; }
+}
 </style>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
