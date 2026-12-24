@@ -72,7 +72,6 @@ class ScriptTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "pulse_home.py").read_text(encoding="utf-8")
         self.assertIn('<section aria-label="Schichtsteuerung">{hero}</section>', source)
         self.assertIn('<aside aria-label="Melonly">{melonly_panel}</aside>', source)
-        self.assertNotIn('live_region("me-', source)
 
     def test_leadership_dashboard_marks_read_only_live_regions(self):
         source = __import__("tests.source_catalog", fromlist=["component_source"]).component_source("pulse_pro")

@@ -291,7 +291,8 @@ class CogTests(unittest.TestCase):
         classic = pulse_embed_design.normalize_branding({"style": "classic"})
         with patch.object(pulse_embed_design, "branding", return_value=classic):
             self.run_handle(channel)
-        self.assertEqual(channel.sent[0]["content"], "<@42>")
+        layout = json.dumps(channel.sent[0]["view"].to_components(), ensure_ascii=False)
+        self.assertIn("<@42>", layout)
         self.assertIn("view", channel.sent[0])
         self.assertNotIn("embed", channel.sent[0])
 
