@@ -103,7 +103,6 @@ def get_sidebar_html(guild_name, current_page="dashboard", current_user=None, pe
 
     inbox_label = "Pulse Inbox" + (f" <span class='ml-auto text-[9px] rounded-full bg-rose-500 text-white px-1.5 py-0.5'>{unread}</span>" if unread else "")
     main_items = [
-        ("ultimate", "/ultimate", "⚡", "Command Center"),
         ("dashboard", "/dashboard", "🛡️", "Moderatoren-Panel"),
         ("melonly", "/melonly", "🎮", "Melonly"),
         ("team", "/team", "👥", "Teamliste"),
