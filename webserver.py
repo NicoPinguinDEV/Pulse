@@ -1614,15 +1614,21 @@ def rate_limit_response(message: str) -> HTMLResponse:
 # =============================================================
 # SCHICHT-HELFER (Pausen werden jetzt wirklich nicht mitgezählt)
 # =============================================================
-def shift_elapsed(shift: dict) -> int:
-    total = int(shift.get("accumulated_seconds", 0))
+def shift_elapsed_precise(shift: dict, now: datetime | None = None) -> float:
+    total = float(shift.get("accumulated_seconds", 0))
     if shift.get("status") == "online":
         seg = shift.get("segment_start_iso") or shift.get("started_at_iso")
         try:
-            total += max(0, int((now_de() - parse_dt(seg)).total_seconds()))
-        except Exception:
+            end = (now or now_de()).astimezone(timezone.utc)
+            start = parse_dt(seg).astimezone(timezone.utc)
+            total += max(0.0, (end - start).total_seconds())
+        except (TypeError, ValueError, OverflowError):
             pass
-    return total
+    return round(total, 6)
+
+
+def shift_elapsed(shift: dict, now: datetime | None = None) -> int:
+    return int(shift_elapsed_precise(shift, now))
 
 
 def load_shifts_raw() -> dict:

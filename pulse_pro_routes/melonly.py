@@ -6,6 +6,8 @@ from pulse_pro import (
 )
 from pulse_melonly_search import MELOONLY_SEARCH_HEAD
 from pulse_registration_identity import preserve_endpoint_names
+from pulse_shift_access import can_end_member_shift, can_manage_member_shifts
+from pulse_shift_utils import format_shift_duration
 
 
 def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_player_file, melonly_player_file_html, melonly_types_for, ws):
@@ -254,14 +256,12 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
     ):
         c=cctx(request,user_session)
         back_url = "/me" if return_to == "/me" else "/team-status"
-        if not (c.perms.get("can_promote") or c.perms.get("is_admin")):
-            raise pro.HTTPException(403,"Nur die Führungsebene darf fremde Schichten beenden.")
+        if not can_manage_member_shifts(c):
+            raise pro.HTTPException(403,"Dafür fehlt dir die Berechtigung.")
         target=c.guild.get_member(int(target_user_id))
         if not target or target.bot:
             return ws.back(back_url,"Teammitglied wurde nicht gefunden.",False)
-        # AC-02: same rank rule as confirm_auto_closed_shift_duration – only shifts of lower-ranked members (admins excepted).
-        role_ids = c.config.get("team_role_ids", [])
-        if not c.perms.get("is_admin") and ws.team_rank(c.member, role_ids) <= ws.team_rank(target, role_ids):
+        if not can_end_member_shift(c, target):
             raise pro.HTTPException(403,"Du darfst nur die Schicht eines niedriger eingestuften Teammitglieds beenden.")
         shifts_db=ws.load_shifts()
         active=shifts_db.setdefault("active_shifts",{})
@@ -271,13 +271,14 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
         if expected_shift and expected_shift != ws.shift_event_id(target.id, shift.get("started_at_iso")):
             return ws.back(back_url, "Diese Schicht hat sich geändert. Bitte versuche es erneut.", False)
         now=ws.now_de()
-        duration=ws.shift_elapsed(shift)
+        duration=ws.shift_elapsed(shift, now)
+        duration_label = format_shift_duration(duration)
         reason=(reason or "Manuell durch Führungskraft beendet").strip()[:300]
         shifts_db.setdefault("history",[]).append({
             "mod_id":str(target.id),
             "date":shift.get("date"),
             "started_at_iso":shift.get("started_at_iso"),
-            "ended_at_iso":now.isoformat(timespec="seconds"),
+            "ended_at_iso":now.isoformat(),
             "duration_seconds":duration,
             "admin_closed":True,
             "closed_by_id":str(c.user["id"]),
@@ -296,10 +297,10 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
             print(f"⚠️ Voice-Support: Bereitschaft nach administrativem Schichtende nicht aktualisiert: {exc}")
         actor=c.user.get("global_name") or c.user.get("username") or str(c.user["id"])
         ws.log_audit(actor,str(c.user["id"]),"Fremde Schicht beendet",
-                     f"{target.display_name} ({target.id}) · {ws.fmt_duration(duration)} · Grund: {reason}")
+                     f"{target.display_name} ({target.id}) · {duration_label} · Grund: {reason}")
         await ws.send_dm_notification(target,
-            f"⏹ Deine Schicht wurde von {actor} beendet.\n**Dauer:** {ws.fmt_duration(duration)}\n**Grund:** {reason}")
-        return ws.back(back_url,f"Schicht von {target.display_name} wurde beendet ({ws.fmt_duration(duration)}).")
+            f"⏹ Deine Schicht wurde von {actor} beendet.\n**Dauer:** {duration_label}\n**Grund:** {reason}")
+        return ws.back(back_url,f"Schicht von {target.display_name} wurde beendet ({duration_label}).")
 
     # ---------------- Dashboard ----------------
 
