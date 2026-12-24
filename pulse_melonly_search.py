@@ -23,7 +23,7 @@ document.addEventListener("DOMContentLoaded", function(){
     hideSuggestions();
     name.focus();
     fileCtl.typing(norm(u.name || ""));
-    loadExact(u.name || "");
+    loadExact(u.name || "", u);
   }
   function showSuggestions(users){
     box.innerHTML="";
@@ -134,18 +134,29 @@ document.addEventListener("DOMContentLoaded", function(){
       returnTo.value=/^\d{1,15}$/.test(id.value.trim()) ? "/melonly?player_file="+id.value.trim() : "/melonly";
     });
   }
-  function loadExact(v){
+  function loadExact(v, selectedUser){
     clearTimeout(exactTimer);
     const q=norm(v), requestId=++latestExactRequest;
+    const hasSelectedId=selectedUser && /^\d{1,15}$/.test(String(selectedUser.id||""));
+    function isCurrent(){
+      return requestId===latestExactRequest && norm(name.value).toLowerCase()===q.toLowerCase();
+    }
+    function exactFailed(message){
+      if(hasSelectedId)fileCtl.resolved(selectedUser);
+      else fileCtl.failed(message);
+    }
     preview.hidden=true;
     preview.replaceChildren();
-    if(q.length<3)return;
+    if(q.length<3){
+      if(hasSelectedId)fileCtl.resolved(selectedUser);
+      return;
+    }
     exactTimer=setTimeout(function(){
       fetch("/api/roblox-user?username="+encodeURIComponent(q),{cache:"no-store"})
         .then(function(r){return r.json();})
         .then(function(d){
-          if(requestId!==latestExactRequest || norm(name.value).toLowerCase()!==q.toLowerCase())return;
-          if(!d.success){fileCtl.failed(d.message);return;}
+          if(!isCurrent())return;
+          if(!d.success){exactFailed(d.message);return;}
           id.value=d.id || "";
           fileCtl.resolved(d);
           if(preview){
@@ -177,7 +188,7 @@ document.addEventListener("DOMContentLoaded", function(){
           }
         })
         .catch(function(){
-          if(requestId===latestExactRequest)fileCtl.failed("Roblox ist gerade nicht erreichbar – bitte kurz warten und erneut versuchen.");
+          if(isCurrent())exactFailed("Roblox ist gerade nicht erreichbar – bitte kurz warten und erneut versuchen.");
         });
     },300);
   }
