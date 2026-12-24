@@ -12,6 +12,7 @@ import pulse_help
 import pulse_home_layouts as home_layouts
 import pulse_live
 from pulse_home_shifts import HOME_SHIFT_HEAD, active_shift_profiles
+from pulse_shift_clock import shift_clock, shift_clock_head
 from pulse_home_styles import HOME_LAYOUT_HEAD
 from pulse_home_utils import (
     WEEKDAY_SHORT,
@@ -148,7 +149,7 @@ def register(app) -> None:
         history = shifts.get("history", [])
         current = active.get(uid)
         status = current.get("status") if current else "offline"
-        elapsed = ws.shift_elapsed(current) if current else 0
+        elapsed = ws.shift_elapsed(current, now) if current else 0
         weekly = ws.calculate_weekly_seconds(uid, history, active)
         goal = float(ctx.config.get("weekly_goal_hours", 3.0) or 0)
         pct, remaining = goal_progress(weekly, goal)
@@ -178,7 +179,7 @@ def register(app) -> None:
         name = (member.display_name if member else None) or ctx.user.get("global_name") or ctx.user.get("username") or "Team"
         role = _top_team_role(member, ctx.config.get("team_role_ids", [])) if member else None
 
-        shift_profiles = active_shift_profiles(ws, ctx, active)
+        shift_profiles = active_shift_profiles(ws, ctx, active, now)
 
         # ---- Hero mit Schichtsteuerung ----
         status_label = {"online": "Im Dienst", "break": "Pause", "offline": "Nicht im Dienst"}.get(status, "Nicht im Dienst")
@@ -203,7 +204,7 @@ def register(app) -> None:
           <div class="pulse-hero-box">
             <div class="me-shift-clock">
               <div class="label">Aktuelle Schicht</div>
-              <div class="value pulse-time" id="meShiftTimer" data-me-shift-seconds="{int(elapsed)}" data-running="{int(status == "online")}">{format_hm(elapsed)}</div>
+              {shift_clock(ws, current, now, "value pulse-time", "meShiftTimer", tag="div")}
             </div>
             {shift_profiles}
             <div class="me-week-summary">
@@ -554,7 +555,7 @@ def register(app) -> None:
           </div>
           {card("Schichtzeiten · Letzte 7 Tage", shift_chart)}
         </div>'''
-        head = HOME_LAYOUT_HEAD + HOME_SHIFT_HEAD + (MELOONLY_SEARCH_HEAD if melonly_history else "")
+        head = HOME_LAYOUT_HEAD + HOME_SHIFT_HEAD + shift_clock_head(ws.now_de()) + (MELOONLY_SEARCH_HEAD if melonly_history else "")
         return render_pro_page(ws, "Mein Pulse", ctx, "me", body, head)
 
     @app.post("/me/start-page")

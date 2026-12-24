@@ -1,9 +1,10 @@
 """Compact, interactive team shift profiles for the personal dashboard."""
 
-from pulse_home_utils import format_hm
+from pulse_shift_access import can_end_member_shift
+from pulse_shift_clock import shift_clock
 
 
-def active_shift_profiles(ws, ctx, active):
+def active_shift_profiles(ws, ctx, active, now):
     role_ids = ctx.config.get("team_role_ids") or []
     team_role_ids = {int(value) for value in role_ids if str(value).isdigit()}
     uid = str(ctx.user["id"])
@@ -17,18 +18,14 @@ def active_shift_profiles(ws, ctx, active):
     members.sort(key=lambda item: (item[1]["status"] == "break", item[0].display_name.casefold()))
 
     e = ws.esc
-    is_admin = ctx.perms.get("is_admin")
-    can_promote = ctx.perms.get("can_promote")
-    actor_rank = ws.team_rank(ctx.member, role_ids) if can_promote and not is_admin else None
     profiles = []
     for staff, shift in members:
         name = e(staff.display_name)
         online = shift["status"] == "online"
         state = "Im Dienst" if online else "Pause"
-        elapsed = ws.shift_elapsed(shift)
         panel_id = f"meShiftProfile{staff.id}"
         end_form = ""
-        if is_admin or (actor_rank is not None and actor_rank > ws.team_rank(staff, role_ids)):
+        if can_end_member_shift(ctx, staff):
             expected_shift = ws.shift_event_id(staff.id, shift.get("started_at_iso"))
             end_form = (
                 f'<form action="/shift/admin-end" method="post" class="mt-2" '
@@ -47,8 +44,7 @@ def active_shift_profiles(ws, ctx, active):
             f'<div id="{panel_id}" class="me-shift-detail" hidden>'
             f'<a class="me-shift-name" href="/member/{staff.id}">{name}</a><div class="pulse-row-meta">{state}</div>'
             '<div class="mt-1">Schichtdauer '
-            f'<strong class="pulse-time" data-me-shift-seconds="{int(elapsed)}" data-running="{int(online)}">'
-            f'{format_hm(elapsed)}</strong></div>{end_form}</div></div>'
+            f'{shift_clock(ws, shift, now, "pulse-time", tag="strong")}</div>{end_form}</div></div>'
         )
 
     content = "".join(profiles) or '<span class="label">Keine weiteren aktiven Schichten</span>'
@@ -92,18 +88,6 @@ HOME_SHIFT_HEAD = """
 </style>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
-  const timers = [...document.querySelectorAll("[data-me-shift-seconds]")];
-  const started = Date.now();
-  function tick() {
-    const delta = Math.floor((Date.now() - started) / 1000);
-    for (const timer of timers) {
-      const seconds = Number(timer.dataset.meShiftSeconds) + (timer.dataset.running === "1" ? delta : 0);
-      timer.textContent = Math.floor(seconds / 3600) + "h " + String(Math.floor(seconds / 60) % 60).padStart(2, "0") + "m";
-    }
-  }
-  tick();
-  if (timers.some(timer => timer.dataset.running === "1")) setInterval(tick, 15000);
-
   const roster = document.querySelector(".me-shift-profiles");
   if (!roster) return;
   let current = null;

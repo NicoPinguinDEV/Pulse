@@ -2,6 +2,7 @@
 
 import webserver as ws
 from fastapi import APIRouter
+from pulse_shift_utils import format_shift_duration
 
 router = APIRouter()
 
@@ -13,7 +14,7 @@ def shift_status_text(mod_id) -> str:
     if not shift:
         return f"Du bist nicht im Dienst. Diese Woche: {week}."
     state = "im Dienst" if shift.get("status") == "online" else "in der Pause"
-    return f"Du bist {state} seit {ws.fmt_duration(ws.shift_elapsed(shift))}. Diese Woche: {week}."
+    return f"Du bist {state} seit {format_shift_duration(ws.shift_elapsed(shift))}. Diese Woche: {week}."
 
 
 async def sync_duty_after_shift(bot, guild, mod_id) -> None:

@@ -1,6 +1,7 @@
 """Dashboard melonly routes and helpers."""
 
 import webserver as ws
+from pulse_shift_utils import format_shift_duration
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -186,7 +187,7 @@ def apply_shift_action(mod_id, shift_action: str) -> tuple[bool, str]:
         )
 
     elif shift_action == "break" and shift and shift.get("status") == "online":
-        shift["accumulated_seconds"] = ws.shift_elapsed(shift)
+        shift["accumulated_seconds"] = ws.shift_elapsed_precise(shift, now)
         shift["status"] = "break"
         shift["segment_start_iso"] = None
         msg = "Pause gestartet."
@@ -197,13 +198,13 @@ def apply_shift_action(mod_id, shift_action: str) -> tuple[bool, str]:
         msg = "Schicht fortgesetzt."
 
     elif shift_action == "end" and shift:
-        duration = ws.shift_elapsed(shift)
+        duration = ws.shift_elapsed(shift, now)
         shifts_db["history"].append({
             "mod_id": mod_id, "date": shift.get("date"), "duration_seconds": duration,
             "started_at_iso": shift.get("started_at_iso"), "ended_at_iso": now.isoformat(),
         })
         del active[mod_id]
-        msg = f"Schicht beendet – {ws.fmt_duration(duration)} gutgeschrieben."
+        msg = f"Schicht beendet – {format_shift_duration(duration)} gutgeschrieben."
         # Handover hint (never blocks ending the shift): what is still open for this person.
         try:
             msg += ws.shift_end_open_items_text(mod_id, now)

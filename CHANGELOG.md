@@ -2,6 +2,11 @@
 
 > **Release-Übersicht:** Veröffentlichte Versionen und automatisch kategorisierte Release Notes findest du unter [GitHub Releases](https://github.com/NicoPinguinDEV/Pulse/releases). Der Workflow **Pulse Release** erstellt nach erfolgreicher Main-CI einen überprüfbaren Draft mit automatisch generierten Notizen aus den Labels der gemergten Pull Requests. Dieser Eintrag ersetzt nicht das nachfolgende, ausführliche technische Änderungsprotokoll.
 
+## Schichtverwaltung
+
+- Leitungsebene und Führungsebene können Schichten von Teammitgliedern mit niedrigerem Teamrang beenden. Pulse prüft den höchsten konfigurierten Teamrang beider Personen.
+- Die laufende Schichtzeit zeigt Sekunden. Mehrere Arbeitsabschnitte werden vor dem Abrunden addiert, damit bei Pausen keine Sekundenbruchteile verloren gehen.
+
 ## Dashboard-Aktualisierung und Melonly (24.12.2026)
 
 - Dashboard-Entwürfe bleiben erhalten, wenn während einer laufenden Live-Aktualisierung mit dem Tippen begonnen wird.

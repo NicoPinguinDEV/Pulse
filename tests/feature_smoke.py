@@ -1359,9 +1359,9 @@ def main() -> None:
     me_home = home.split('async def my_pulse(', 1)[1].split('@app.post("/me/start-page")', 1)[0]
     home_shifts = read("pulse_home_shifts.py")
     assert "ws.load_shifts()" in me_home
-    assert "active_shift_profiles(ws, ctx, active)" in me_home
+    assert "active_shift_profiles(ws, ctx, active, now)" in me_home
     assert 'aria-label="Aktive Schichten im Team"' in home_shifts
-    assert "staff.display_avatar.url" in home_shifts and "ws.shift_elapsed(shift)" in home_shifts
+    assert "staff.display_avatar.url" in home_shifts and "shift_clock(ws, shift, now" in home_shifts
     assert "Gesamt diese Woche:" in me_home and "MELOONLY_SEARCH_HEAD" in me_home
     assert 'fetch("/api/roblox-search?query=' in melonly_search
     assert 'fetch("/api/roblox-user?username=' in melonly_search

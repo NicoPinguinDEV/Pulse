@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 
 from pulse_shift_utils import (
     AUTO_SHIFT_END_SECONDS,
@@ -27,6 +28,10 @@ class ShiftTimeoutTests(unittest.TestCase):
             shift_age_seconds("2026-10-14T12:00:00", now),
             float(24 * 60 * 60),
         )
+
+    def test_legacy_local_time_crosses_the_clock_change(self):
+        now = datetime(2026, 10, 25, 3, 0, 0, tzinfo=ZoneInfo("Europe/Berlin"))
+        self.assertEqual(shift_age_seconds("2026-10-25T02:59:59", now), 3601)
 
     def test_shift_event_id_is_stable_and_unique_per_start(self):
         first = shift_event_id("12345", "2026-10-14T12:00:00+00:00")
