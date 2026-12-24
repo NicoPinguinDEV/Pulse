@@ -59,10 +59,10 @@ class CopyrightNoticeTests(unittest.TestCase):
         self.channel = FakeTextChannel(notice.COPYRIGHT_CHANNEL_ID)
         self.settings = {}
 
-    def test_embed_is_red_and_contains_all_original_statements(self):
+    def test_embed_has_no_color_rail_and_contains_all_original_statements(self):
         embed = notice.build_copyright_embed()
         self.assertEqual(embed.title, "© COPYRIGHT-SCHUTZ | Bochum RP V1")
-        self.assertEqual(embed.color.value, 0xE53935)
+        self.assertIsNone(embed.color)
         self.assertLessEqual(len(embed.description), 4096)
         self.assertLessEqual(
             len(embed.title) + len(embed.description) + len(embed.footer.text or ""),

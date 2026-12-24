@@ -191,6 +191,50 @@ def register(app) -> None:
             <div class="label mt-2">Diese Woche: {format_hm(weekly)} von {goal:g} h</div></div>
         </div></div>'''
 
+        # Mein Pulse is intentionally limited to the two daily essentials: shift controls and Melonly.
+        melonly_panel = '<div class="pulse-card"><div class="pulse-card-h"><div class="pulse-section-title">Melonly</div></div><div class="pulse-card-b"><p class="text-xs text-slate-500">Für Melonly fehlt dir die Leseberechtigung.</p></div></div>'
+        if ws.can_access_melonly(ctx):
+            melonly_repo = ws.get_melonly_repository()
+            melonly_logs = melonly_repo.latest(4)
+            melonly_types = [
+                ("Warn", bool(perms.get("can_warn"))),
+                ("Kick", bool(perms.get("can_moderate_kicks"))),
+                ("Ban", bool(perms.get("can_moderate_bans"))),
+                ("Ban BOLO", bool(perms.get("can_moderate_bolo"))),
+                ("Notiz", bool(perms.get("can_add_notes"))),
+            ]
+            if perms.get("is_admin"):
+                melonly_types = [(kind, True) for kind, _allowed in melonly_types]
+            melonly_options = "".join(
+                f'<option value="{kind}">{kind}</option>' for kind, allowed in melonly_types if allowed
+            )
+            melonly_form = (
+                f'<form action="/log/create" method="post" class="space-y-2">'
+                '<input type="hidden" name="return_to" value="/me">'
+                f'<label class="block text-xs font-semibold" for="meMelonlyName">Roblox-Name</label>'
+                f'<input id="meMelonlyName" name="target_user" maxlength="50" required placeholder="Spielername" class="{ws.INPUT} w-full">'
+                f'<label class="block text-xs font-semibold" for="meMelonlyType">Vorgang</label>'
+                f'<select id="meMelonlyType" name="log_type" required class="{ws.INPUT} w-full">{melonly_options}</select>'
+                f'<label class="block text-xs font-semibold" for="meMelonlyReason">Grund</label>'
+                f'<textarea id="meMelonlyReason" name="reason" maxlength="1000" required rows="2" placeholder="Begründung" class="{ws.INPUT} w-full"></textarea>'
+                '<button class="pulse-btn primary" type="submit">Melonly-Eintrag speichern</button></form>'
+                if melonly_options else
+                '<p class="text-xs text-slate-500">Du kannst Melonly-Einträge ansehen, hast aber keine Schreibberechtigung.</p>'
+            )
+            melonly_rows = "".join(
+                f'<div class="pulse-row"><div class="pulse-row-main">'
+                f'<div class="pulse-row-title">{e(log.get("target_user") or "Unbekannt")} · {e(log.get("type") or "Log")}</div>'
+                f'<div class="pulse-row-meta">{e(log.get("created_at") or "")} · {e(log.get("reason") or "")}</div>'
+                '</div></div>'
+                for log in melonly_logs
+            ) or '<div class="pulse-empty">Noch keine Melonly-Einträge.</div>'
+            melonly_panel = card(
+                "Melonly",
+                melonly_form + '<div class="border-t border-slate-200 dark:border-slate-800 my-3"></div>'
+                + '<div class="text-xs font-semibold mb-1">Letzte Einträge</div>' + melonly_rows,
+                '<a href="/melonly" class="text-[11px] text-indigo-500">Alle ansehen →</a>',
+            )
+
         # ---- Kennzahlen ----
         stats = [
             ("◷", "Woche", format_hm(weekly)),
@@ -434,13 +478,9 @@ def register(app) -> None:
                     right_widgets.append(widget_cards[key])
 
         body = f'''
-        {hero}
-        <div class="pulse-stat-grid" data-pulse-live-region="me-stats">{stat_html}</div>
-        <div class="pulse-grid">
-          <div class="space-y-5">{"".join(left_widgets)}</div>
-          <div class="space-y-5">{"".join(right_widgets)}
-            {card("🏠 Meine Startseite", start_page_form)}
-          </div>
+        <div class="pulse-two">
+          <section aria-label="Schichtsteuerung">{hero}</section>
+          <aside aria-label="Melonly">{melonly_panel}</aside>
         </div>'''
         head = (
             "<script>document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('meShiftTimer');"

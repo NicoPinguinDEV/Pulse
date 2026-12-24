@@ -858,7 +858,6 @@ class SocialPromo(commands.Cog):
         embed = discord.Embed(
             title=item["title"][:256],
             url=item["url"],
-            color=discord.Color(color),
             timestamp=datetime.now(timezone.utc),
         )
         embed.set_author(name=f"{name} · {label}"[:256], url=channel_url or None)

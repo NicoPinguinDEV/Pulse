@@ -126,7 +126,7 @@ def _quiet_hours_label(start, end) -> str:
 def _event_card_embed(event: dict, data: dict) -> discord.Embed:
     import pulse_event_cards as cards
     fields = cards.card_fields(event, data)
-    embed = discord.Embed(title=fields["title"], description=fields["description"], color=discord.Color.blurple())
+    embed = discord.Embed(title=fields["title"], description=fields["description"])
     for name, value, inline in fields["fields"]:
         embed.add_field(name=name, value=value[:1000], inline=inline)
     embed.set_footer(text="Antworten über die Buttons · gilt nur für das Team")
@@ -171,7 +171,7 @@ class EventRsvpButton(discord.ui.DynamicItem[discord.ui.Button], template=r"puls
 def _poll_card_embed(poll: dict) -> discord.Embed:
     import pulse_poll_cards as polls
     fields = polls.card_fields(poll)
-    embed = discord.Embed(title=fields["title"], description=fields["description"], color=discord.Color.blurple())
+    embed = discord.Embed(title=fields["title"], description=fields["description"])
     embed.set_footer(text=fields["footer"])
     return embed
 
@@ -1039,7 +1039,7 @@ class PulsePro(commands.Cog):
             card = action_cards.ActionCard(owner_id=user_ref.id, action="announcement.publish", title=f"Ankündigung: {title}", run=run,
                                            perms_provider=lambda: webserver.compute_perms(guild_ref, user_ref.id, webserver.load_config())[0],
                                            domain="announcement", action_name="publish", ttl=120)
-            preview = discord.Embed(title=f"Vorschau · {title}"[:250], description=message[:1500], color=discord.Color.blurple())
+            preview = discord.Embed(title=f"Vorschau · {title}"[:250], description=message[:1500])
             preview.set_footer(text="Mit „Bestätigen“ wird die Ankündigung an das Team gesendet und gespeichert.")
             await interaction.response.send_message(embed=preview, view=action_cards.ActionCardView(card), ephemeral=True)
             return
@@ -1133,7 +1133,7 @@ class PulsePro(commands.Cog):
 
         def render(key):
             data = pulse_menu.section(key, user_id, perms, PUBLIC_BASE_URL)
-            embed = discord.Embed(title=data["title"], description="\n".join(data["lines"]), color=discord.Color.blurple())
+            embed = discord.Embed(title=data["title"], description="\n".join(data["lines"]))
             embed.set_footer(text="Das Menü führt nichts aus – die Befehle prüfen deine Rechte selbst.")
             return embed, data["links"]
 

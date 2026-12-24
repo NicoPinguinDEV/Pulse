@@ -52,7 +52,6 @@ def build_copyright_embed() -> discord.Embed:
     embed = discord.Embed(
         title=COPYRIGHT_TITLE,
         description=COPYRIGHT_DESCRIPTION,
-        color=discord.Colour(0xE53935),
     )
     embed.set_footer(text="© BOCHUM RP | V1")
     return embed

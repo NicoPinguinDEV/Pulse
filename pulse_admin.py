@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 import pulse_db
 from pulse_safe_path import contained_file
-from pulse_embed_design import DEFAULT_COLORS, branding, normalize_hex, save_branding
+from pulse_embed_design import branding, save_branding
 from pulse_welcome import (
     BANNER_DIR, KINDS, MAX_BANNER_BYTES, PLACEHOLDERS, SETTING_KEY, build_member_message,
     normalize_settings, sample_member, validate_settings,
@@ -125,9 +125,8 @@ def render_preview(payload: dict | None, guild=None, banner_href: str = "", butt
         # Components V2: no separate content and (by default) no colored bar – like GalaxyBot.
         mention = payload.get("content") or ""
         mention_html = f'{_inline_markdown(mention, guild)}<br>' if mention and mention not in spec["description"] else ""
-        accent = f"border-left:4px solid #{spec['color']:06x};" if brand.get("accent_bar") else ""
         img_modern = f'<img class="dc-image" src="{_E(image)}" alt="Banner">' if image else ""
-        return f'''<div class="dc-embed dc-modern" style="{accent}">
+        return f'''<div class="dc-embed dc-modern">
  <div class="dc-body"><div class="dc-main">{mention_html}
   <div class="dc-title dc-h3">{_E(spec["title"])}</div>
   <div class="dc-desc">{_inline_markdown(spec["description"], guild)}</div>{fields}
@@ -335,11 +334,6 @@ def register(app) -> None:
   </div>
  </div></div></section>'''
 
-        colors = "".join(
-            f'<label class="grid gap-1 text-xs font-semibold">{label}<input type="color" class="pulse-input" style="height:40px;padding:4px" name="color_{key}" value="{e(brand["colors"][key])}"></label>'
-            for key, label in (("brand", "Pulse / Information"), ("success", "Erfolg"), ("warning", "Warnung"),
-                               ("danger", "Fehler / kritisch"), ("neutral", "Protokoll / neutral"), ("highlight", "Auszeichnung"))
-        )
         test_buttons = "".join(
             f'<form method="post" action="/admin/discord/test" onsubmit="return confirm(\'{label}-Testnachricht jetzt mit deinem eigenen Profil in den konfigurierten Kanal senden?\')">'
             f'<input type="hidden" name="kind" value="{kind}"><button class="pulse-btn ghost" type="submit">🧪 {label} testen</button></form>'
@@ -373,17 +367,13 @@ def register(app) -> None:
    <label class="grid gap-1 text-xs font-semibold">Markenname<input class="pulse-input" name="brand_name" maxlength="60" value="{e(brand["brand_name"])}"></label>
    <label class="grid gap-1 text-xs font-semibold">Footer-Text<input class="pulse-input" name="footer_text" maxlength="160" value="{e(brand["footer_text"])}"></label>
   </div>
-  <div class="grid sm:grid-cols-2 gap-3">
-   <label class="grid gap-1 text-xs font-semibold">Nachrichten-Stil<select class="pulse-input" name="style">
-    <option value="modern"{" selected" if brand["style"] == "modern" else ""}>✨ Modern – Container wie GalaxyBot (empfohlen)</option>
-    <option value="classic"{" selected" if brand["style"] == "classic" else ""}>Klassisch – Discord-Embed mit Farbbalken</option></select></label>
-   <label class="pulse-check" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="accent_bar" value="1"{" checked" if brand["accent_bar"] else ""}> Farbigen Rand links auch im modernen Stil zeigen</label>
+  <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-xs text-slate-500 dark:text-slate-400">
+   ✨ Pulse verwendet moderne Discord-Container mit klarer Typografie, Bildvorschau und Footer. Farbige Seitenleisten sind deaktiviert.
   </div>
-  <p class="text-[11px] text-slate-400">Der Stil gilt für Willkommen, Abschied und das Verifikations-Panel. Nach einem Stilwechsel das Verifikations-Panel einmal neu veröffentlichen – Pulse ersetzt dann die alte Nachricht.</p>
-  <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">{colors}</div>
+  <p class="text-[11px] text-slate-400">Neue Nachrichten und aktualisierte Statuskarten verwenden dieses Layout. Bereits veröffentlichte Panels werden bei der nächsten Aktualisierung erneuert.</p>
   <div class="flex flex-wrap gap-2"><button class="pulse-btn primary" type="submit">💾 Design speichern</button>
-   <button class="pulse-btn ghost" type="submit" name="reset" value="1" onclick="return confirm('Farben und Footer auf den Pulse-Standard zurücksetzen?')">↺ Standard wiederherstellen</button></div>
-  <p class="text-[11px] text-slate-400">Pulse verwendet die Farben nach Bedeutung: Erfolg, Information, Warnung, Fehler, Protokoll und Auszeichnung. Ticket-Panels behalten ihre eigene, im Panel-Builder gewählte Farbe.</p>
+   <button class="pulse-btn ghost" type="submit" name="reset" value="1" onclick="return confirm('Markenname und Footer auf den Pulse-Standard zurücksetzen?')">↺ Standard wiederherstellen</button></div>
+  <p class="text-[11px] text-slate-400">Status und Prioritäten werden über Titel, Symbole und Text vermittelt. Karten bleiben neutral und ohne Farbbalken.</p>
  </div></section></form>'''
         return HTMLResponse(render_pro_page(ws, "Discord-Auftritt", ctx, "admin-discord", body))
 
@@ -481,11 +471,7 @@ def register(app) -> None:
             value = save_branding({})
         else:
             raw = {"brand_name": form.get("brand_name", ""), "footer_text": form.get("footer_text", ""),
-                   "colors": {key: form.get(f"color_{key}", "") for key in DEFAULT_COLORS},
-                   "style": form.get("style", "modern"), "accent_bar": form.get("accent_bar") == "1"}
-            invalid = [key for key, value in raw["colors"].items() if str(value).strip() and not normalize_hex(value, "")]
-            if invalid:
-                return ws.back("/admin/discord", "Ungültige Farbe – bitte den Farbwähler verwenden.", False)
+                   "style": "modern", "accent_bar": False}
             value = save_branding(raw)
         ws.log_audit(ctx.user.get("global_name") or ctx.user.get("username"), ctx.user["id"], "Embed-Design geändert",
                      f"Footer: {value['footer_text']}")
