@@ -109,8 +109,8 @@ class PlayerFileRouteTests(PlayerFileBase):
         for reason in ("alice warn grund", "bob ban grund", "legacy ohne id fremd"):
             self.assertIn(reason, page.text)
         self.assertNotIn('id="melonlyFileCard"', page.text)
-        self.assertRegex(page.text, r'<div id="melonlyFile" class="hidden"')
-        self.assertNotRegex(page.text, r'<div id="melonlyGlobal" class="hidden"')
+        self.assertRegex(page.text, r'<div id="melonlyFile" hidden')
+        self.assertNotRegex(page.text, r'<div id="melonlyGlobal" hidden')
 
     def test_file_contains_only_the_searched_player(self):
         data = self.file(ALICE, "AliceRB").json()
@@ -177,7 +177,7 @@ class PlayerFileRouteTests(PlayerFileBase):
         self.assertIn("alice ban grund", page.text)
         for foreign in ("bob ban grund", "bob notiz grund", "legacy ohne id fremd", "gleicher name andere id"):
             self.assertNotIn(foreign, page.text, "die globale Liste wird in diesem Zustand gar nicht erst ausgeliefert")
-        self.assertRegex(page.text, r'<div id="melonlyGlobal" class="hidden" data-lazy="1"')
+        self.assertRegex(page.text, r'<div id="melonlyGlobal" hidden data-lazy="1"')
 
     def test_page_with_an_invalid_player_file_falls_back_to_the_global_list(self):
         page = self.client.get("/melonly?player_file=abc")

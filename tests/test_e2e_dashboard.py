@@ -21,6 +21,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -387,6 +388,81 @@ class DashboardNavigationE2ETests(_PreviewE2EBase):
         page.locator('[data-refresh="diagnose"]').click()
         page.wait_for_function("document.querySelector('#scc-diagnose').innerText.includes('Laden fehlgeschlagen')")
         self.assertEqual(errors, [], f"JavaScript-Fehler: {errors}")
+
+
+class MyPulseE2ETests(_PreviewE2EBase):
+    def test_shift_profile_hover_keyboard_touch_and_end(self):
+        started = datetime.now(timezone.utc) - timedelta(minutes=75)
+        shift_file = next(Path(self.tmp.name).glob("pulse-preview-*")) / "shifts.json"
+        shift_file.write_text(json.dumps({
+            "active_shifts": {
+                "2": {"status": "online", "started_at_iso": started.isoformat(), "date": started.date().isoformat()},
+            },
+            "history": [],
+        }), encoding="utf-8")
+
+        page, errors = self._page(viewport={"width": 1366, "height": 900})
+        page.goto(self._url("/me"))
+        avatar = page.get_by_role("button", name="Schicht von Max Muster")
+        detail = page.locator("#meShiftProfile2")
+        self.assertTrue(page.locator(".pulse-hero-box").locator(avatar).is_visible())
+        self.assertFalse(detail.is_visible())
+        avatar.hover()
+        detail.wait_for(state="visible")
+        self.assertIn("1h 15m", detail.inner_text())
+        avatar.focus()
+        page.keyboard.press("Escape")
+        self.assertFalse(detail.is_visible())
+        page.keyboard.press("Enter")
+        self.assertTrue(detail.is_visible())
+
+        mobile, mobile_errors = self._page(viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
+        mobile.goto(self._url("/me"))
+        mobile.get_by_role("button", name="Schicht von Max Muster").tap()
+        mobile.locator("#meShiftProfile2").wait_for(state="visible")
+        self.assertLessEqual(mobile.evaluate("document.documentElement.scrollWidth - innerWidth"), 1)
+
+        page.once("dialog", lambda dialog: dialog.accept())
+        with page.expect_navigation():
+            detail.get_by_role("button", name="Schicht beenden").click()
+        self.assertEqual(urlparse(page.url).path, "/me")
+        self.assertIn("Schicht von Max Muster wurde beendet", self._toast(page, "status"))
+        self.assertEqual(avatar.count(), 0)
+        self.assertEqual(errors + mobile_errors, [])
+
+    def test_melonly_suggestions_open_and_close_player_file_on_home(self):
+        page, errors = self._page()
+        page.route("**/api/roblox-search?*", lambda route: route.fulfill(json={
+            "success": True, "users": [{"id": "123456", "name": "TestPlayer", "displayName": "Test Player"}],
+        }))
+        page.route("**/api/roblox-user?*", lambda route: route.fulfill(json={
+            "success": True, "id": "123456", "username": "TestPlayer", "displayName": "Test Player",
+        }))
+        page.goto(self._url("/me"))
+        search = page.get_by_label("Roblox-Spieler suchen")
+        search.fill("Te")
+        page.locator("#melonlySuggestions").get_by_role("button", name="TestPlayer", exact=False).click()
+        player_file = page.locator("#melonlyFileCard")
+        player_file.wait_for(state="visible")
+        self.assertIn("Spielerakte", player_file.inner_text())
+        self.assertIn("123456", player_file.inner_text())
+        self.assertEqual(page.locator("#melonlyId").input_value(), "123456")
+        self.assertTrue(page.locator("#melonlyPreview").is_visible())
+        self.assertFalse(page.locator("#melonlyGlobal").is_visible())
+        player_file.get_by_role("link", name="Akte schließen").click()
+        self.assertEqual(search.input_value(), "")
+        self.assertEqual(page.locator("#melonlyId").input_value(), "")
+        self.assertTrue(page.locator("#melonlyGlobal").is_visible())
+        self.assertEqual(urlparse(page.url).path, "/me")
+
+        search.fill("TestPlayer")
+        player_file.wait_for(state="visible")
+        page.get_by_label("Grund", exact=True).fill("Synthetischer Testeintrag")
+        with page.expect_navigation():
+            page.get_by_role("button", name="Melonly-Eintrag speichern").click()
+        self.assertEqual(urlparse(page.url).path, "/me")
+        self.assertIn("Synthetischer Testeintrag", page.locator("#melonlyGlobal").inner_text())
+        self.assertEqual(errors, [])
 
 
 class TeamDashboardTutorialE2ETests(_PreviewE2EBase):

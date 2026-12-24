@@ -994,6 +994,20 @@ class LeaderRankRuleNightTests(TempDb):
         self.assertNotIn(str(self.support.id), stored["active_shifts"])
         self.assertEqual(len(stored["history"]), 1)
 
+    def test_home_shift_control_refuses_a_replaced_shift(self):
+        self._start_shift(self.support)
+        response = self.client.post("/shift/admin-end", data={
+            "target_user_id": self.support.id,
+            "return_to": "/me",
+            "expected_shift": ws.shift_event_id(self.support.id, "2026-01-01T00:00:00"),
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertTrue(response.headers["location"].startswith("/me?"))
+        self.assertIn("Schicht hat sich geändert", self._msg(response))
+        stored = ws.load_json(ws.SHIFTS_FILE, {})
+        self.assertIn(str(self.support.id), stored["active_shifts"])
+        self.assertEqual(stored["history"], [])
+
     def test_addressed_handover_is_hidden_from_bystanders(self):
         import pulse_ultimate
         with pulse_ultimate.cx() as c:
