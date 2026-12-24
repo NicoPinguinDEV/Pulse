@@ -76,7 +76,7 @@ class LimitAndSafetyTests(unittest.TestCase):
     def test_discord_embed_conversion(self):
         embed = d.make_embed("success", title="Fertig", description="Alles gut", fields=[("Wer", "Max", True)],
                              thumbnail_url="https://a.example/x.png", image_url="https://a.example/b.png")
-        self.assertEqual(embed.colour.value, d.color_int("success"))
+        self.assertIsNone(embed.colour)
         self.assertEqual(embed.thumbnail.url, "https://a.example/x.png")
         self.assertEqual(embed.image.url, "https://a.example/b.png")
         self.assertEqual(embed.fields[0].name, "Wer")
@@ -102,7 +102,7 @@ class StandardCardTemplateTests(unittest.TestCase):
             details=[("LETZTE PRÜFUNG", "vor 1 Minute")],
             footer_extra="DIENST-MONITORING",
         )
-        self.assertEqual(embed.colour.value, d.color_int("success", self.brand))
+        self.assertIsNone(embed.colour)
         self.assertIn("ONLINE", embed.description)
         self.assertEqual(embed.fields[0].name, "AKTIVE TEAMLER")
         self.assertTrue(embed.fields[0].inline)
@@ -125,7 +125,7 @@ class StandardCardTemplateTests(unittest.TestCase):
         self.assertIn("@" + chr(0x200B) + "everyone", embed.fields[0].value)
         self.assertIn("@" + chr(0x200B) + "everyone", embed.title)
         self.assertNotIn("<@&123456789012345678>", embed.fields[1].value)
-        self.assertEqual(embed.colour.value, d.color_int("highlight", self.brand))
+        self.assertIsNone(embed.colour)
 
     def test_audit_card_has_actor_target_reason_and_reference(self):
         embed = d.make_audit_card(
@@ -179,7 +179,8 @@ class ModernLayoutTests(unittest.TestCase):
         self.assertEqual(d.normalize_branding({})["style"], "modern")
         self.assertFalse(d.normalize_branding({})["accent_bar"])
         self.assertEqual(d.normalize_branding({"style": "neon"})["style"], "modern")
-        self.assertEqual(d.normalize_branding({"style": "classic"})["style"], "classic")
+        self.assertEqual(d.normalize_branding({"style": "classic"})["style"], "modern")
+        self.assertFalse(d.normalize_branding({"accent_bar": True})["accent_bar"])
 
     def test_layout_structure_like_galaxybot(self):
         import json
@@ -192,12 +193,12 @@ class ModernLayoutTests(unittest.TestCase):
         self.assertIsNone(container["accent_color"])
         types = [c["type"] for c in container["components"]]
         self.assertEqual(types, [9, 10, 12, 14, 10])  # section+avatar, field, banner, separator, footer
-        self.assertTrue(container["components"][0]["components"][0]["content"].startswith("### Willkommen"))
+        self.assertTrue(container["components"][0]["components"][0]["content"].startswith("## Willkommen"))
         self.assertEqual(container["components"][0]["accessory"]["media"]["url"], "https://a.example/avatar.png")
         self.assertTrue(container["components"][-1]["content"].startswith("-# "))
-        with_bar = d.normalize_branding({"accent_bar": True})
-        bar = json.loads(json.dumps(d.layout_from_spec(spec, brand=with_bar).to_components()))[0]
-        self.assertEqual(bar["accent_color"], spec["color"])
+        legacy_bar_setting = d.normalize_branding({"accent_bar": True})
+        no_bar = json.loads(json.dumps(d.layout_from_spec(spec, brand=legacy_bar_setting).to_components()))[0]
+        self.assertIsNone(no_bar["accent_color"])
 
     def test_layout_without_avatar_or_banner(self):
         import json

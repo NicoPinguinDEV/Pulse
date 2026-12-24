@@ -151,7 +151,6 @@ class TicketTools(commands.GroupCog, group_name="ticket", group_description="Wer
         embed = discord.Embed(
             title=_t(interaction, "ticket_notes_title", ticket_id=ticket["id"]),
             description="\n\n".join(blocks)[:4096],
-            color=0x64748B,
         )
         embed.set_footer(text=_t(interaction, "ticket_notes_footer", page=seite))
         await interaction.response.send_message(
@@ -265,7 +264,6 @@ class TicketTools(commands.GroupCog, group_name="ticket", group_description="Wer
         embed = discord.Embed(
             title=_t(interaction, "ticket_links_title", ticket_id=ticket["id"]),
             description="\n\n".join(blocks)[:4096],
-            color=0x64748B,
         )
         embed.set_footer(text=_t(interaction, "ticket_links_footer", page=seite, more=_t(interaction, "ticket_links_more") if has_more else ""))
         await interaction.response.send_message(
@@ -354,7 +352,6 @@ class TicketTools(commands.GroupCog, group_name="ticket", group_description="Wer
         embed = discord.Embed(
             title=_t(interaction, "ticket_summary_title", ticket_id=ticket["id"]),
             description=("**" + sections[0][0] + "**\n" + "\n".join("• " + clean(line) for line in sections[0][1]))[:3500],
-            color=0x64748B,
         )
         for title, lines in sections[1:]:
             embed.add_field(name=title, value="\n".join("• " + clean(line) for line in lines)[:1000] or "–", inline=False)
@@ -442,7 +439,6 @@ class TicketTools(commands.GroupCog, group_name="ticket", group_description="Wer
         embed = discord.Embed(
             title=_t(interaction, "ticket_similar_title", ticket_id=ticket["id"]),
             description="\n\n".join(lines)[:4096],
-            color=0x64748B,
         )
         embed.set_footer(text=_t(interaction, "ticket_similar_footer"))
         await interaction.followup.send(

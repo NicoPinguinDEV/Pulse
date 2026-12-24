@@ -38,11 +38,10 @@ DEFAULT_BRANDING = {
     "brand_name": "Pulse TeamOS",
     "footer_text": "© BOCHUM RP | V1 · Pulse TeamOS",
     "colors": dict(DEFAULT_COLORS),
-    # "modern" = Discord Components V2 container (like GalaxyBot), "classic" = embed.
+    # Pulse uses Discord Components V2 containers for a consistent, bar-free card layout.
     "style": "modern",
     "accent_bar": False,
 }
-STYLES = ("modern", "classic")
 # Components V2: all text of one message together may not exceed 4000 characters.
 LAYOUT_TEXT_LIMIT = 4000
 
@@ -73,8 +72,10 @@ def normalize_branding(raw) -> dict:
         "brand_name": brand_name or DEFAULT_BRANDING["brand_name"],
         "footer_text": footer or DEFAULT_BRANDING["footer_text"],
         "colors": {key: normalize_hex(colors_raw.get(key), default) for key, default in DEFAULT_COLORS.items()},
-        "style": raw.get("style") if raw.get("style") in STYLES else DEFAULT_BRANDING["style"],
-        "accent_bar": bool(raw.get("accent_bar", DEFAULT_BRANDING["accent_bar"])),
+        # Older installations may still have "classic" or accent_bar=true saved.
+        # Normalize both to the current neutral Components V2 design.
+        "style": DEFAULT_BRANDING["style"],
+        "accent_bar": False,
     }
 
 
@@ -110,10 +111,9 @@ def color_int(kind: str = "info", brand: dict | None = None) -> int:
     return int(palette.get(key, DEFAULT_COLORS[key]).lstrip("#"), 16)
 
 
-def color(kind: str = "info"):
-    """discord.Colour for a semantic kind ('success', 'warning', 'danger', ...)."""
-    import discord
-    return discord.Colour(color_int(kind))
+def color(kind: str = "info") -> None:
+    """Legacy embed color argument; None keeps Discord from drawing a colored side rail."""
+    return None
 
 
 def footer_text(extra: str = "") -> str:
@@ -247,7 +247,7 @@ def safe_image_url(value) -> str:
 
 def to_discord_embed(spec: dict):
     import discord
-    embed = discord.Embed(color=discord.Colour(spec["color"]), title=spec["title"] or None,
+    embed = discord.Embed(color=None, title=spec["title"] or None,
                           description=spec["description"] or None, timestamp=spec.get("timestamp"))
     for name, value, inline in spec["fields"]:
         embed.add_field(name=name, value=value, inline=inline)
@@ -458,7 +458,7 @@ def layout_text_blocks(spec: dict, *, mention_line: str = "", heading: str = "##
 
 
 def layout_from_spec(spec: dict, *, mention_line: str = "", action_items=(), action_rows=(), view=None,
-                     brand: dict | None = None, heading: str = "###", extra_blocks=(), rows_outside: bool = False):
+                     brand: dict | None = None, heading: str = "##", extra_blocks=(), rows_outside: bool = False):
     """Discord Components V2 message (container with text, avatar on the right, banner, footer).
 
     action_items: buttons placed in an action row inside the container (e.g. verification).
@@ -491,9 +491,8 @@ def layout_from_spec(spec: dict, *, mention_line: str = "", action_items=(), act
     if blocks["footer"]:
         children.append(ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small))
         children.append(ui.TextDisplay(blocks["footer"]))
-    accent = spec["color"] if brand.get("accent_bar") else None
     layout = view if view is not None else ui.LayoutView(timeout=None)
-    layout.add_item(ui.Container(*children, accent_colour=accent))
+    layout.add_item(ui.Container(*children))
     if rows_outside:
         # Like GalaxyBot panels: the selection menu sits directly below the card.
         for row in rows:
