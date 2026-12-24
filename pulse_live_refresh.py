@@ -3,7 +3,7 @@
 The common webserver shell injects this once per page. It listens to the durable event cursor through SSE
 and falls back to bounded 15-second polling when EventSource is unavailable or repeatedly fails. Events
 are filtered again by the server for the current viewer; this browser layer only filters known domains.
-A change shows a refresh hint instead of reloading automatically, so unsaved forms and scroll position survive.
+A change refreshes clean views automatically and leaves the refresh decision to users with unsaved edits.
 """
 from __future__ import annotations
 
@@ -40,7 +40,24 @@ replacements.forEach(function(row){row.old.replaceWith(document.importNode(row.f
 document.dispatchEvent(new CustomEvent('pulse:live-updated',{detail:{keys:replacements.map(function(row){return row.key;})}}));
 return true;
 }).catch(function(){return false;});}
-function safeRefresh(){if(dirty||document.hidden||refreshTimer!==null)return;refreshTimer=window.setTimeout(function(){refreshTimer=null;if(dirty||document.hidden)return;refreshRegions().then(function(updated){if(updated){n=0;text.textContent='Ansicht wurde aktualisiert';window.setTimeout(function(){if(!n)banner.hidden=true;},2500);return;}try{sessionStorage.setItem(scrollKey,String(window.scrollY||0));}catch(e){}location.reload();});},1200);}
+function safeRefresh(){
+if(dirty||document.hidden||refreshTimer!==null)return;
+refreshTimer=window.setTimeout(function(){
+  refreshTimer=null;
+  if(dirty||document.hidden)return;
+  var pageUrl=location.href;
+  refreshRegions().then(function(updated){
+    if(dirty||document.hidden||location.href!==pageUrl)return;
+    if(updated){
+      n=0;text.textContent='Ansicht wurde aktualisiert';
+      window.setTimeout(function(){if(!n)banner.hidden=true;},2500);
+      return;
+    }
+    try{sessionStorage.setItem(scrollKey,String(window.scrollY||0));}catch(e){}
+    location.reload();
+  });
+},1200);
+}
 function notice(){n++;text.textContent='Neue Änderungen ('+n+')';banner.hidden=false;safeRefresh();}
 function accept(item){if(!item||typeof item!=='object')return;if(item.seq!==undefined)remember(item.seq);if(domains.indexOf(item.domain)>=0)notice();}
 function acceptJSON(raw){try{var data=JSON.parse(raw);if(data&&data.cursor!==undefined)remember(data.cursor);return data;}catch(e){return null;}}

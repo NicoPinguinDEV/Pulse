@@ -391,6 +391,54 @@ class DashboardNavigationE2ETests(_PreviewE2EBase):
 
 
 class MyPulseE2ETests(_PreviewE2EBase):
+    def test_live_refresh_preserves_input_started_while_fetching(self):
+        page, errors = self._page()
+        page.add_init_script("""
+            window.EventSource = class extends EventTarget {
+                constructor() { super(); window.liveEvents = this; }
+                close() {}
+            };
+            const fetchPage = window.fetch.bind(window);
+            window.fetch = (url, options) => {
+                if (url === location.href && options?.headers?.Accept === 'text/html') {
+                    return new Promise(resolve => {
+                        window.finishLiveRefresh = () => resolve(new Response('', {status: 503}));
+                    });
+                }
+                return fetchPage(url, options);
+            };
+        """)
+        page.goto(self._url("/me"))
+        page.wait_for_function("window.liveEvents !== undefined")
+        page.evaluate("window.liveEvents.dispatchEvent(new MessageEvent('pulse', {data: '{\"domain\":\"team\"}'}))")
+        page.wait_for_function("window.finishLiveRefresh !== undefined")
+        reason = page.get_by_label("Grund", exact=True)
+        reason.fill("Noch nicht gespeicherter Entwurf")
+        page.evaluate("""() => {
+            window.finishLiveRefresh();
+            return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }""")
+        self.assertEqual(reason.input_value(), "Noch nicht gespeicherter Entwurf")
+        self.assertTrue(page.get_by_role("button", name="Aktualisieren", exact=True).is_visible())
+        self.assertEqual(errors, [])
+
+    def test_melonly_opens_selected_player_when_exact_lookup_fails(self):
+        page, errors = self._page()
+        page.route("**/api/roblox-search?*", lambda route: route.fulfill(json={
+            "success": True, "users": [{"id": "123456", "name": "TestPlayer", "displayName": "Test Player"}],
+        }))
+        page.route("**/api/roblox-user?*", lambda route: route.fulfill(json={
+            "success": False, "message": "Roblox ist gerade nicht erreichbar",
+        }))
+        page.goto(self._url("/me"))
+        page.get_by_label("Roblox-Spieler suchen").fill("Te")
+        page.locator("#melonlySuggestions").get_by_role("button", name="TestPlayer", exact=False).click()
+        player_file = page.locator("#melonlyFileCard")
+        player_file.wait_for(state="visible", timeout=5_000)
+        self.assertIn("123456", player_file.inner_text())
+        self.assertEqual(page.locator("#melonlyId").input_value(), "123456")
+        self.assertEqual(errors, [])
+
     def test_three_column_layout_and_expanded_recent_history(self):
         logs_file = next(Path(self.tmp.name).glob("pulse-preview-*")) / "logs.json"
         logs_file.write_text(json.dumps([
