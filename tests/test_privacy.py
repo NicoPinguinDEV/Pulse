@@ -1,7 +1,7 @@
 """D-08: visibility of the team file (E-3), privacy notice, retention and data export."""
-import json
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -375,7 +375,7 @@ class RetentionTests(unittest.TestCase):
         subject_id = "100000000000000123"
         row_count = 6205
         database = Path(ws.DATA_DIR) / "pulse_suite.db"
-        with sqlite3.connect(database) as con:
+        with closing(sqlite3.connect(database)) as con, con:
             con.execute(
                 "CREATE TABLE suite_large_export_rows("
                 "user_id TEXT NOT NULL, row_id INTEGER NOT NULL, payload TEXT NOT NULL)"
@@ -623,7 +623,7 @@ class RetentionTests(unittest.TestCase):
         ])
 
         suite_path = Path(ws.DATA_DIR) / "pulse_suite.db"
-        with sqlite3.connect(suite_path) as con:
+        with closing(sqlite3.connect(suite_path)) as con, con:
             con.execute(
                 "CREATE TABLE suite_interviews("
                 "id TEXT PRIMARY KEY, application_id TEXT, applicant_id TEXT, applicant_name TEXT, "
@@ -646,7 +646,7 @@ class RetentionTests(unittest.TestCase):
                 ("suite-audit-linked", "1", "2026-11-02T10:00:00", "900", "Reviewer",
                  app_id, "Synthetic Applicant", "application_reviewed", "Synthetic detail", "req-1", "GENESIS", "hash"),
             )
-        with sqlite3.connect(Path(ws.DATA_DIR) / "pulse.db") as con:
+        with closing(sqlite3.connect(Path(ws.DATA_DIR) / "pulse.db")) as con, con:
             con.execute(
                 "INSERT INTO calendar_events(id,title,starts_at,created_by_id,created_by_name,created_at) "
                 "VALUES(?,?,?,?,?,?)",
@@ -684,7 +684,7 @@ class RetentionTests(unittest.TestCase):
         suite_path = Path(ws.DATA_DIR) / "pulse_suite.db"
         user_id = "100000000000000033"
         expected_rows = 5_025
-        with sqlite3.connect(suite_path) as con:
+        with closing(sqlite3.connect(suite_path)) as con, con:
             con.execute("CREATE TABLE suite_members(user_id TEXT, notes TEXT)")
             con.executemany(
                 "INSERT INTO suite_members VALUES(?,?)",
@@ -728,12 +728,12 @@ class RetentionTests(unittest.TestCase):
             }
         })
         suite_path = Path(ws.DATA_DIR) / "pulse_suite.db"
-        with sqlite3.connect(suite_path) as con:
+        with closing(sqlite3.connect(suite_path)) as con, con:
             con.execute("CREATE TABLE suite_interviews(id TEXT PRIMARY KEY, application_id TEXT, applicant_id TEXT)")
             con.execute("INSERT INTO suite_interviews VALUES(?,?,?)", ("int-linked", "old_rejected", "100000000000000044"))
             con.execute("CREATE TABLE suite_audit(id TEXT PRIMARY KEY, target_id TEXT)")
             con.execute("INSERT INTO suite_audit VALUES(?,?)", ("aud-linked", "old_rejected"))
-        with sqlite3.connect(Path(ws.DATA_DIR) / "pulse.db") as con:
+        with closing(sqlite3.connect(Path(ws.DATA_DIR) / "pulse.db")) as con, con:
             con.execute(
                 "INSERT INTO calendar_events(id,title,starts_at,created_by_id,created_by_name,created_at) "
                 "VALUES(?,?,?,?,?,?)",

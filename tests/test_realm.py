@@ -1,8 +1,8 @@
 """Audit #50: IC-/OOC-Modell (Validierung, Fälle, Spielermeldungen, Filter, Nachtragen, Registry; temp DB, ohne Discord)."""
 import asyncio
-import json
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -113,7 +113,7 @@ class CaseTests(Base):
             c.execute("ALTER TABLE ultimate_cases DROP COLUMN realm")
         with patch.object(pu, "_INIT", False):
             pu.setup()
-        with sqlite3.connect(pu.ultimate_db()) as c:
+        with closing(sqlite3.connect(pu.ultimate_db())) as c, c:
             self.assertIn("realm", {r[1] for r in c.execute("PRAGMA table_info(ultimate_cases)")})
 
 
@@ -141,7 +141,7 @@ class ReportTests(Base):
     def test_old_report_table_without_the_column_is_migrated(self):
         import sqlite3
         row = self.report(realm="ic")
-        with sqlite3.connect(reports.DB_PATH) as c:
+        with closing(sqlite3.connect(reports.DB_PATH)) as c, c:
             c.execute("ALTER TABLE discord_player_reports DROP COLUMN realm")
         self.assertEqual(reports.get_report(row["id"])["realm"], "")          # Migration beim nächsten Zugriff, Altwert nicht erfunden
 

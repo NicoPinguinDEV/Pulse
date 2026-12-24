@@ -91,6 +91,7 @@ class WarningCounterTests(unittest.TestCase):
 class SearchOracleTests(unittest.TestCase):
     def test_next_search_hides_cases_and_roblox_from_non_leads(self):
         conn = sqlite3.connect(":memory:")
+        self.addCleanup(conn.close)
         conn.row_factory = sqlite3.Row
         conn.executescript("""
             CREATE TABLE ultimate_roblox_profiles(roblox_id,username,display_name,status);
