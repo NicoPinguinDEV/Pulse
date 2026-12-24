@@ -256,7 +256,13 @@ body.pulse-cursor-text #pulseCustomCursor{opacity:0}
 .pulse-command-item:hover{background:rgba(255,118,92,.09);color:var(--text);transform:translateX(2px)}
 .pulse-key{background:var(--surface2);border-radius:7px}
 #main-content{min-width:0}
+.pulse-admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:2px;min-width:0}
+.pulse-admin-card{height:100%;min-width:0;overflow-wrap:anywhere;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.pulse-admin-card .pulse-section-title{line-height:1.3}
+.pulse-hero-grid>*{min-width:0}
+.pulse-hero-box{max-width:100%}
+@media(max-width:767px){.pulse-admin-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.pulse-admin-card{padding:16px!important}.pulse-title{font-size:clamp(22px,6vw,28px);line-height:1.12}}
 @media(max-width:767px){#pulseSidebar nav a:hover{transform:none}.pulse-card:hover,.pulse-stat:hover{transform:none}.pulse-topbar{top:7px}}
-@media(prefers-reduced-motion:reduce){#pulseCustomCursor{display:none!important}.pulse-card,.pulse-stat,.pulse-row,.pulse-btn,.pulse-icon-btn,#pulseSidebar nav a{transition:none!important;transform:none!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}#pulseCustomCursor{display:none!important}.pulse-card,.pulse-stat,.pulse-row,.pulse-btn,.pulse-icon-btn,#pulseSidebar nav a{transform:none!important}}
 </style>
 """

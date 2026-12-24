@@ -94,8 +94,8 @@ PARTICLE_JS = r"""
   }
   function count(){
     const small=W<768||!FINE.matches, area=W*H;
-    let n=Math.round(area/(small?20000:13000));
-    n=Math.min(n,small?48:150); n=Math.max(n,small?18:40);
+    let n=Math.round(area/(small?26000:21000));
+    n=Math.min(n,small?36:100); n=Math.max(n,small?16:32);
     if((navigator.hardwareConcurrency||8)<=4)n=Math.round(n*.7);
     return n;
   }
@@ -134,7 +134,7 @@ PARTICLE_JS = r"""
   function draw(t){
     const dark=document.documentElement.classList.contains('dark');
     ctx.clearRect(0,0,W,H);
-    const L=linkD, L2=L*L, n=parts.length, lr=dark?255:220, lg=dark?45:30, lb=dark?55:40, la=dark?.42:.22, R=mouse.r;
+    const L=linkD, L2=L*L, n=parts.length, lr=dark?255:220, lg=dark?45:30, lb=dark?55:40, la=dark?.25:.14, R=mouse.r;
     ctx.lineWidth=.7;
     for(let i=0;i<n;i++){const a=parts[i];
       for(let j=i+1;j<n;j++){const b=parts[j], ex=a.x-b.x; if(ex>L||ex<-L)continue; const ey=a.y-b.y; if(ey>L||ey<-L)continue;
@@ -144,7 +144,7 @@ PARTICLE_JS = r"""
         if(al<.01)continue;
         ctx.strokeStyle='rgba('+lr+','+lg+','+lb+','+al.toFixed(3)+')'; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();}}
     for(const p of parts){
-      const tw=.75+.25*Math.sin(t*.0012+p.ph), al=(dark?.75:.40)*p.z*tw;
+      const tw=.75+.25*Math.sin(t*.0012+p.ph), al=(dark?.52:.32)*p.z*tw;
       if(p.s>1.3){ctx.globalAlpha=al*(dark?.7:.30); const g=p.s*7; ctx.drawImage(sprite,p.x-g/2,p.y-g/2,g,g);}
       ctx.globalAlpha=Math.min(1,al+.2); ctx.fillStyle=p.dark?(dark?'#8D3224':'#8D3224'):(dark?'#FF765C':'#B94732');
       ctx.beginPath(); ctx.arc(p.x,p.y,p.s,0,6.283); ctx.fill();
