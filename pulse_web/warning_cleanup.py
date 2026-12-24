@@ -1,8 +1,6 @@
 """Legacy dashboard warning operations: warning cleanup. """
 
-from pulse_web._compat import bind_legacy_namespace as _bind_legacy_namespace
-_bind_legacy_namespace(globals())
-del _bind_legacy_namespace
+import webserver as ws
 
 async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dict | None = None) -> dict:
     """Reverse temporary warning sanctions once no active team warnings remain.
@@ -11,10 +9,10 @@ async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dic
     can be reversed automatically. Re-hiring always requires an explicit manager action.
     """
     result = {"restored": [], "failed": [], "changed": False}
-    if not guild or not member or active_warns(entry):
+    if not guild or not member or ws.active_warns(entry):
         return result
 
-    cfg = config or load_config()
+    cfg = config or ws.load_config()
     team_role_ids = {
         int(role_id) for role_id in (cfg.get("team_role_ids") or [])
         if str(role_id).isdigit()
@@ -35,7 +33,7 @@ async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dic
         for item in warnings
     )
     if permanent_team_kick:
-        stamp = now_de().isoformat(timespec="seconds")
+        stamp = ws.now_de().isoformat(timespec="seconds")
         for item in warnings:
             if not isinstance(item, dict):
                 continue
@@ -67,7 +65,7 @@ async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dic
                 and not item_consequences.get("downrank_reverted_at")
                 and not item_consequences.get("downrank_restore_skipped_at")
             ):
-                item_consequences["downrank_restore_skipped_at"] = now_de().isoformat(timespec="seconds")
+                item_consequences["downrank_restore_skipped_at"] = ws.now_de().isoformat(timespec="seconds")
                 result["changed"] = True
 
     # Reverse only temporary warning sanctions. Team-Kicks remain permanent; a manager must re-hire explicitly.
@@ -94,11 +92,11 @@ async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dic
 
             # If a manager already re-hired the member, do not overwrite their edit.
             if current_team_ids:
-                consequences["team_kick_restore_skipped_at"] = now_de().isoformat(timespec="seconds")
+                consequences["team_kick_restore_skipped_at"] = ws.now_de().isoformat(timespec="seconds")
                 result["changed"] = True
             elif not previous_ids:
                 # Older records did not keep a snapshot of the old rank.
-                consequences["team_kick_restore_skipped_at"] = now_de().isoformat(timespec="seconds")
+                consequences["team_kick_restore_skipped_at"] = ws.now_de().isoformat(timespec="seconds")
                 result["changed"] = True
             else:
                 previous_roles = [guild.get_role(role_id) for role_id in previous_ids]
@@ -117,17 +115,17 @@ async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dic
                             reason=f"Warn-Folge aufgehoben: keine aktiven Team-Warnungen mehr (Warn {warn.get('id')})",
                         )
                         current_team_ids.update(previous_ids)
-                        consequences["team_kick_reverted_at"] = now_de().isoformat(timespec="seconds")
+                        consequences["team_kick_reverted_at"] = ws.now_de().isoformat(timespec="seconds")
                         result["restored"].extend(role.name for role in previous_roles)
                         result["changed"] = True
-                        log_audit(
+                        ws.log_audit(
                             "Pulse – Warn-Ablaufkontrolle",
                             "system",
                             "Team-Kick-Folge aufgehoben",
                             f"{member.display_name} ({member.id}) · Teamrollen wiederhergestellt: "
                             f"{', '.join(role.name for role in previous_roles)} · keine aktiven Warnungen mehr.",
                         )
-                    except (discord.Forbidden, discord.HTTPException) as exc:
+                    except (ws.discord.Forbidden, ws.discord.HTTPException) as exc:
                         result["failed"].append(f"Team-Kick-Rücknahme: {type(exc).__name__}")
 
         if (
@@ -154,12 +152,12 @@ async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dic
             # Only undo the exact rank that Pulse applied; respect later manual changes.
             if downrank_to_id and current_team_ids != {downrank_to_id}:
                 if current_team_ids:
-                    consequences["downrank_restore_skipped_at"] = now_de().isoformat(timespec="seconds")
+                    consequences["downrank_restore_skipped_at"] = ws.now_de().isoformat(timespec="seconds")
                     result["changed"] = True
                 continue
             if not previous_ids:
                 # Safe migration behavior: do not guess a rank for pre-7.8.8 records.
-                consequences["downrank_restore_skipped_at"] = now_de().isoformat(timespec="seconds")
+                consequences["downrank_restore_skipped_at"] = ws.now_de().isoformat(timespec="seconds")
                 result["changed"] = True
                 continue
 
@@ -191,23 +189,23 @@ async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dic
                     )
                 current_team_ids.difference_update(role.id for role in roles_to_remove)
                 current_team_ids.update(role.id for role in previous_roles)
-                consequences["downrank_reverted_at"] = now_de().isoformat(timespec="seconds")
+                consequences["downrank_reverted_at"] = ws.now_de().isoformat(timespec="seconds")
                 result["restored"].extend(role.name for role in previous_roles)
                 result["changed"] = True
-                log_audit(
+                ws.log_audit(
                     "Pulse – Warn-Ablaufkontrolle",
                     "system",
                     "Downrank-Folge aufgehoben",
                     f"{member.display_name} ({member.id}) · Teamrolle(n) wiederhergestellt: "
                     f"{', '.join(role.name for role in previous_roles)} · keine aktiven Warnungen mehr.",
                 )
-            except (discord.Forbidden, discord.HTTPException) as exc:
+            except (ws.discord.Forbidden, ws.discord.HTTPException) as exc:
                 result["failed"].append(f"Downrank-Rücknahme: {type(exc).__name__}")
 
     if result["restored"]:
         unique_names = list(dict.fromkeys(result["restored"]))
         try:
-            await send_dm_notification(
+            await ws.send_dm_notification(
                 member,
                 f"✅ Deine Team-Warnungen sind abgelaufen oder wurden zurückgezogen. "
                 f"Folgende zeitlich gebundene Team-Bestrafung(en) wurden aufgehoben: {', '.join(unique_names)}.",
@@ -215,12 +213,12 @@ async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dic
         except Exception as exc:
             print(f"⚠️ DM zu aufgehobenen Warn-Folgen für {member.id} fehlgeschlagen: {exc}")
         try:
-            await send_team_update_embed(
+            await ws.send_team_update_embed(
                 guild,
                 "✅ Team-Update: Warn-Folgen aufgehoben",
                 f"Für {member.mention} sind keine aktiven Team-Warnungen mehr vorhanden. "
                 "Automatisch gespeicherte Downrank-/Team-Kick-Folgen wurden geprüft und gegebenenfalls zurückgenommen.",
-                _pulse_color("success"),
+                ws._pulse_color("success"),
                 target=member.mention,
                 action="Warn-Folgen aufgehoben",
                 actor="Pulse – automatische Warn-Ablaufkontrolle",
@@ -243,11 +241,11 @@ async def cleanup_expired_team_warnings(guild, config: dict | None = None):
         result["failed"] = 1
         return result
 
-    team_db = load_json(DATA_FILE, {})
+    team_db = ws.load_json(ws.DATA_FILE, {})
     if not isinstance(team_db, dict):
         return result
 
-    current = now_de()
+    current = ws.now_de()
     current_iso = current.isoformat(timespec="seconds")
     changed = False
     users_to_process = []
@@ -255,13 +253,13 @@ async def cleanup_expired_team_warnings(guild, config: dict | None = None):
     for user_id, entry in team_db.items():
         if not isinstance(entry, dict):
             continue
-        changed = normalize_warns(entry) or changed
+        changed = ws.normalize_warns(entry) or changed
         newly_expired = []
         for warn in entry.get("warns_list", []) or []:
             if not isinstance(warn, dict):
                 continue
             result["checked"] += 1
-            if warn.get("active", True) and not warn.get("revoked_at") and warning_is_expired(warn, current):
+            if warn.get("active", True) and not warn.get("revoked_at") and ws.warning_is_expired(warn, current):
                 warn["active"] = False
                 warn["expired_at"] = current_iso
                 warn["expired_reason"] = "Gültigkeitsdauer abgelaufen"
@@ -279,7 +277,7 @@ async def cleanup_expired_team_warnings(guild, config: dict | None = None):
             and not warn.get("expiry_roles_sync_skipped_at")
         ]
 
-        no_active_warnings = not active_warns(entry)
+        no_active_warnings = not ws.active_warns(entry)
         sanctions_pending = no_active_warnings and any(
             isinstance(warn, dict)
             and (
@@ -303,9 +301,9 @@ async def cleanup_expired_team_warnings(guild, config: dict | None = None):
     # Persist expiry timestamps before making Discord API calls. A temporary API
     # error must not reactivate a warning, and pending role sync is retried below.
     if changed:
-        save_json(DATA_FILE, team_db)
+        ws.save_json(ws.DATA_FILE, team_db)
 
-    cfg = config or load_config()
+    cfg = config or ws.load_config()
     sanctions_changed = False
     state_changed = False
 
@@ -319,7 +317,7 @@ async def cleanup_expired_team_warnings(guild, config: dict | None = None):
         if member is None and numeric_user_id and (newly_expired or pending_expired):
             try:
                 member = await guild.fetch_member(int(user_id))
-            except discord.NotFound:
+            except ws.discord.NotFound:
                 member_not_found = True
             except Exception as exc:
                 result["failed"] += 1
@@ -330,7 +328,7 @@ async def cleanup_expired_team_warnings(guild, config: dict | None = None):
 
         if member:
             if pending_expired:
-                report = await sync_warn_roles(guild, member, len(active_warns(entry)), cfg)
+                report = await ws.sync_warn_roles(guild, member, len(ws.active_warns(entry)), cfg)
                 if report.get("ok"):
                     for warn in pending_expired:
                         warn["expiry_roles_synced_at"] = current_iso
@@ -343,8 +341,8 @@ async def cleanup_expired_team_warnings(guild, config: dict | None = None):
                     message = report.get("message") or "Unbekannter Fehler"
                     print(f"⚠️ Warnrollen-Sync für {user_id} fehlgeschlagen: {message}")
 
-            if not active_warns(entry):
-                restoration = await restore_expired_warn_sanctions(guild, member, entry, cfg)
+            if not ws.active_warns(entry):
+                restoration = await ws.restore_expired_warn_sanctions(guild, member, entry, cfg)
                 if restoration.get("changed"):
                     sanctions_changed = True
                 result["sanctions_restored"] += len(restoration.get("restored", []))
@@ -368,7 +366,7 @@ async def cleanup_expired_team_warnings(guild, config: dict | None = None):
         # next scheduled cleanup will retry; expiry itself remains persisted.
         if newly_expired:
             reasons = "; ".join(str(w.get("reason") or "Kein Grund") for w in newly_expired[:3])
-            log_audit(
+            ws.log_audit(
                 "Pulse – automatische Warn-Ablaufkontrolle",
                 "system",
                 "Team-Warnung abgelaufen",
@@ -376,16 +374,16 @@ async def cleanup_expired_team_warnings(guild, config: dict | None = None):
             )
             if member:
                 try:
-                    await send_dm_notification(
+                    await ws.send_dm_notification(
                         member,
                         f"✅ Deine Team-Verwarnung(en) bei **{guild.name}** sind abgelaufen. "
-                        f"Verbleibende aktive Warnungen: {len(active_warns(entry))}/5.",
+                        f"Verbleibende aktive Warnungen: {len(ws.active_warns(entry))}/5.",
                     )
                 except Exception as exc:
                     print(f"⚠️ DM über abgelaufene Warnung für {user_id} fehlgeschlagen: {exc}")
 
     if sanctions_changed or state_changed:
-        save_json(DATA_FILE, team_db)
+        ws.save_json(ws.DATA_FILE, team_db)
     return result
 
 async def process_expired_probations(guild) -> dict:
@@ -395,10 +393,10 @@ async def process_expired_probations(guild) -> dict:
         result["failed"] = 1
         return result
 
-    team_db = load_json(DATA_FILE, {})
+    team_db = ws.load_json(ws.DATA_FILE, {})
     if not isinstance(team_db, dict):
         return result
-    current = now_de()
+    current = ws.now_de()
     changed = False
     completed = []
     for user_id, entry in team_db.items():
@@ -409,7 +407,7 @@ async def process_expired_probations(guild) -> dict:
             continue
         result["checked"] += 1
         try:
-            expires_at = parse_dt(str(probation.get("expires_at") or ""))
+            expires_at = ws.parse_dt(str(probation.get("expires_at") or ""))
         except (TypeError, ValueError, OverflowError):
             result["failed"] += 1
             continue
@@ -424,11 +422,11 @@ async def process_expired_probations(guild) -> dict:
         result["completed"] += 1
 
     if changed:
-        save_json(DATA_FILE, team_db)
+        ws.save_json(ws.DATA_FILE, team_db)
     for user_id, probation in completed:
         member = guild.get_member(int(user_id)) if str(user_id).isdigit() else None
         display_name = member.display_name if member else f"User {user_id}"
-        log_audit(
+        ws.log_audit(
             "Pulse – Probezeit-Automatik",
             "system",
             "Probezeit abgeschlossen",

@@ -107,6 +107,7 @@ class SystemCheckTests(unittest.TestCase):
 
     def test_sqlite_diagnostics_are_read_only_and_skip_missing_optional_databases(self):
         import sqlite3
+        from contextlib import closing
         import tempfile
         from pathlib import Path
         from unittest.mock import patch
@@ -114,7 +115,7 @@ class SystemCheckTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             for name in ("pulse.db", "pulse_suite.db"):
-                with sqlite3.connect(base / name) as connection:
+                with closing(sqlite3.connect(base / name)) as connection, connection:
                     connection.execute("CREATE TABLE sample(value TEXT)")
                     connection.execute("INSERT INTO sample(value) VALUES ('kept')")
             before = {name: (base / name).read_bytes() for name in ("pulse.db", "pulse_suite.db")}

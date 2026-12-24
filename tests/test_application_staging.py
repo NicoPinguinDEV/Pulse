@@ -1,6 +1,7 @@
 """Synthetic tests for isolated Phase 15.6f SQLite staging and parity checks."""
 import os
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -49,7 +50,7 @@ class ApplicationStagingTests(unittest.TestCase):
         self.assertTrue(report["metadata_matches"])
         self.assertEqual(self.snapshot.payload, self.payload)
 
-        with sqlite3.connect(self.target) as db:
+        with closing(sqlite3.connect(self.target)) as db, db:
             self.assertEqual(
                 db.execute("PRAGMA user_version").fetchone()[0],
                 APPLICATION_STAGING_SCHEMA_VERSION,
@@ -70,7 +71,7 @@ class ApplicationStagingTests(unittest.TestCase):
 
     def test_verify_is_read_only_and_reports_tampered_payload(self):
         create_application_staging_database(self.snapshot, self.target)
-        with sqlite3.connect(self.target) as db:
+        with closing(sqlite3.connect(self.target)) as db, db:
             db.execute(
                 "UPDATE application_records SET payload_json=? WHERE application_id=?",
                 ('{"status":"changed"}', "app-1"),
@@ -79,7 +80,7 @@ class ApplicationStagingTests(unittest.TestCase):
         self.assertTrue(report["read_only"])
         self.assertFalse(report["valid"])
         self.assertFalse(report["payloads_equal"])
-        with sqlite3.connect(self.target.as_uri() + "?mode=ro", uri=True) as db:
+        with closing(sqlite3.connect(self.target.as_uri() + "?mode=ro", uri=True)) as db, db:
             self.assertEqual(
                 db.execute(
                     "SELECT payload_json FROM application_records WHERE application_id=?",
@@ -90,7 +91,7 @@ class ApplicationStagingTests(unittest.TestCase):
 
     def test_staging_schema_rejects_null_application_ids(self):
         create_application_staging_database(self.snapshot, self.target)
-        with sqlite3.connect(self.target) as db:
+        with closing(sqlite3.connect(self.target)) as db, db:
             columns = db.execute("PRAGMA table_info(application_records)").fetchall()
             application_id = next(column for column in columns if column[1] == "application_id")
             self.assertEqual(application_id[3], 1, "application_id must be explicitly NOT NULL")
@@ -108,7 +109,7 @@ class ApplicationStagingTests(unittest.TestCase):
 
     def test_schema_drift_is_detected_by_read_only_verification(self):
         create_application_staging_database(self.snapshot, self.target)
-        with sqlite3.connect(self.target) as db:
+        with closing(sqlite3.connect(self.target)) as db, db:
             db.execute("DROP INDEX idx_application_records_user")
         report = verify_application_staging_database(self.snapshot, self.target)
         self.assertFalse(report["valid"])
@@ -116,7 +117,7 @@ class ApplicationStagingTests(unittest.TestCase):
 
     def test_schema_contract_detects_missing_not_null_constraint(self):
         create_application_staging_database(self.snapshot, self.target)
-        with sqlite3.connect(self.target) as db:
+        with closing(sqlite3.connect(self.target)) as db, db:
             db.execute("DROP INDEX idx_application_records_user")
             db.execute("DROP INDEX idx_application_records_status_updated")
             db.execute("ALTER TABLE application_records RENAME TO application_records_old")
@@ -151,7 +152,7 @@ class ApplicationStagingTests(unittest.TestCase):
 
     def test_schema_contract_detects_missing_metadata_check_constraints(self):
         create_application_staging_database(self.snapshot, self.target)
-        with sqlite3.connect(self.target) as db:
+        with closing(sqlite3.connect(self.target)) as db, db:
             db.execute(
                 "ALTER TABLE application_staging_meta RENAME TO application_staging_meta_old"
             )

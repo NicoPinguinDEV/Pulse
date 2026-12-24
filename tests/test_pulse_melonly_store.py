@@ -1,4 +1,5 @@
 import os
+from contextlib import closing
 import tempfile
 import threading
 import unittest
@@ -89,7 +90,7 @@ class MelonlyStoreTests(unittest.TestCase):
             thread.join()
         self.assertEqual(errors, [])
         self.assertEqual(self.store.count(), 20)
-        with sqlite3_connect(self.db) as con:
+        with closing(sqlite3_connect(self.db)) as con, con:
             seqs = [row[0] for row in con.execute("SELECT seq FROM melonly_logs ORDER BY seq")]
         self.assertEqual(seqs, list(range(1, 21)))
 

@@ -1,6 +1,8 @@
 import hashlib
 import json
+import os
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -44,8 +46,9 @@ class MelonlyMigrationTests(unittest.TestCase):
         self.assertEqual(MelonlyStore(self.database).export_all(), entries)
         self.assertTrue(Path(result["json_backup"]).is_file())
         self.assertEqual(Path(result["json_backup"]).read_bytes(), original)
-        self.assertEqual(Path(result["json_backup"]).stat().st_mode & 0o777, 0o600)
-        with sqlite3.connect(self.database) as con:
+        if os.name != "nt":  # Windows reports POSIX mode bits differently.
+            self.assertEqual(Path(result["json_backup"]).stat().st_mode & 0o777, 0o600)
+        with closing(sqlite3.connect(self.database)) as con, con:
             self.assertEqual(con.execute("PRAGMA integrity_check").fetchone()[0], "ok")
             self.assertEqual(
                 con.execute("SELECT seq FROM melonly_logs ORDER BY seq").fetchall(),
@@ -87,14 +90,14 @@ class MelonlyMigrationTests(unittest.TestCase):
         self.assertFalse(self.database.exists())
 
     def test_existing_database_is_backed_up_before_schema_is_added(self):
-        with sqlite3.connect(self.database) as con:
+        with closing(sqlite3.connect(self.database)) as con, con:
             con.execute("CREATE TABLE existing_data (value TEXT)")
             con.execute("INSERT INTO existing_data VALUES ('keep')")
         self.write_source([{"id": "a"}])
         result = migrate_json_to_sqlite(self.source, self.database, self.backups)
         backup = Path(result["database_backup"])
         self.assertTrue(backup.is_file())
-        with sqlite3.connect(backup) as con:
+        with closing(sqlite3.connect(backup)) as con, con:
             self.assertEqual(con.execute("SELECT value FROM existing_data").fetchone()[0], "keep")
             self.assertEqual(
                 con.execute("SELECT name FROM sqlite_master WHERE name='melonly_logs'").fetchone(),
@@ -110,7 +113,7 @@ class MelonlyMigrationTests(unittest.TestCase):
             migrate_json_to_sqlite(self.source, self.database, self.backups)
         self.assertEqual(store.export_all(), [{"id": "preexisting", "target_user": "KeepMe"}])
         self.assertEqual(self.source.read_bytes(), original)
-        with sqlite3.connect(self.database) as con:
+        with closing(sqlite3.connect(self.database)) as con, con:
             self.assertEqual(
                 con.execute("SELECT COUNT(*) FROM schema_migrations WHERE name='melonly_logs_sqlite_v1'").fetchone()[0],
                 0,
@@ -128,7 +131,7 @@ class MelonlyMigrationTests(unittest.TestCase):
         entries = [{"id": "a", "unknown": ["x", 1]}, {"id": "b"}]
         self.write_source(entries)
         migrate_json_to_sqlite(self.source, self.database, self.backups)
-        with sqlite3.connect(self.database) as con:
+        with closing(sqlite3.connect(self.database)) as con, con:
             con.execute(
                 "UPDATE melonly_logs_meta SET value='sqlite' WHERE key='active_backend'"
             )
@@ -148,7 +151,7 @@ class MelonlyMigrationTests(unittest.TestCase):
         ]
         raw = self.write_source(entries)
         source_hash = hashlib.sha256(raw).hexdigest()
-        with sqlite3.connect(self.database) as con:
+        with closing(sqlite3.connect(self.database)) as con, con:
             con.executescript(
                 """
                 CREATE TABLE melonly_logs (
@@ -199,7 +202,7 @@ class MelonlyMigrationTests(unittest.TestCase):
             [entry["id"] for entry in MelonlyStore(self.database).player_history("100")],
             ["a"],
         )
-        with sqlite3.connect(self.database) as con:
+        with closing(sqlite3.connect(self.database)) as con, con:
             columns = {row[1] for row in con.execute("PRAGMA table_info(melonly_logs)")}
             self.assertIn("roblox_id_key", columns)
             self.assertEqual(
@@ -210,7 +213,7 @@ class MelonlyMigrationTests(unittest.TestCase):
             [entry["id"] for entry in MelonlyStore(self.database).player_history("0")],
             [],
         )
-        with sqlite3.connect(self.database) as con:
+        with closing(sqlite3.connect(self.database)) as con, con:
             self.assertEqual(con.execute("PRAGMA integrity_check").fetchone()[0], "ok")
 
 if __name__ == "__main__":

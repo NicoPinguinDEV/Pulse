@@ -35,6 +35,9 @@ from pulse_intelligence import (
 
 
 def read(name: str) -> str:
+    if name.startswith("pulse_web/") and name.endswith(".py"):
+        from tests.source_catalog import web_source
+        return web_source(name)
     source = (ROOT / name).read_text(encoding="utf-8")
     # Static checks follow the logical component across extracted source files.
     if name == "pulse_db.py":
@@ -75,7 +78,7 @@ def assert_function_is_async(name: str, function_name: str) -> None:
 
 
 def main() -> None:
-    for name in ("main.py", "webserver.py", "pulse_web/__init__.py", "pulse_web/_compat.py", "pulse_web/ui.py", "pulse_web/dashboard.py", "pulse_web/tickets.py", "pulse_web/team.py", "pulse_web/applications.py", "pulse_web/backups.py", "pulse_web/administration.py", "pulse_db.py", "pulse_pro.py", "pulse_version.py", "pulse_nickname_utils.py", "cogs/role_nickname_prefixes.py", "cogs/honeypot.py", "cogs/server_stats.py", "cogs/notruf_hamburg_stats.py", "cogs/voice_support.py", "pulse_voice_support_utils.py", "cogs/pulse_pro.py", "pulse_ultimate.py", "pulse_ai_resilience.py", "pulse_safety.py", "pulse_melonly.py", "pulse_shift_utils.py", "pulse_activity_utils.py", "cogs/activity_check.py", "cogs/abmeldung.py", "pulse_intelligence.py", "pulse_team_protection.py", "pulse_shared/__init__.py", "pulse_shared/utils/__init__.py", "pulse_shared/utils/activity.py", "pulse_shared/utils/cockpit.py", "pulse_shared/utils/home.py", "pulse_shared/utils/nickname.py", "pulse_shared/utils/roles.py", "pulse_shared/utils/social.py", "pulse_shared/utils/shifts.py", "pulse_shared/utils/voice_support.py", "pulse_shared/utils/channel_rename.py", "pulse_shared/utils/time.py", "pulse_shared/utils/safe_path.py"):
+    for name in ("main.py", "webserver.py", "pulse_web/__init__.py", "pulse_web/ui.py", "pulse_web/dashboard.py", "pulse_web/tickets.py", "pulse_web/team.py", "pulse_web/applications.py", "pulse_web/backups.py", "pulse_web/administration.py", "pulse_db.py", "pulse_pro.py", "pulse_version.py", "pulse_nickname_utils.py", "cogs/role_nickname_prefixes.py", "cogs/honeypot.py", "cogs/server_stats.py", "cogs/notruf_hamburg_stats.py", "cogs/voice_support.py", "pulse_voice_support_utils.py", "cogs/pulse_pro.py", "pulse_ultimate.py", "pulse_ai_resilience.py", "pulse_safety.py", "pulse_melonly.py", "pulse_shift_utils.py", "pulse_activity_utils.py", "cogs/activity_check.py", "cogs/abmeldung.py", "pulse_intelligence.py", "pulse_team_protection.py", "pulse_shared/__init__.py", "pulse_shared/utils/__init__.py", "pulse_shared/utils/activity.py", "pulse_shared/utils/cockpit.py", "pulse_shared/utils/home.py", "pulse_shared/utils/nickname.py", "pulse_shared/utils/roles.py", "pulse_shared/utils/social.py", "pulse_shared/utils/shifts.py", "pulse_shared/utils/voice_support.py", "pulse_shared/utils/channel_rename.py", "pulse_shared/utils/time.py", "pulse_shared/utils/safe_path.py"):
         parse(name)
 
     web_domain_paths = (
@@ -94,6 +97,8 @@ def main() -> None:
         "pulse_web/action_dispatch.py",
     )
     web = read("webserver.py") + "\n" + "\n".join(read(path).replace("ws.", "") if "/action_" in path else read(path) for path in web_domain_paths)
+    web += "\n" + read("pulse_permissions.py")
+    web = web.replace("ws.", "").replace("@router.", "@app.")
     pro = read("pulse_pro.py")
     main = read("main.py")
     shift_utils = read("pulse_shared/utils/shifts.py")
@@ -361,8 +366,8 @@ def main() -> None:
     assert "def dashboard_permission_boxes(" in web
     assert "def dashboard_discord_role_boxes(" in web
     assert 'dashboard_discord_role_ids: List[int] = Form(default=[])' in web
-    assert '"save_dashboard_role": "admin"' in web
-    assert '"delete_dashboard_role": "admin"' in web
+    assert '"save_dashboard_role": "admin"' in read("pulse_permissions.py")
+    assert '"delete_dashboard_role": "admin"' in read("pulse_permissions.py")
     assert '"discord_role_ids": valid_role_ids' in web
     # A-03: the rule now lives in pulse_permissions (behaviour test: tests/test_permissions.py).
     assert "& member_role_ids & team_ids" in read("pulse_permissions.py")
@@ -1427,4 +1432,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

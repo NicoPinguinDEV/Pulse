@@ -350,7 +350,11 @@ async def security_headers(request: Request, call_next):
         if not request.url.path.startswith("/static"):
             import pulse_ops
             route = request.scope.get("route")
-            pulse_ops.LATENCY.record(f"{request.method} {getattr(route, 'path', '(unbekannt)')}", (time.perf_counter() - started) * 1000, response.status_code)
+            elapsed_ms = (time.perf_counter() - started) * 1000
+            route_template = getattr(route, "path", "(unbekannt)")
+            pulse_ops.LATENCY.record(f"{request.method} {route_template}", elapsed_ms, response.status_code)
+            if elapsed_ms >= 2000:
+                pulse_logging.log_slow_request(request.method, route_template, response.status_code, elapsed_ms)
     except Exception:  # noqa: BLE001
         pass
     https = oauth_redirect_uri(request).startswith("https://") or oauth_redirect_uri(request, application=True).startswith("https://")
@@ -2091,18 +2095,28 @@ def resolve_backup_role_id(role_id: int, config: dict | None = None) -> int:
 
 
 # Load warning operations here to preserve legacy initialization and global bindings.
-from pulse_web._compat import load_domain_modules as _load_core_modules
-
-_PULSE_WARNING_MODULES = _load_core_modules(
-    globals(),
-    (
-        "pulse_web.warning_rules",
-        "pulse_web.warning_actions",
-        "pulse_web.warning_cleanup",
-        "pulse_web.warning_roles",
-    ),
+from pulse_web import warning_rules as _warning_rules
+from pulse_web.warning_rules import (
+    _add_temporary_warn_role, _apply_warn4_downrank, _apply_warn5_team_kick,
+    _legacy_warning_expiry, _restriction_expired, active_warns, get_warn_role_ids,
+    normalize_warns, warning_is_expired, warning_role_health,
 )
-del _load_core_modules
+from pulse_web import warning_actions as _warning_actions
+from pulse_web.warning_actions import (
+    apply_warn_consequences,
+    process_probation_warning,
+)
+from pulse_web import warning_cleanup as _warning_cleanup
+from pulse_web.warning_cleanup import (
+    cleanup_expired_team_warnings, process_expired_probations, restore_expired_warn_sanctions,
+)
+from pulse_web import warning_roles as _warning_roles
+from pulse_web.warning_roles import (
+    _apply_warn_restriction_removals, cleanup_expired_warn_restrictions, reconcile_warning_roles,
+    sync_warn_roles,
+)
+
+_PULSE_WARNING_MODULES = (_warning_rules, _warning_actions, _warning_cleanup, _warning_roles)
 
 def ordered_team_role_ids(guild, team_role_ids) -> list[int]:
     """Return configured team roles from lowest to highest Discord role position."""
@@ -2174,27 +2188,199 @@ def can_manage_team_warnings(guild, member, team_role_ids) -> bool:
 # =============================================================
 # Registration order is intentional: it preserves FastAPI route precedence and
 # remains aligned with the previous single-file implementation.
-from pulse_web._compat import load_domain_modules as _load_domain_modules
+from pulse_web.routing import register_domain_router
 
-_PULSE_WEB_MODULES = _load_domain_modules(
-    globals(),
-    (
-        "pulse_web.ui",
-        "pulse_web.dashboard",
-        "pulse_web.tickets",
-        "pulse_web.team",
-        "pulse_web.applications",
-        "pulse_web.backups",
-        "pulse_web.administration",
-        "pulse_web.team_actions",
-        "pulse_web.action_dispatch",
-    ),
+from pulse_web import ui as _ui
+from pulse_web.ui import (
+    BADGE_BAD, BADGE_OK, BADGE_WARN, BTN, CARD, DEFAULT_START_PAGE, HEAD_SCRIPT, INPUT,
+    SCROLL_RESTORE_SCRIPT, START_PAGES, STATIC_CSS, STATIC_CSS_VERSION, _CONSOLE_COMMANDS,
+    _CONSOLE_LOG_LIMIT, _PulseConsoleLogHandler, _ROBLOX_CACHE_MAX_ENTRIES,
+    _ROBLOX_CACHE_TTL_SECONDS, _base_head_html, _console_deque, _console_handler_installed,
+    _console_log_buffer, _console_log_lock, _console_logging, _console_logs, _console_result,
+    _ensure_console_log_handler, _prune_roblox_cache, _roblox_cache, _roblox_http_client,
+    _static_css_version, _system_alert, admin_live_console, admin_live_console_command,
+    admin_live_console_logs, empty_state, get_head_html, get_sidebar_html, healthz,
+    http_exception_handler, json_write_blocked_handler, pulse_health_api, render_page,
+    roblox_search, roblox_user_lookup, simple_page, start_page_for, static_pulse_css, time_tag,
+    unexpected_error_handler,
 )
-for _web_module in _PULSE_WEB_MODULES:
-    _web_module.__dict__.pop("_load_domain_modules", None)
-del _web_module
-del _load_domain_modules
+register_domain_router(app, _ui.router)
+from pulse_web import dashboard as _dashboard
+from pulse_web.dashboard import (
+    DASHBOARD_HEAD, LOG_TYPE_STYLE, apply_logout, callback, display_of, home, login, logout,
+    logout_confirm, role_hex, stat_card, team_login_page,
+)
+register_domain_router(app, _dashboard.router)
+from pulse_web import dashboard_overview as _dashboard_overview
+from pulse_web.dashboard_overview import (
+    dashboard_main,
+    ultimate_dashboard,
+)
+register_domain_router(app, _dashboard_overview.router)
+from pulse_web import dashboard_melonly as _dashboard_melonly
+from pulse_web.dashboard_melonly import (
+    SHIFT_ACTIONS, apply_shift_action, melonly_alias, shift_end_open_items_text,
+)
+register_domain_router(app, _dashboard_melonly.router)
+from pulse_web import dashboard_shifts as _dashboard_shifts
+from pulse_web.dashboard_shifts import (
+    _MELONLY_REPOSITORY_CACHE, _MELONLY_REPOSITORY_CACHE_KEY, can_access_melonly,
+    can_manage_melonly_entry, can_review_applications, create_log, csv_safe, delete_log, edit_log,
+    export_logs, get_activity_today, get_melonly_repository, get_setting_safe,
+    handle_shift_action, safe_log_return_to, shift_status_text, sync_duty_after_shift,
+)
+register_domain_router(app, _dashboard_shifts.router)
+from pulse_web import tickets as _tickets
+from pulse_web.tickets import (
+    PULSE_TICKET_CLAIM_LOG_CHANNEL_ID, PULSE_TICKET_DEFAULT_PANEL_CHANNEL_IDS, PULSE_TICKET_META,
+    PULSE_TICKET_OPEN_LOG_CHANNEL_ID, PULSE_TICKET_PRIORITY_LABELS, PULSE_TICKET_PRIORITY_ORDER,
+    _refresh_pulse_ticket_discord_state, _send_pulse_ticket_log, _ticket_channel_options,
+    _ticket_dashboard_embed, _ticket_role_options, pulse_policy, pulse_ticket_category_registry,
+    pulse_ticket_config, pulse_ticket_log_channel_id, pulse_ticket_panel_channel_ids,
+    pulse_tickets_dashboard, team_activity_api, warn_roles_api,
+)
+register_domain_router(app, _tickets.router)
+from pulse_web import tickets_configuration as _tickets_configuration
+from pulse_web.tickets_configuration import (
+    TICKET_PANEL_IMAGE_DIR, pulse_ticket_panel_save, pulse_ticket_panels_setup,
+    pulse_tickets_dashboard_settings,
+)
+register_domain_router(app, _tickets_configuration.router)
+from pulse_web import tickets_panels as _tickets_panels
+from pulse_web.tickets_panels import (
+    _remove_ticket_panel_image, _store_ticket_panel_image, pulse_ticket_automation_save,
+    pulse_ticket_category_save, pulse_ticket_panel_delete, pulse_ticket_panel_duplicate,
+    pulse_ticket_panel_media, pulse_ticket_panel_publish,
+)
+register_domain_router(app, _tickets_panels.router)
+from pulse_web import tickets_categories as _tickets_categories
+from pulse_web.tickets_categories import (
+    _checklist_ctx, _mod_case_ctx, _mod_stats_bars, _mod_stats_value, _ticket_transcript_file,
+    mod_case_evidence_page, mod_cases_csv, mod_cases_history_page, mod_cases_page,
+    pulse_ticket_category_delete, pulse_ticket_transcript, pulse_ticket_transcript_view,
+    team_checklists_mentor, team_checklists_page, team_checklists_toggle,
+)
+register_domain_router(app, _tickets_categories.router)
+from pulse_web import tickets_evidence as _tickets_evidence
+from pulse_web.tickets_evidence import (
+    _evidence_redirect, active_voice_support_case_counts, format_support_case_period_start,
+    mod_case_evidence_add, mod_case_evidence_remove, mod_cases_stats_csv, mod_cases_stats_page,
+    pulse_ticket_tools, pulse_ticket_tools_replies, pulse_ticket_tools_unblock,
+    pulse_tickets_dashboard_action,
+)
+register_domain_router(app, _tickets_evidence.router)
+from pulse_web import team as _team
+from pulse_web.team import (
+    team_list_page,
+)
+register_domain_router(app, _team.router)
+from pulse_web import team_voice as _team_voice
+from pulse_web.team_voice import (
+    ESCALATING_ROLE_PERMISSIONS, manage_voice_support_audio, member_detail, team_role_manager,
+    team_role_manager_save,
+)
+register_domain_router(app, _team_voice.router)
+from pulse_web import team_meetings as _team_meetings
+from pulse_web.team_meetings import (
+    dm_applicant, loa_page, meetings_page, notify_new_application, send_applicant_notice,
+    verify_application_member,
+)
+register_domain_router(app, _team_meetings.router)
+from pulse_web import applications as _applications
+from pulse_web.applications import (
+    APPLY_DRAFT_CLEAR_SCRIPT, APPLY_DRAFT_SCRIPT, apply_callback, apply_draft_key,
+    apply_keepalive, apply_login, public_apply_page, pulse_policy,
+)
+register_domain_router(app, _applications.router)
+from pulse_web import applications_pages as _applications_pages
+from pulse_web.applications_pages import (
+    _UTC, _interview_dm, _interview_lead_candidates, _interview_local, _interview_notify_team,
+    _interview_record_delivery, _interview_staff, _template_history_html,
+    application_templates_section, applications_page, interview_slot_html,
+)
+register_domain_router(app, _applications_pages.router)
+from pulse_web import applications_interviews as _applications_interviews
+from pulse_web.applications_interviews import (
+    application_comm_journal_page, application_interview_cancel, application_interview_slot,
+    application_modules_config_page, application_stats_page, application_templates_restore,
+    application_templates_save, assign_application_reviewers, save_application_modules_config,
+    save_application_review, save_application_review_policy, send_interview_reminders,
+    send_stale_application_reminders,
+)
+register_domain_router(app, _applications_interviews.router)
+from pulse_web import backups as _backups
+from pulse_web.backups import (
+    BACKUP_NAME_RE, _backup_channel_type, _channel_dict, _enum_int, _overwrites, add_panel_data,
+    asyncio, build_backup, build_discord_structure, create_backup_file, create_backup_file_async,
+    ensure_panel_backup_restore_backend_compatible, prune_auto_backups, read_json_file,
+    safe_backup_path, validate_backup_document, write_json_file,
+)
+register_domain_router(app, _backups.router)
+from pulse_web import backups_roles as _backups_roles
+from pulse_web.backups_roles import (
+    MAX_BACKUP_UPLOAD_BYTES, _create_restored_channel, _edit_restored_channel,
+    _make_permission_overwrites, restore_guild_structure,
+)
+register_domain_router(app, _backups_roles.router)
+from pulse_web import backups_automation as _backups_automation
+from pulse_web.backups_automation import (
+    _start_background_tasks, _stop_background_tasks, auto_backup_loop, backups_page,
+    create_backup, upload_backup,
+)
+register_domain_router(app, _backups_automation.router)
+from pulse_web import backups_downloads as _backups_downloads
+from pulse_web.backups_downloads import (
+    FULL_BACKUP_MIN_FREE_BYTES, FULL_BACKUP_RESTORE_TEST_DAYS, FULL_BACKUP_RESTORE_TEST_KEY,
+    _remap_backup_ids, create_full_backup_async, delete_backup, download_backup,
+    full_backup_create, full_backup_delete, full_backup_dir, full_backup_download,
+    full_backup_preview, full_backup_restore, full_backup_section, full_backup_status,
+    restore_backup, run_auto_full_backup, safe_full_backup_path,
+)
+register_domain_router(app, _backups_downloads.router)
+from pulse_web import administration as _administration
+from pulse_web.administration import (
+    save_security_settings, security_page, settings_page, setup_wizard,
+)
+register_domain_router(app, _administration.router)
+from pulse_web import team_actions as _team_actions
+from pulse_web.team_actions import (
+    ACTION_PERMS, WARN_MAX_DAYS, WARN_MIN_DAYS, can_see_notes, can_see_warnings,
+    commit_member_entry, commit_shift_event, finish_demotion, finish_promotion,
+    issue_team_warning, migrate_warning_data, normalize_dashboard_action, revoke_team_warning,
+    team_since_for, track_member_entry, user_entry,
+)
+from pulse_web import action_dispatch as _action_dispatch
+from pulse_web.action_dispatch import (
+    handle_action, handle_applications_actions, handle_meetings_actions, handle_settings_actions,
+    handle_team_actions,
+)
+register_domain_router(app, _action_dispatch.router)
 
+_PULSE_WEB_MODULES = (
+    _ui,
+    _dashboard,
+    _dashboard_overview,
+    _dashboard_melonly,
+    _dashboard_shifts,
+    _tickets,
+    _tickets_configuration,
+    _tickets_panels,
+    _tickets_categories,
+    _tickets_evidence,
+    _team,
+    _team_voice,
+    _team_meetings,
+    _applications,
+    _applications_pages,
+    _applications_interviews,
+    _backups,
+    _backups_roles,
+    _backups_automation,
+    _backups_downloads,
+    _administration,
+    _team_actions,
+    _action_dispatch,
+)
 
 # Separate mobile entry point; all existing desktop routes remain unchanged.
 import pulse_mobile_dashboard as _pulse_mobile_dashboard

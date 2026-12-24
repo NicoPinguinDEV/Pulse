@@ -120,3 +120,32 @@ def explain(guild, user_id, config: dict) -> dict:
     info = permission_grants(guild, member, config)
     return {"is_admin": info["is_admin"], "member": member is not None,
             "permissions": {key: info["grants"].get(key, []) for key in ALL_KEYS}}
+
+
+# Dashboard action requirements shared by the web adapters.
+ACTION_PERMS = {
+    "promote": "can_promote", "demote": "can_promote", "team_kick": "can_promote", "hire": "can_promote",
+    "warn_with_proof": "can_manage_team_warnings", "remove_warn": "can_manage_team_warnings", "add_note": "can_add_notes",
+    "submit_loa": "can_view_dashboard", "cancel_loa": "can_view_dashboard",
+    "vote_app": "can_view_dashboard", "decide_app": "can_manage_applications",
+    "meeting_rsvp": "can_view_dashboard", "add_meeting_topic": "can_view_dashboard",
+    "delete_meeting_topic": "can_view_dashboard", "set_meeting_info": "can_promote",
+    "reset_support_case_period": "can_promote",
+    "save_role_permissions": "admin", "set_weekly_goal": "admin", "save_team_roles": "admin",
+    "save_dashboard_role": "admin", "delete_dashboard_role": "admin",
+}
+
+
+def dashboard_action_requirement(action: str, requirements=None) -> str | None:
+    """Return the required permission, or None for an unknown action."""
+    return (ACTION_PERMS if requirements is None else requirements).get(action)
+
+
+def authorize_dashboard_action(action, request, session, authenticate, requirements=None):
+    """Apply the same action policy before dispatching any protected action."""
+    from fastapi import HTTPException
+
+    required = dashboard_action_requirement(action, requirements)
+    if required is None:
+        raise HTTPException(status_code=400, detail="Unbekannte Aktion.")
+    return authenticate(request, session, perm=None if required == "admin" else required, admin=required == "admin")

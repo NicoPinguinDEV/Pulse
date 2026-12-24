@@ -2,12 +2,14 @@ import json
 import os
 import sqlite3
 import threading
+import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any
 
 import pulse_paths
+import pulse_db_metrics
 import pulse_sqlite
 from pulse_schema.core_schema import SCHEMA_SQL
 from pulse_shared.services.scheduled_announcements import ScheduledAnnouncementStore
@@ -30,12 +32,33 @@ _SCHEMA_READY: set[str] = set()
 
 @contextmanager
 def connect():
+    started = time.perf_counter()
     with _LOCK:
+        pulse_db_metrics.record_write_wait((time.perf_counter() - started) * 1000)
         path = DB_PATH
         if os.path.abspath(path) not in _SCHEMA_READY or not os.path.exists(path):
             init_db()
         with _open(path) as conn:
             yield conn
+
+
+@contextmanager
+def read_connect():
+    """Read from a separate SQLite connection without holding the writer lock.
+
+    WAL permits readers during writes. Schema initialization remains serialized.
+    Query-only mode guards this path against accidental writes.
+    """
+    path = DB_PATH
+    if os.path.abspath(path) not in _SCHEMA_READY or not os.path.exists(path):
+        with _LOCK:
+            if os.path.abspath(path) not in _SCHEMA_READY or not os.path.exists(path):
+                init_db()
+    with pulse_sqlite.connect(path, timeout=5) as conn:
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA busy_timeout=3000")
+        conn.execute("PRAGMA query_only=ON")
+        yield conn
 
 
 @contextmanager
@@ -229,14 +252,14 @@ def set_ticket_panel(tid, panel_id):
 
 
 def get_ticket(ticket_id=None, channel_id=None):
-    with connect() as db:
+    with read_connect() as db:
         row = db.execute("SELECT * FROM tickets WHERE id=?", (ticket_id,)).fetchone() if ticket_id else db.execute("SELECT * FROM tickets WHERE channel_id=?", (str(channel_id),)).fetchone()
         return dict(row) if row else None
 
 
 def open_ticket_for_user(guild_id, user_id):
     """P-13: the user's open ticket via index instead of filtering thousands of rows in Python."""
-    with connect() as db:
+    with read_connect() as db:
         row = db.execute(
             "SELECT * FROM tickets WHERE user_id=? AND guild_id=? AND status!='closed' ORDER BY opened_at DESC LIMIT 1",
             (str(user_id), str(guild_id)),
@@ -263,7 +286,7 @@ def heatmap_inputs(start_at, end_at) -> tuple[list[dict], list[dict]]:
         return value.isoformat(timespec="microseconds") if hasattr(value, "isoformat") else str(value or "")
 
     start_value, end_value = bound(start_at), bound(end_at)
-    with connect() as connection:
+    with read_connect() as connection:
         ticket_rows = connection.execute(
             """
             SELECT opened_at
@@ -358,7 +381,7 @@ def open_ticket_category_counts(category_keys, *, guild_id):
 
 def list_open_ticket_channel_refs() -> list[tuple[str, str]]:
     """Return every open ticket's ID and channel ID for consistency checks, without loading ticket payloads."""
-    with connect() as db:
+    with read_connect() as db:
         rows = db.execute(
             "SELECT id, channel_id FROM tickets WHERE COALESCE(status,'')!='closed'"
         ).fetchall()
@@ -367,7 +390,7 @@ def list_open_ticket_channel_refs() -> list[tuple[str, str]]:
 
 def count_open_tickets() -> int:
     """Count every non-closed ticket without the bounded list API's 2,000-row cap."""
-    with connect() as db:
+    with read_connect() as db:
         row = db.execute("SELECT COUNT(*) FROM tickets WHERE COALESCE(status,'')!='closed'").fetchone()
     return int(row[0] or 0)
 
@@ -393,7 +416,7 @@ def _utc_ticket_time(now: datetime | None = None) -> datetime:
 
 def count_tickets() -> int:
     """Count every ticket, without the bounded list API's 2,000-row cap."""
-    with connect() as db:
+    with read_connect() as db:
         row = db.execute("SELECT COUNT(*) FROM tickets").fetchone()
     return int(row[0] or 0)
 
@@ -459,7 +482,7 @@ def user_achievement_counts(user_id) -> tuple[int, int]:
     uid = str(user_id or "").strip()
     if not uid:
         return 0, 0
-    with connect() as db:
+    with read_connect() as db:
         row = db.execute(
             """
             SELECT
@@ -475,7 +498,7 @@ def user_achievement_counts(user_id) -> tuple[int, int]:
 
 def ticket_totals_by_assignee() -> tuple[dict[str, int], dict[str, int]]:
     """Aggregate all tickets by assignee for team performance stats without loading ticket rows."""
-    with connect() as db:
+    with read_connect() as db:
         rows = db.execute(
             """
             SELECT claimed_by_id,
@@ -492,7 +515,7 @@ def ticket_totals_by_assignee() -> tuple[dict[str, int], dict[str, int]]:
 
 def closed_ticket_totals_by_assignee() -> dict[str, int]:
     """Count all closed tickets per handler without applying the UI list limit."""
-    with connect() as db:
+    with read_connect() as db:
         rows = db.execute(
             """
             SELECT claimed_by_id, COUNT(*) AS closed
@@ -677,7 +700,7 @@ def rate_ticket(tid, rating, comment=""):
 
 
 def ticket_events(ticket_id, limit=100):
-    with connect() as db:
+    with read_connect() as db:
         return [dict(r) for r in db.execute("SELECT * FROM ticket_events WHERE ticket_id=? ORDER BY created_at DESC LIMIT ?", (ticket_id, limit)).fetchall()]
 
 
@@ -926,7 +949,7 @@ def save_meeting_history(title, date_time, description, notes, attendees):
 
 
 def meeting_history(limit=100):
-    with connect() as db:
+    with read_connect() as db:
         return [dict(r) for r in db.execute("SELECT * FROM meetings_history ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()]
 
 
@@ -956,7 +979,7 @@ def delete_calendar_event(event_id) -> bool:
 
 def list_calendar_events(start_at=None, end_at=None, limit=1000):
     """List events overlapping [start_at, end_at), or the latest bounded collection."""
-    with connect() as db:
+    with read_connect() as db:
         if start_at and end_at:
             rows = db.execute(
                 """SELECT * FROM calendar_events
@@ -974,13 +997,13 @@ def list_calendar_events(start_at=None, end_at=None, limit=1000):
 
 
 def achievements():
-    with connect() as db:
+    with read_connect() as db:
         rows = db.execute("SELECT * FROM achievements ORDER BY id").fetchall()
         return [dict(r) for r in rows]
 
 
 def training_list():
-    with connect() as db:
+    with read_connect() as db:
         return [dict(r) for r in db.execute("SELECT * FROM trainings ORDER BY created_at DESC").fetchall()]
 
 
@@ -994,7 +1017,7 @@ def create_training(title, description, passing, time_limit, creator_id, creator
 
 
 def get_training(tid):
-    with connect() as db:
+    with read_connect() as db:
         row = db.execute("SELECT * FROM trainings WHERE id=?", (tid,)).fetchone()
         if not row:
             return None
@@ -1142,7 +1165,7 @@ def training_evidence_for_user(user_id, training_ids):
 
 def training_path_progress(path_id, user_id):
     """Count distinct path trainings passed by this user; a training only counts once."""
-    with connect() as db:
+    with read_connect() as db:
         total = int(db.execute(
             "SELECT COUNT(*) FROM training_path_items i "
             "JOIN trainings t ON t.id=i.training_id AND t.published=1 WHERE i.path_id=?",
@@ -1163,7 +1186,7 @@ def training_path_progress(path_id, user_id):
 
 def has_training_attempt(training_id, user_id) -> bool:
     """Require an actual submitted training attempt before feedback can be sent."""
-    with connect() as db:
+    with read_connect() as db:
         return db.execute(
             "SELECT 1 FROM training_attempts WHERE training_id=? AND user_id=? LIMIT 1",
             (str(training_id), str(user_id)),
@@ -1171,7 +1194,7 @@ def has_training_attempt(training_id, user_id) -> bool:
 
 
 def get_training_feedback(training_id, user_id):
-    with connect() as db:
+    with read_connect() as db:
         row = db.execute(
             "SELECT rating,feedback,created_at,updated_at FROM training_feedback WHERE training_id=? AND user_id=?",
             (str(training_id), str(user_id)),
@@ -1219,7 +1242,7 @@ def save_training_feedback(training_id, user_id, rating, feedback=""):
 
 def training_feedback_summary(training_id):
     """Return anonymized aggregate scores and comments for training owners."""
-    with connect() as db:
+    with read_connect() as db:
         aggregate = db.execute(
             "SELECT COUNT(*) AS count, AVG(rating) AS average FROM training_feedback WHERE training_id=?",
             (str(training_id),),
@@ -1249,7 +1272,7 @@ def save_attempt(training_id, user_id, user_name, score, passed):
 
 
 def attempts(user_id=None, limit=100):
-    with connect() as db:
+    with read_connect() as db:
         if user_id:
             rows = db.execute("SELECT * FROM training_attempts WHERE user_id=? ORDER BY created_at DESC LIMIT ?", (str(user_id), limit)).fetchall()
         else:
@@ -1287,13 +1310,13 @@ def set_team_status(user_id, user_name, status, message=""):
 
 
 def get_team_status(user_id):
-    with connect() as db:
+    with read_connect() as db:
         row = db.execute("SELECT * FROM team_status WHERE user_id=?", (str(user_id),)).fetchone()
         return dict(row) if row else None
 
 
 def list_team_status():
-    with connect() as db:
+    with read_connect() as db:
         return [dict(r) for r in db.execute("SELECT * FROM team_status ORDER BY user_name COLLATE NOCASE").fetchall()]
 
 
@@ -1305,7 +1328,7 @@ def create_handover(title, content, author_id, author_name, priority="normal"):
 
 
 def list_handovers(limit=100, include_archived=False):
-    with connect() as db:
+    with read_connect() as db:
         if include_archived:
             rows = db.execute("SELECT * FROM handover_notes ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
         else:
@@ -1351,7 +1374,7 @@ def create_shift_note(shift_event_id, guild_id, user_id, user_name, note):
 def list_shift_notes(guild_id, user_id, limit=10):
     """Return the newest notes for exactly one member in exactly one guild."""
     safe_limit = max(1, min(int(limit), 50))
-    with connect() as db:
+    with read_connect() as db:
         rows = db.execute(
             """SELECT id,shift_event_id,guild_id,user_id,user_name,note,created_at
                FROM shift_notes
@@ -1370,7 +1393,7 @@ def create_announcement(title, content, author_id, author_name, kind="info", dis
 
 
 def announcements(limit=100):
-    with connect() as db:
+    with read_connect() as db:
         return [dict(r) for r in db.execute("SELECT * FROM announcements ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()]
 
 
@@ -1418,7 +1441,7 @@ def create_promotion_request(target_user_id, target_user_name, current_role, req
 
 
 def promotion_requests(status=None, limit=100):
-    with connect() as db:
+    with read_connect() as db:
         if status:
             rows = db.execute("SELECT * FROM promotion_requests WHERE status=? ORDER BY created_at DESC LIMIT ?", (status, limit)).fetchall()
         else:
@@ -1442,7 +1465,7 @@ def create_checkin(user_id, user_name, kind="activity"):
 
 
 def checkin_stats(kind="activity", since=None):
-    with connect() as db:
+    with read_connect() as db:
         if since:
             row = db.execute("SELECT COUNT(*) AS n FROM checkins WHERE kind=? AND created_at>=?", (kind, since)).fetchone()
         else:
@@ -1498,7 +1521,7 @@ def events(limit=200, event_type=None, target_type=None, actor_id=None):
 
 
 def get_setting(key, default=None):
-    with connect() as db:
+    with read_connect() as db:
         row = db.execute("SELECT value_json FROM settings WHERE key=?", (key,)).fetchone()
         if not row:
             return default
@@ -1527,7 +1550,7 @@ def get_team_safety_state(guild_id, actor_id, now_ts=None):
     """Return the persistent moderator safety state for one actor, if recorded."""
     import time
     current = float(time.time() if now_ts is None else now_ts)
-    with connect() as db:
+    with read_connect() as db:
         row = db.execute(
             "SELECT * FROM team_safety_actor_state WHERE guild_id=? AND actor_id=?",
             (str(guild_id), str(actor_id)),
@@ -1812,4 +1835,3 @@ def import_state(state):
 
 
 # A-04: no init_db() on import – webserver.init_runtime() creates the tables at start, connect() on first use.
-

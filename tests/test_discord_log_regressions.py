@@ -9,6 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def read_source(path: str) -> str:
+    if path.startswith("pulse_web/"):
+        from tests.source_catalog import web_source
+        return web_source(path)
     if path == "pulse_pro.py":
         from tests.source_catalog import component_source
         return component_source("pulse_pro").replace("pro.", "")

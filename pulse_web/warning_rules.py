@@ -1,17 +1,15 @@
 """Legacy dashboard warning operations: warning rules. """
 
-from pulse_web._compat import bind_legacy_namespace as _bind_legacy_namespace
-_bind_legacy_namespace(globals())
-del _bind_legacy_namespace
+import webserver as ws
 
 def get_warn_role_ids(config: dict | None = None) -> dict:
     """Return the canonical five warning levels, remapped after a backup restore."""
     return {
-        level: resolve_backup_role_id(role_id, config)
-        for level, role_id in WARN_ROLE_IDS.items()
+        level: ws.resolve_backup_role_id(role_id, config)
+        for level, role_id in ws.WARN_ROLE_IDS.items()
     }
 
-def _legacy_warning_expiry(warn: dict, current: datetime | None = None) -> tuple[datetime, int, str]:
+def _legacy_warning_expiry(warn: dict, current: ws.datetime | None = None) -> tuple[ws.datetime, int, str]:
     """Calculate a stable expiry for old active warnings that have no expires_at.
 
     Older warnings without a configured duration use seven calendar days (the issue
@@ -30,23 +28,23 @@ def _legacy_warning_expiry(warn: dict, current: datetime | None = None) -> tuple
 
     issued_at = None
     for field in ("issued_at", "issued_at_iso", "created_at", "created_at_iso", "date", "timestamp"):
-        issued_at = parse_timestamp(warn.get(field))
+        issued_at = ws.parse_timestamp(warn.get(field))
         if issued_at is not None:
             break
 
-    now = current or now_de()
+    now = current or ws.now_de()
     if issued_at is not None:
         # New/explicitly timed warnings run for the full number of elapsed days.
         # Unconfigured legacy warnings count the issue date as day 1 to preserve
         # the requested seven-calendar-day rule for already-existing records.
         days = duration_days if duration_is_explicit else max(0, duration_days - 1)
-        expires_at = issued_at + timedelta(days=days)
+        expires_at = issued_at + ws.timedelta(days=days)
         source = "legacy_explicit_duration" if duration_is_explicit else "legacy_default_7_calendar_days"
     else:
         # Never guess the age of an undated historical warning. Give it one
         # seven-day grace period from migration; normalize_warns persists the
         # computed timestamp so subsequent reads cannot extend that deadline.
-        expires_at = now + timedelta(days=duration_days)
+        expires_at = now + ws.timedelta(days=duration_days)
         source = "legacy_missing_date_grace_period"
 
     return expires_at, duration_days, source
@@ -67,7 +65,7 @@ def normalize_warns(entry: dict) -> bool:
             item = {"reason": str(warn), "proof": "", "by": "Altsystem", "date": "N/A"}
             changed = True
         if not item.get("id"):
-            item["id"] = f"warn_{uuid.uuid4().hex[:10]}"
+            item["id"] = f"warn_{ws.uuid.uuid4().hex[:10]}"
             changed = True
         if "active" not in item:
             item["active"] = True
@@ -84,10 +82,10 @@ def normalize_warns(entry: dict) -> bool:
         item.setdefault("expired_at", None)
         item.setdefault("expired_reason", "")
         if item.get("active", True) and not item.get("revoked_at") and not item.get("expires_at"):
-            expiry, duration_days, migration_source = _legacy_warning_expiry(item)
+            expiry, duration_days, migration_source = ws._legacy_warning_expiry(item)
             item["duration_days"] = duration_days
             item["expires_at"] = expiry.isoformat(timespec="seconds")
-            item.setdefault("expiry_migrated_at", now_de().isoformat(timespec="seconds"))
+            item.setdefault("expiry_migrated_at", ws.now_de().isoformat(timespec="seconds"))
             item["expiry_migration_source"] = migration_source
             changed = True
         normalized.append(item)
@@ -98,20 +96,20 @@ def normalize_warns(entry: dict) -> bool:
     return changed
 
 
-def _restriction_expired(restriction: dict, current: datetime | None = None) -> bool:
+def _restriction_expired(restriction: dict, current: ws.datetime | None = None) -> bool:
     try:
-        return parse_dt(str(restriction.get("expires_at") or "")) <= (current or now_de())
+        return ws.parse_dt(str(restriction.get("expires_at") or "")) <= (current or ws.now_de())
     except (TypeError, ValueError, OverflowError):
         return False
 
 
-def warning_is_expired(warn: dict, current: datetime | None = None) -> bool:
+def warning_is_expired(warn: dict, current: ws.datetime | None = None) -> bool:
     """Whether an optional warning expiry timestamp has passed."""
     raw_expiry = warn.get("expires_at") if isinstance(warn, dict) else None
     if not raw_expiry:
         return False
     try:
-        return parse_dt(str(raw_expiry)) <= (current or now_de())
+        return ws.parse_dt(str(raw_expiry)) <= (current or ws.now_de())
     except (TypeError, ValueError, OverflowError):
         # A malformed historical value must not silently erase a warning.
         return False
@@ -119,20 +117,20 @@ def warning_is_expired(warn: dict, current: datetime | None = None) -> bool:
 
 def active_warns(entry: dict) -> list[dict]:
     """Count active, unexpired warnings while retaining expired/revoked history."""
-    normalize_warns(entry)
-    current = now_de()
+    ws.normalize_warns(entry)
+    current = ws.now_de()
     return [
         w for w in entry.get("warns_list", [])
         if isinstance(w, dict)
         and w.get("active", True)
         and not w.get("revoked_at")
-        and not warning_is_expired(w, current)
+        and not ws.warning_is_expired(w, current)
     ]
 
 
 def warning_role_health(guild, config: dict | None = None) -> list[dict]:
     """Prüft Existenz und Bot-Hierarchie aller fünf Warn-Rollen."""
-    ids = get_warn_role_ids(config)
+    ids = ws.get_warn_role_ids(config)
     me = getattr(guild, "me", None) if guild else None
     rows = []
     seen = {}
@@ -175,9 +173,9 @@ async def _add_temporary_warn_role(guild, member, role_id: int, warn: dict, labe
     # Legacy warnings without an expiry retain the safe seven-day default.
     raw_warn_expiry = warn.get("expires_at")
     try:
-        expires_at = parse_dt(str(raw_warn_expiry)).isoformat(timespec="seconds") if raw_warn_expiry else (now_de() + timedelta(days=WARN_TEMP_ROLE_DAYS)).isoformat(timespec="seconds")
+        expires_at = ws.parse_dt(str(raw_warn_expiry)).isoformat(timespec="seconds") if raw_warn_expiry else (ws.now_de() + ws.timedelta(days=ws.WARN_TEMP_ROLE_DAYS)).isoformat(timespec="seconds")
     except (TypeError, ValueError, OverflowError):
-        expires_at = (now_de() + timedelta(days=WARN_TEMP_ROLE_DAYS)).isoformat(timespec="seconds")
+        expires_at = (ws.now_de() + ws.timedelta(days=ws.WARN_TEMP_ROLE_DAYS)).isoformat(timespec="seconds")
     try:
         if role not in member.roles:
             await member.add_roles(role, reason=f"Warn-Folge {label} · Warn {warn.get('id')}")
@@ -196,12 +194,12 @@ async def _add_temporary_warn_role(guild, member, role_id: int, warn: dict, labe
         consequences["temporary_roles"] = temporary_roles
         result["expires_at"] = expires_at
         try:
-            expiry_text = datetime.fromisoformat(expires_at).strftime("%d.%m.%Y %H:%M")
+            expiry_text = ws.datetime.fromisoformat(expires_at).strftime("%d.%m.%Y %H:%M")
         except Exception:
             expiry_text = expires_at
         result["message"] = f"{label} bis {expiry_text}"
         return result
-    except discord.Forbidden:
+    except ws.discord.Forbidden:
         result.update(ok=False, message=f"Discord verweigert die {label}-Rolle.")
         return result
     except Exception as exc:
@@ -217,8 +215,8 @@ async def _apply_warn4_downrank(guild, member, warn: dict, team_role_ids: list[i
     if not team_role_ids:
         return {"ok": False, "message": "Keine Team-Rollen konfiguriert.", "changed": False}
 
-    ranked_team_role_ids = ordered_team_role_ids(guild, team_role_ids)
-    target_idx = team_rank(member, ranked_team_role_ids, guild)
+    ranked_team_role_ids = ws.ordered_team_role_ids(guild, team_role_ids)
+    target_idx = ws.team_rank(member, ranked_team_role_ids, guild)
     if target_idx <= 0:
         return {"ok": True, "message": "Bereits auf niedrigster Team-Rangstufe.", "changed": False}
 
@@ -241,7 +239,7 @@ async def _apply_warn4_downrank(guild, member, warn: dict, team_role_ids: list[i
         consequences["downrank_from_role_ids"] = [role.id for role in old_roles]
         consequences["downrank_to_role_id"] = new_role.id
         return {"ok": True, "message": f"Automatisch auf {new_role.name} degradiert.", "changed": True}
-    except discord.Forbidden:
+    except ws.discord.Forbidden:
         return {"ok": False, "message": "Discord verweigert den automatischen Downrank.", "changed": False}
     except Exception as exc:
         return {"ok": False, "message": f"Automatischer Downrank fehlgeschlagen: {exc}", "changed": False}
@@ -263,8 +261,8 @@ async def _apply_warn5_team_kick(
 
     actor = warn.get("by") or "Warn-System"
     reason = warn.get("reason") or "Warn 5"
-    result = await apply_team_kick_role_reset(
-        guild, member, config if isinstance(config, dict) else load_config(),
+    result = await ws.apply_team_kick_role_reset(
+        guild, member, config if isinstance(config, dict) else ws.load_config(),
         f"automatischer Team-Kick durch {actor}: {reason}",
     )
     if not result.get("ok"):
@@ -274,7 +272,7 @@ async def _apply_warn5_team_kick(
     # Team-Kick is permanent: warning expiry must never silently re-hire the member.
     consequences["team_kick_removed_role_ids"] = [role.id for role in current_team_roles]
     consequences["team_kick_permanent"] = True
-    consequences["team_kick_restore_skipped_at"] = now_de().isoformat(timespec="seconds")
+    consequences["team_kick_restore_skipped_at"] = ws.now_de().isoformat(timespec="seconds")
     kept = ", ".join(role.name for role in result.get("keep_roles", []))
     return {
         "ok": True, "message": f"Automatischer Team-Kick ausgeführt. Alle Rollen außer {kept} wurden entfernt.",
