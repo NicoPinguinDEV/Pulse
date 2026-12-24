@@ -199,7 +199,7 @@ def register(app) -> None:
         if not sections:
             raise HTTPException(status_code=403, detail="Die Verwaltung ist nur für Leitung und Administratoren freigegeben.")
         cards = "".join(
-            f'<a href="{href}" class="pulse-card" style="display:block;padding:18px;text-decoration:none">'
+            f'<a href="{href}" class="pulse-card pulse-admin-card" style="display:block;padding:18px;text-decoration:none">'
             f'<div style="font-size:24px">{icon}</div><div class="pulse-section-title" style="margin-top:8px">{e(label)}</div>'
             f'<div class="text-xs text-slate-400 mt-1">{e(desc)}</div></a>'
             for _, href, icon, label, desc in sections
@@ -215,7 +215,7 @@ def register(app) -> None:
  <div class="pulse-sub">Hier liegen alle Einstellungen, die den Server oder den Bot global verändern. Die tägliche Teamarbeit findest du im Bereich <a href="/me" style="color:inherit;font-weight:800;text-decoration:underline">Team</a>.</div></div>
  <div class="pulse-hero-box"><div class="label">Discord-Nachrichten</div><div class="mt-2 flex flex-wrap gap-2">{"".join(status)}</div></div>
 </div></div>
-<div class="grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">{cards}</div>'''
+ <div class="pulse-admin-grid">{cards}</div>'''
         return HTMLResponse(render_pro_page(ws, "Verwaltung", ctx, "admin", body))
 
     # K-12 / K-02: moderation log channel and who may use the RP panel (besides admins and leaders).
