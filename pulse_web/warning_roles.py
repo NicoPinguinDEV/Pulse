@@ -1,18 +1,16 @@
 """Legacy dashboard warning operations: warning roles. """
 
-from pulse_web._compat import bind_legacy_namespace as _bind_legacy_namespace
-_bind_legacy_namespace(globals())
-del _bind_legacy_namespace
+import webserver as ws
 
 async def cleanup_expired_warn_restrictions(guild, config: dict | None = None):
     """Entfernt abgelaufene Warn-Folgerollen. Läuft auch nach Neustarts weiter."""
-    team_db = load_json(DATA_FILE, {})
+    team_db = ws.load_json(ws.DATA_FILE, {})
     if not isinstance(team_db, dict):
         return {"checked": 0, "removed": 0, "failed": 0}
 
     result = {"checked": 0, "removed": 0, "failed": 0}
     changed = False
-    current = now_de()
+    current = ws.now_de()
     # (user_id, index, warn id from the file, reason, removed restrictions) – applied to a fresh copy at the end
     removals = []
 
@@ -33,7 +31,7 @@ async def cleanup_expired_warn_restrictions(guild, config: dict | None = None):
                     result["failed"] += 1
                     continue
                 try:
-                    expires = parse_dt(str(restriction.get("expires_at") or ""))
+                    expires = ws.parse_dt(str(restriction.get("expires_at") or ""))
                 except Exception:
                     keep.append(restriction)
                     continue
@@ -41,7 +39,7 @@ async def cleanup_expired_warn_restrictions(guild, config: dict | None = None):
                 warn_is_active = (
                     bool(warn.get("active", True))
                     and not warn.get("revoked_at")
-                    and not warning_is_expired(warn, current)
+                    and not ws.warning_is_expired(warn, current)
                 )
                 if warn_is_active and current < expires:
                     keep.append(restriction)
@@ -56,7 +54,7 @@ async def cleanup_expired_warn_restrictions(guild, config: dict | None = None):
                     and isinstance(other, dict)
                     and other.get("active", True)
                     and not other.get("revoked_at")
-                    and not warning_is_expired(other, current)
+                    and not ws.warning_is_expired(other, current)
                     for other in (entry.get("warns_list", []) or [])
                 )
                 if another_active_source:
@@ -93,7 +91,7 @@ async def cleanup_expired_warn_restrictions(guild, config: dict | None = None):
                             reason=f"Warn-Folge abgelaufen · {restriction.get('label') or role.name}"
                         )
                     result["removed"] += 1
-                except discord.Forbidden:
+                except ws.discord.Forbidden:
                     keep.append(restriction)
                     result["failed"] += 1
                 except Exception:
@@ -108,8 +106,8 @@ async def cleanup_expired_warn_restrictions(guild, config: dict | None = None):
     if changed:
         # remove_roles() was awaited above, possibly for many members: apply only the removed expiry records to a
         # fresh copy, so warnings, notes or new consequences saved meanwhile by other handlers are not overwritten.
-        with _io_lock:
-            _apply_warn_restriction_removals(removals)
+        with ws._io_lock:
+            ws._apply_warn_restriction_removals(removals)
     return result
 
 
@@ -117,7 +115,7 @@ def _apply_warn_restriction_removals(removals) -> None:
     """K-04 for cleanup_expired_warn_restrictions: remove only the expired records from the current file.
     Warnings are matched by their stored id, or (no id yet) by position and reason; a warning that changed
     meanwhile is skipped and decided again on the next run."""
-    fresh = load_json(DATA_FILE, {})
+    fresh = ws.load_json(ws.DATA_FILE, {})
     if not isinstance(fresh, dict):
         return
     touched = set()
@@ -137,25 +135,25 @@ def _apply_warn_restriction_removals(removals) -> None:
             consequences["temporary_roles"] = [r for r in roles if r not in removed]
             touched.add(user_id)
     for user_id in touched:
-        normalize_warns(fresh[user_id])
+        ws.normalize_warns(fresh[user_id])
     if touched:
-        save_json(DATA_FILE, fresh)
+        ws.save_json(ws.DATA_FILE, fresh)
 
 async def sync_warn_roles(guild, member, count: int, config: dict | None = None):
     """Synchronisiert exakt eine Warn-Rolle 1-5 und gibt einen Diagnosebericht zurück."""
     report = {"ok": True, "count": max(0, min(int(count or 0), 5)), "role": None, "message": "Warn-Rollen synchronisiert."}
-    if not (SYNC_WARN_ROLES and guild and member):
+    if not (ws.SYNC_WARN_ROLES and guild and member):
         report["message"] = "Warn-Rollen-Synchronisierung deaktiviert."
         return report
 
-    ids = get_warn_role_ids(config)
+    ids = ws.get_warn_role_ids(config)
     target_level = report["count"] if report["count"] > 0 else None
     target_role = guild.get_role(ids[target_level]) if target_level else None
     if target_level and not target_role:
         report.update(ok=False, message=f"Warn-Rolle {target_level} ({ids[target_level]}) wurde nicht gefunden.")
         return report
 
-    health = {row["level"]: row for row in warning_role_health(guild, config)}
+    health = {row["level"]: row for row in ws.warning_role_health(guild, config)}
 
     # Erst alle betroffenen Rollen prüfen, dann erst Discord verändern.
     # So entsteht bei einer falsch positionierten alten Warnrolle kein Zwischenzustand
@@ -188,7 +186,7 @@ async def sync_warn_roles(guild, member, count: int, config: dict | None = None)
             elif role in member.roles:
                 await member.remove_roles(role, reason="Warn-System (Dashboard) · alte Stufe entfernen")
         return report
-    except discord.Forbidden:
+    except ws.discord.Forbidden:
         report.update(ok=False, message="Discord verweigert die Rollenänderung. Prüfe Bot-Rolle und Manage-Roles-Recht.")
         return report
     except Exception as exc:
@@ -199,15 +197,15 @@ async def sync_warn_roles(guild, member, count: int, config: dict | None = None)
 async def reconcile_warning_roles(guild, config: dict | None = None) -> dict:
     """Bringt alle Teammitglieder auf den korrekten Warnrollen-Stand."""
     result = {"checked": 0, "updated": 0, "failed": 0, "errors": []}
-    if not SYNC_WARN_ROLES:
+    if not ws.SYNC_WARN_ROLES:
         result["message"] = "Warn-Rollen-Synchronisierung ist deaktiviert."
         return result
     if not guild:
         result["errors"].append("Guild nicht verfügbar")
         return result
-    team_role_ids = {int(x) for x in (config or load_config()).get("team_role_ids", [])}
-    warn_role_ids = set(get_warn_role_ids(config).values())
-    team_db = load_json(DATA_FILE, {})
+    team_role_ids = {int(x) for x in (config or ws.load_config()).get("team_role_ids", [])}
+    warn_role_ids = set(ws.get_warn_role_ids(config).values())
+    team_db = ws.load_json(ws.DATA_FILE, {})
     for member in guild.members:
         if member.bot:
             continue
@@ -219,8 +217,8 @@ async def reconcile_warning_roles(guild, config: dict | None = None) -> dict:
         entry = team_db.get(str(member.id), {})
         # Warnrollen richten sich nach aktiven Warnungen, auch wenn Warn 5 bereits
         # die Teamrollen entfernt hat. Dadurch bleibt die Warnstufe nachvollziehbar.
-        count = len(active_warns(entry)) if isinstance(entry, dict) else 0
-        report = await sync_warn_roles(guild, member, count, config)
+        count = len(ws.active_warns(entry)) if isinstance(entry, dict) else 0
+        report = await ws.sync_warn_roles(guild, member, count, config)
         result["checked"] += 1
         if report.get("ok"):
             result["updated"] += 1

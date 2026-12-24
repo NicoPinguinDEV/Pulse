@@ -10,7 +10,7 @@ import copy
 import json
 import os
 import sqlite3
-from contextlib import nullcontext
+from contextlib import closing, nullcontext
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
@@ -26,7 +26,7 @@ def _existing_metadata(db_path: str | os.PathLike[str]) -> dict[str, str]:
         return {}
     uri = path.resolve().as_uri() + "?mode=ro"
     try:
-        with sqlite3.connect(uri, uri=True, timeout=5) as con:
+        with closing(sqlite3.connect(uri, uri=True, timeout=5)) as con:
             exists = con.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='melonly_logs_meta'"
             ).fetchone()

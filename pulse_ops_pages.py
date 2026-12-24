@@ -50,6 +50,8 @@ def register(app) -> None:
         disk = summary.get("disk_free_mb")
         groups = ops.error_groups(100)
         slow = ops.LATENCY.snapshot()
+        from pulse_db_metrics import write_wait_snapshot
+        db_wait = write_wait_snapshot()
         commit = {}
         try:
             import pulse_server_control
@@ -64,6 +66,7 @@ def register(app) -> None:
             tile("Freier Speicher", "–" if not disk else f'{disk["last"]:g} MB', "Datenträger der Daten"),
             tile("Fehlergruppen", len(groups), f'{sum(1 for g in groups if g["recent"])} in der letzten Stunde'),
             tile("Langsamste Route", "–" if not slow else f'{slow[0]["p95"]:g} ms', "" if not slow else slow[0]["route"]),
+            tile("SQLite-Schreibsperre", f'{db_wait["average_ms"]:g} ms', f'Maximum {db_wait["max_ms"]:g} ms ? {db_wait["slow_count"]} ?ber 100 ms'),
             tile("Release", f"v{pulse_version.PULSE_VERSION}", f"Commit {sha}"),
             tile("Hintergrundjobs", f'{extras["job_counts"]["ok"]} ok', f'{extras["job_counts"]["failing"]} fehlerhaft · {extras["job_counts"]["overdue"]} überfällig'),
             tile("Datenbanken", f'{extras["database_total_mb"]:g} MB', f'{len(extras["databases"])} Dateien (inkl. WAL)'),

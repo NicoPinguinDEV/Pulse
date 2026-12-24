@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import sqlite3
+from contextlib import closing
 import tempfile
 import uuid
 from contextlib import nullcontext
@@ -86,7 +87,7 @@ def _verify_import(store: MelonlyStore, expected: list[dict[str, Any]]) -> None:
     actual = store.export_all()
     if actual != expected:
         raise MelonlyMigrationError("SQLite-Payload oder Reihenfolge weicht vom JSON-Original ab.")
-    with sqlite3.connect(store.db_path, timeout=15) as con:
+    with closing(sqlite3.connect(store.db_path, timeout=15)) as con:
         rows = con.execute(
             """SELECT seq,log_id,target_user,target_user_key,roblox_id,roblox_id_key,
                       action_type,created_at,moderator_id,payload
@@ -111,7 +112,7 @@ def _applied_migrations(db_path: Path) -> set[str]:
     if not db_path.is_file():
         return set()
     try:
-        with sqlite3.connect(str(db_path), timeout=15) as con:
+        with closing(sqlite3.connect(str(db_path), timeout=15)) as con:
             exists = con.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'"
             ).fetchone()

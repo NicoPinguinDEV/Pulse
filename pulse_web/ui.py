@@ -1,53 +1,11 @@
 """UI layout, shared page rendering, health checks and the protected live console."""
 
-from pulse_web._compat import bind_legacy_namespace as _bind_legacy_namespace
-_bind_legacy_namespace(globals())
-del _bind_legacy_namespace
+import webserver as ws
+from fastapi import APIRouter
 
-from typing import TYPE_CHECKING
+router = APIRouter()
 
-if TYPE_CHECKING:
-    # Runtime bindings come from the webserver composition root until the
-    # remaining legacy cross-domain globals are converted to service APIs.
-    from webserver import (
-        FileResponse,
-        GUILD_ID,
-        HTMLResponse,
-        HTTPException,
-        BASE_DIR,
-        JSONResponse,
-        JsonWriteBlocked,
-        OrderedDict,
-        Request,
-        _shell_hooks,
-        Cookie,
-        Form,
-        RedirectResponse,
-        StarletteHTTPException,
-        PULSE_VERSION,
-        app,
-        auth,
-        can_access_melonly,
-        datetime,
-        display,
-        get_melonly_repository,
-        httpx,
-        rank_roblox_candidates,
-        roblox_similarity_score,
-        threading,
-        parse_timestamp,
-        re,
-        secrets,
-        shell_hook,
-        time,
-        discord,
-        esc,
-        log_audit,
-        pulse_db,
-        pulse_logging,
-        pulse_public_site,
-        rate_limited,
-    )
+
 
 # UI-BAUSTEINE
 # =============================================================
@@ -63,7 +21,7 @@ SCROLL_RESTORE_SCRIPT = "<script>\n(function () {\n    const key = \"pulse:scrol
 
 # U-03: Tailwind is built once with the standalone CLI (tools/build_css.py) and served from
 # /static/pulse.css. Only if that file is missing (E-10: fall back and warn) the old Play-CDN is used.
-STATIC_CSS = BASE_DIR / "static" / "pulse.css"
+STATIC_CSS = ws.BASE_DIR / "static" / "pulse.css"
 
 
 def _static_css_version() -> str:
@@ -111,8 +69,8 @@ HEAD_SCRIPT = TAILWIND_TAG + """
 
 
 def get_head_html(title: str):
-    extra = _shell_hooks.get("head_extra")
-    return _base_head_html(title) + (extra(title) if extra is not None else "")
+    extra = ws._shell_hooks.get("head_extra")
+    return ws._base_head_html(title) + (extra(title) if extra is not None else "")
 
 
 def _base_head_html(title: str):
@@ -124,22 +82,22 @@ def _base_head_html(title: str):
         '@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;'
         'animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}'
         '</style>\n'
-        f"<title>{esc(title)}</title>\n" + HEAD_SCRIPT
+        f"<title>{ws.esc(title)}</title>\n" + HEAD_SCRIPT
     )
 
 
 def get_sidebar_html(guild_name, current_page="dashboard", current_user=None, perms=None):
-    renderer = _shell_hooks.get("sidebar")
+    renderer = ws._shell_hooks.get("sidebar")
     if renderer is not None:
         return renderer(guild_name, current_page, current_user, perms)
     perms = perms or {}
-    user_name = esc(current_user.get("global_name", "Team Mitglied")) if current_user else "Gast"
+    user_name = ws.esc(current_user.get("global_name", "Team Mitglied")) if current_user else "Gast"
     avatar_id = current_user.get("avatar") if current_user else None
     user_id = current_user.get("id") if current_user else None
-    avatar_url = (f"https://cdn.discordapp.com/avatars/{esc(user_id)}/{esc(avatar_id)}.png"
+    avatar_url = (f"https://cdn.discordapp.com/avatars/{ws.esc(user_id)}/{ws.esc(avatar_id)}.png"
                   if avatar_id and user_id else "https://cdn.discordapp.com/embed/avatars/0.png")
     try:
-        unread = pulse_db.unread_count(user_id) if user_id else 0
+        unread = ws.pulse_db.unread_count(user_id) if user_id else 0
     except Exception:
         unread = 0
 
@@ -194,13 +152,13 @@ def get_sidebar_html(guild_name, current_page="dashboard", current_user=None, pe
             <div class="flex items-center gap-3 px-2">
                 <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-white shadow-md shadow-indigo-600/20">B</div>
                 <div>
-                    <h2 class="font-bold text-slate-900 dark:text-white leading-none">{esc(guild_name)}</h2>
+                    <h2 class="font-bold text-slate-900 dark:text-white leading-none">{ws.esc(guild_name)}</h2>
                     <span class="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Pulse v7 TeamOS</span>
                 </div>
             </div>
             <div class="bg-slate-100 dark:bg-[#0b0e14] border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 flex items-center gap-2 shadow-inner">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">{esc(guild_name)}</span>
+                <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">{ws.esc(guild_name)}</span>
             </div>
             <nav class="space-y-1 text-xs">{nav}</nav>
         </div>
@@ -226,7 +184,7 @@ def get_sidebar_html(guild_name, current_page="dashboard", current_user=None, pe
 
 def render_page(title: str, ctx, page: str, body: str, extra_head: str = "") -> str:
     """Gemeinsamer Seitenrahmen (vorher in jeder Route kopiert) inkl. Toast-Meldung."""
-    body_hook = shell_hook("body_extra")
+    body_hook = ws.shell_hook("body_extra")
     if body_hook is not None:
         body = body_hook() + body
     toast = ""
@@ -238,15 +196,15 @@ def render_page(title: str, ctx, page: str, body: str, extra_head: str = "") -> 
         auto_close = 'setTimeout(()=>{const t=document.getElementById("toast"); if(t) t.remove();}, 6000);' if ctx.msg_ok else ""
         toast = (f'<div id="toast" role="{"status" if ctx.msg_ok else "alert"}" class="pulse-toast mb-5 rounded-xl shadow-lg">'
                  f'<div class="border {color} rounded-xl px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3">'
-                 f'<span>{icon} {esc(ctx.msg)}</span>'
+                 f'<span>{icon} {ws.esc(ctx.msg)}</span>'
                  f'<button onclick="document.getElementById(\'toast\').remove()" class="opacity-60 hover:opacity-100" aria-label="Meldung schließen">✕</button></div></div>'
                  f'<script>{auto_close}history.replaceState(null,"",location.pathname+location.hash);</script>')
     return f"""<!DOCTYPE html>
     <html lang="de">
-    <head>{get_head_html(f"{title} - {ctx.guild_name}")}{extra_head}</head>
+    <head>{ws.get_head_html(f"{title} - {ctx.guild_name}")}{extra_head}</head>
     <body class="bg-slate-50 dark:bg-[#0b0e14] text-slate-800 dark:text-slate-200 font-sans min-h-screen flex transition-colors duration-200">
         <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-white focus:px-4 focus:py-3 focus:text-indigo-700 focus:shadow-lg">Zum Hauptinhalt springen</a>
-        {get_sidebar_html(ctx.guild_name, page, ctx.user, ctx.perms)}
+        {ws.get_sidebar_html(ctx.guild_name, page, ctx.user, ctx.perms)}
         <main id="main-content" tabindex="-1" class="flex-1 min-w-0 p-4 pt-16 md:p-8 md:pt-8">
             {toast}
             {body}
@@ -257,49 +215,49 @@ def render_page(title: str, ctx, page: str, body: str, extra_head: str = "") -> 
 
 def time_tag(value) -> str:
     """U-09: a time shown as "vor 5 Min." in the browser, with the exact Berlin time as tooltip/fallback."""
-    parsed = parse_timestamp(value)
+    parsed = ws.parse_timestamp(value)
     if parsed is None:
-        return esc(str(value or "–"))
-    exact = display(parsed)
-    return f'<time datetime="{esc(parsed.isoformat())}" data-relative title="{esc(exact)}">{esc(exact)}</time>'
+        return ws.esc(str(value or "–"))
+    exact = ws.display(parsed)
+    return f'<time datetime="{ws.esc(parsed.isoformat())}" data-relative title="{ws.esc(exact)}">{ws.esc(exact)}</time>'
 
 
 def empty_state(text: str, icon: str = "📭") -> str:
     """U-09: one look for "nothing here yet" across pages."""
-    return f'<div class="pulse-empty-state" role="status"><span class="icon" aria-hidden="true">{icon}</span><span>{esc(text)}</span></div>'
+    return f'<div class="pulse-empty-state" role="status"><span class="icon" aria-hidden="true">{icon}</span><span>{ws.esc(text)}</span></div>'
 
 
 def simple_page(icon: str, title: str, message: str, links: str = "") -> str:
     return f"""<!DOCTYPE html>
-    <html lang="de"><head>{get_head_html(title)}</head>
+    <html lang="de"><head>{ws.get_head_html(title)}</head>
     <body class="bg-slate-50 dark:bg-[#0b0e14] text-slate-900 dark:text-white min-h-screen flex items-center justify-center p-4 font-sans">
         <div class="{CARD} p-8 max-w-md w-full text-center space-y-4">
             <div class="text-4xl">{icon}</div>
-            <h1 class="text-lg font-bold">{esc(title)}</h1>
-            <p class="text-xs text-slate-500 dark:text-slate-400">{esc(message)}</p>
+            <h1 class="text-lg font-bold">{ws.esc(title)}</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">{ws.esc(message)}</p>
             <div class="flex justify-center gap-3 text-xs pt-2">{links}</div>
         </div>
     </body></html>"""
 
 
-@app.exception_handler(StarletteHTTPException)
-async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+@ws.app.exception_handler(ws.StarletteHTTPException)
+async def http_exception_handler(request: ws.Request, exc: ws.StarletteHTTPException):
     if exc.status_code in (301, 302, 303, 307) and exc.headers and "Location" in exc.headers:
-        return RedirectResponse(url=exc.headers["Location"], status_code=303)
+        return ws.RedirectResponse(url=exc.headers["Location"], status_code=303)
     icons = {400: "⚠️", 403: "🔒", 404: "🔍", 503: "⏳"}
     if exc.status_code in icons:
         links = ('<a href="/dashboard" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-semibold">Zum Dashboard</a>'
                  '<a href="/logout" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800">Abmelden</a>')
-        return HTMLResponse(simple_page(icons[exc.status_code], f"Fehler {exc.status_code}", str(exc.detail), links),
+        return ws.HTMLResponse(ws.simple_page(icons[exc.status_code], f"Fehler {exc.status_code}", str(exc.detail), links),
                             status_code=exc.status_code)
-    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    return ws.JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
 
-@app.exception_handler(Exception)
-async def unexpected_error_handler(request: Request, exc: Exception):
+@ws.app.exception_handler(Exception)
+async def unexpected_error_handler(request: ws.Request, exc: Exception):
     """P-11: friendly page with an error ID instead of "Internal Server Error"; the traceback goes to the log only."""
     import traceback as _traceback
-    error_id = secrets.token_hex(3).upper()
+    error_id = ws.secrets.token_hex(3).upper()
     print(f"❌ Dashboard-Fehler [Fehler-ID {error_id}] {request.method} {request.url.path}: {type(exc).__name__}: {exc}")
     import pulse_logging
     pulse_logging.report_error(f"web.{request.method} {request.url.path}", f"{type(exc).__name__}: {exc}", error_id)
@@ -307,18 +265,18 @@ async def unexpected_error_handler(request: Request, exc: Exception):
     wants_json = request.url.path.startswith(("/api/", "/ultimate/api/", "/suite/api/")) or \
         "application/json" in request.headers.get("accept", "")
     if wants_json:
-        return JSONResponse({"detail": "Interner Fehler", "error_id": error_id}, status_code=500)
+        return ws.JSONResponse({"detail": "Interner Fehler", "error_id": error_id}, status_code=500)
     links = ('<a href="/dashboard" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-semibold">Zum Dashboard</a>'
              '<a href="javascript:history.back()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800">Zurück</a>')
-    return HTMLResponse(simple_page("⚠️", "Da ist etwas schiefgelaufen",
+    return ws.HTMLResponse(ws.simple_page("⚠️", "Da ist etwas schiefgelaufen",
                                     f"Ein unerwarteter Fehler ist aufgetreten. Fehler-ID {error_id} – das Team findet sie im Log. "
                                     "Deine letzte Aktion wurde eventuell nicht ausgeführt.", links), status_code=500)
 
 
-@app.exception_handler(JsonWriteBlocked)
-async def json_write_blocked_handler(request: Request, exc: JsonWriteBlocked):
+@ws.app.exception_handler(ws.JsonWriteBlocked)
+async def json_write_blocked_handler(request: ws.Request, exc: ws.JsonWriteBlocked):
     links = '<a href="/system" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-semibold">Systemstatus</a>'
-    return HTMLResponse(simple_page("🛑", "Änderung nicht gespeichert",
+    return ws.HTMLResponse(ws.simple_page("🛑", "Änderung nicht gespeichert",
                                     f"{exc}. Die Änderung wurde nicht gespeichert, damit keine Daten verloren gehen. "
                                     "Bitte die Datei reparieren oder aus einem Backup wiederherstellen.", links),
                         status_code=503)
@@ -331,11 +289,11 @@ async def json_write_blocked_handler(request: Request, exc: JsonWriteBlocked):
 # unique Roblox usernames cannot grow process memory without limit.
 _ROBLOX_CACHE_TTL_SECONDS = 300
 _ROBLOX_CACHE_MAX_ENTRIES = 300
-_roblox_cache: OrderedDict[str, tuple[float, dict]] = OrderedDict()
+_roblox_cache: ws.OrderedDict[str, tuple[float, dict]] = ws.OrderedDict()
 
 
 def _prune_roblox_cache(now: float | None = None) -> None:
-    now = time.time() if now is None else now
+    now = ws.time.time() if now is None else now
     expired = [
         key for key, (created_at, _value) in _roblox_cache.items()
         if now - created_at >= _ROBLOX_CACHE_TTL_SECONDS
@@ -346,45 +304,45 @@ def _prune_roblox_cache(now: float | None = None) -> None:
         _roblox_cache.popitem(last=False)
 
 
-def _roblox_http_client() -> httpx.AsyncClient:
+def _roblox_http_client() -> ws.httpx.AsyncClient:
     """Reuse a low-concurrency HTTP pool instead of opening a client per lookup."""
-    client = getattr(app.state, "roblox_http_client", None)
+    client = getattr(ws.app.state, "roblox_http_client", None)
     if client is None or client.is_closed:
-        client = httpx.AsyncClient(
-            timeout=httpx.Timeout(5.0, connect=3.0),
-            limits=httpx.Limits(
+        client = ws.httpx.AsyncClient(
+            timeout=ws.httpx.Timeout(5.0, connect=3.0),
+            limits=ws.httpx.Limits(
                 max_connections=4,
                 max_keepalive_connections=2,
                 keepalive_expiry=15.0,
             ),
         )
-        app.state.roblox_http_client = client
+        ws.app.state.roblox_http_client = client
     return client
 
 
-@app.get("/api/roblox-user")
-async def roblox_user_lookup(request: Request, username: str, user_session: str = Cookie(None)):
-    ctx = auth(request, user_session)
-    if not can_access_melonly(ctx):
-        raise HTTPException(status_code=403, detail="Dafür fehlt dir die Berechtigung für Melonly.")
+@router.get("/api/roblox-user")
+async def roblox_user_lookup(request: ws.Request, username: str, user_session: str = ws.Cookie(None)):
+    ctx = ws.auth(request, user_session)
+    if not ws.can_access_melonly(ctx):
+        raise ws.HTTPException(status_code=403, detail="Dafür fehlt dir die Berechtigung für Melonly.")
     user = ctx.user
     client_key = f"roblox-lookup:{user.get('id')}:{request.client.host if request.client else 'unknown'}"
-    if rate_limited(client_key, limit=60, window=60):
-        return JSONResponse({"success": False, "message": "Zu viele Roblox-Abfragen. Bitte kurz warten."}, status_code=429)
+    if ws.rate_limited(client_key, limit=60, window=60):
+        return ws.JSONResponse({"success": False, "message": "Zu viele Roblox-Abfragen. Bitte kurz warten."}, status_code=429)
     name = (username or "").strip()
-    if not re.fullmatch(r"[A-Za-z0-9_]{3,20}", name):
-        return JSONResponse({"success": False, "message": "Ungültiger Roblox-Name (3-20 Zeichen, A-Z, 0-9, _)"})
+    if not ws.re.fullmatch(r"[A-Za-z0-9_]{3,20}", name):
+        return ws.JSONResponse({"success": False, "message": "Ungültiger Roblox-Name (3-20 Zeichen, A-Z, 0-9, _)"})
 
     cache_key = name.lower()
     cached = _roblox_cache.get(cache_key)
-    now = time.time()
+    now = ws.time.time()
     if cached and now - cached[0] < _ROBLOX_CACHE_TTL_SECONDS:
         _roblox_cache.move_to_end(cache_key)
         info = dict(cached[1])
     else:
         if cached:
             _roblox_cache.pop(cache_key, None)
-        client = _roblox_http_client()
+        client = ws._roblox_http_client()
         try:
             res = await client.post(
                 "https://users.roblox.com/v1/usernames/users",
@@ -392,7 +350,7 @@ async def roblox_user_lookup(request: Request, username: str, user_session: str 
             res.raise_for_status()
             data = res.json()
             if not data.get("data"):
-                return JSONResponse({"success": False, "message": "Nutzer auf Roblox nicht gefunden"})
+                return ws.JSONResponse({"success": False, "message": "Nutzer auf Roblox nicht gefunden"})
             u = data["data"][0]
             avatar_url = "https://www.roblox.com/headshot-thumbnail/image"
             try:
@@ -407,47 +365,47 @@ async def roblox_user_lookup(request: Request, username: str, user_session: str 
                 pass
             info = {"success": True, "id": str(u["id"]), "username": u["name"],
                     "displayName": u.get("displayName", u["name"]), "avatarUrl": avatar_url}
-            _roblox_cache[cache_key] = (time.time(), info)
+            _roblox_cache[cache_key] = (ws.time.time(), info)
             _roblox_cache.move_to_end(cache_key)
-            _prune_roblox_cache()
+            ws._prune_roblox_cache()
         except Exception:
-            return JSONResponse({"success": False, "message": "Roblox ist gerade nicht erreichbar"})
+            return ws.JSONResponse({"success": False, "message": "Roblox ist gerade nicht erreichbar"})
 
     # Vorstrafen-Hinweis aus dem aktiven Melonly-Repository.
-    previous = get_melonly_repository().roblox_user_history(info["id"], info["username"])
+    previous = ws.get_melonly_repository().roblox_user_history(info["id"], info["username"])
     counts = {}
     for l in previous:
         counts[l.get("type", "Log")] = counts.get(l.get("type", "Log"), 0) + 1
     info["previous_total"] = len(previous)
     info["previous_summary"] = ", ".join(f"{v}x {k}" for k, v in counts.items())
-    return JSONResponse(info)
+    return ws.JSONResponse(info)
 
 
 # =============================================================
 # API: ROBLOX SUCHVORSCHLÄGE FÜR MELOONLY
 # =============================================================
-@app.get("/api/roblox-search")
-async def roblox_search(request: Request, query: str, user_session: str = Cookie(None)):
-    ctx = auth(request, user_session)
-    if not can_access_melonly(ctx):
-        raise HTTPException(status_code=403, detail="Dafür fehlt dir die Berechtigung für Melonly.")
+@router.get("/api/roblox-search")
+async def roblox_search(request: ws.Request, query: str, user_session: str = ws.Cookie(None)):
+    ctx = ws.auth(request, user_session)
+    if not ws.can_access_melonly(ctx):
+        raise ws.HTTPException(status_code=403, detail="Dafür fehlt dir die Berechtigung für Melonly.")
     user = ctx.user
     client_key = f"roblox-search:{user.get('id')}:{request.client.host if request.client else 'unknown'}"
-    if rate_limited(client_key, limit=120, window=60):
-        return JSONResponse({"success": False, "users": [], "message": "Zu viele Roblox-Suchanfragen. Bitte kurz warten."}, status_code=429)
+    if ws.rate_limited(client_key, limit=120, window=60):
+        return ws.JSONResponse({"success": False, "users": [], "message": "Zu viele Roblox-Suchanfragen. Bitte kurz warten."}, status_code=429)
     clean = (query or "").strip().lstrip("@")
-    if not re.fullmatch(r"[A-Za-z0-9_]{2,20}", clean):
-        return JSONResponse({"success": True, "users": []})
+    if not ws.re.fullmatch(r"[A-Za-z0-9_]{2,20}", clean):
+        return ws.JSONResponse({"success": True, "users": []})
 
     # Lokale Einträge fangen Roblox-Ausfälle ab; fuzzy Treffer helfen auch bei Tippfehlern.
     users_map = {}
     query_lower = clean.lower()
-    for entry in get_melonly_repository().roblox_suggestions(5000):
+    for entry in ws.get_melonly_repository().roblox_suggestions(5000):
         saved_name = str(entry.get("target_user") or "").strip()
         saved_id = str(entry.get("roblox_id") or "")
         if not saved_name:
             continue
-        if query_lower not in saved_name.lower() and roblox_similarity_score(clean, saved_name) < 0.42:
+        if query_lower not in saved_name.lower() and ws.roblox_similarity_score(clean, saved_name) < 0.42:
             continue
         users_map.setdefault(saved_name.lower(), {
             "id": saved_id,
@@ -456,7 +414,7 @@ async def roblox_search(request: Request, query: str, user_session: str = Cookie
         })
 
     try:
-        client = _roblox_http_client()
+        client = ws._roblox_http_client()
         res = await client.get(
             "https://users.roblox.com/v1/users/search",
             params={"keyword": clean, "limit": 8},
@@ -477,8 +435,8 @@ async def roblox_search(request: Request, query: str, user_session: str = Cookie
         # Bereits protokollierte ähnliche Namen werden bei Roblox-Ausfällen weiterhin angezeigt.
         pass
 
-    ranked_users = rank_roblox_candidates(clean, list(users_map.values()), limit=8)
-    return JSONResponse({
+    ranked_users = ws.rank_roblox_candidates(clean, list(users_map.values()), limit=8)
+    return ws.JSONResponse({
         "success": True,
         "users": ranked_users,
         "best_match": ranked_users[0] if ranked_users else None,
@@ -494,7 +452,7 @@ import logging as _console_logging
 
 _CONSOLE_LOG_LIMIT = 250
 _console_log_buffer = _console_deque(maxlen=_CONSOLE_LOG_LIMIT)
-_console_log_lock = threading.Lock()
+_console_log_lock = ws.threading.Lock()
 _console_handler_installed = False
 _CONSOLE_COMMANDS = {"help", "status", "health", "version", "logs", "sync"}
 
@@ -503,7 +461,7 @@ class _PulseConsoleLogHandler(_console_logging.Handler):
     def emit(self, record):
         try:
             item = {
-                "time": datetime.fromtimestamp(record.created).astimezone().strftime("%H:%M:%S"),
+                "time": ws.datetime.fromtimestamp(record.created).astimezone().strftime("%H:%M:%S"),
                 "level": record.levelname,
                 "logger": record.name[:80],
                 "message": self.format(record)[:1200],
@@ -529,7 +487,7 @@ def _ensure_console_log_handler():
 
 
 def _console_logs(limit=100):
-    _ensure_console_log_handler()
+    ws._ensure_console_log_handler()
     with _console_log_lock:
         return list(_console_log_buffer)[-max(1, min(int(limit), _CONSOLE_LOG_LIMIT)):]
 
@@ -539,19 +497,19 @@ def _console_result(command, ctx, bot=None):
     if command == "help":
         return "Erlaubte Befehle: help, status, health, version, logs, sync"
     if command == "version":
-        return f"Pulse TeamOS {PULSE_VERSION}"
+        return f"Pulse TeamOS {ws.PULSE_VERSION}"
     if command in {"status", "health"}:
         bot = getattr(ctx, "bot", None)
         ready = bool(bot and bot.is_ready())
-        guild = bot.get_guild(GUILD_ID) if bot else None
+        guild = bot.get_guild(ws.GUILD_ID) if bot else None
         try:
-            with pulse_db.connect() as db:
+            with ws.pulse_db.connect() as db:
                 db.execute("SELECT 1")
             db_ok = True
         except Exception:
             db_ok = False
         return (
-            f"Version: {PULSE_VERSION}\nBot bereit: {ready}\n"
+            f"Version: {ws.PULSE_VERSION}\nBot bereit: {ready}\n"
             f"Discord-Server verfügbar: {bool(guild)}\n"
             f"Datenbank erreichbar: {db_ok}\n"
             f"Mitglieder im Cache: {len(guild.members) if guild else 0}"
@@ -559,17 +517,17 @@ def _console_result(command, ctx, bot=None):
     return "Befehl kann hier nicht direkt ausgeführt werden."
 
 
-@app.get("/admin/live-console", response_class=HTMLResponse)
-async def admin_live_console(request: Request, user_session: str = Cookie(None)):
-    ctx = auth(request, user_session, perm=None, admin=True)
-    _ensure_console_log_handler()
-    logs = _console_logs(80)
+@router.get("/admin/live-console", response_class=ws.HTMLResponse)
+async def admin_live_console(request: ws.Request, user_session: str = ws.Cookie(None)):
+    ctx = ws.auth(request, user_session, perm=None, admin=True)
+    ws._ensure_console_log_handler()
+    logs = ws._console_logs(80)
     rows = "".join(
         '<div class="border-b border-slate-800/70 py-1.5">'
-        f'<span class="text-slate-500">{esc(item["time"])}</span> '
-        f'<span class="text-indigo-300">{esc(item["level"])}</span> '
-        f'<span class="text-slate-400">{esc(item["logger"])}</span> '
-        f'<span>{esc(item["message"])}</span></div>'
+        f'<span class="text-slate-500">{ws.esc(item["time"])}</span> '
+        f'<span class="text-indigo-300">{ws.esc(item["level"])}</span> '
+        f'<span class="text-slate-400">{ws.esc(item["logger"])}</span> '
+        f'<span>{ws.esc(item["message"])}</span></div>'
         for item in logs
     ) or '<div class="text-slate-400 p-4">Noch keine Python-Logmeldungen seit Aktivierung der Konsole.</div>'
     body = f"""
@@ -581,7 +539,7 @@ async def admin_live_console(request: Request, user_session: str = Cookie(None))
         <span class="px-3 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 text-sm">● Admin-Zugriff aktiv</span>
       </div>
       <div class="grid md:grid-cols-3 gap-3">
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4"><div class="text-sm text-slate-500">Version</div><div class="text-xl font-bold mt-1">{esc(PULSE_VERSION)}</div></div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4"><div class="text-sm text-slate-500">Version</div><div class="text-xl font-bold mt-1">{ws.esc(ws.PULSE_VERSION)}</div></div>
         <div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4"><div class="text-sm text-slate-500">Logpuffer</div><div class="text-xl font-bold mt-1">{len(logs)} / {_CONSOLE_LOG_LIMIT}</div></div>
         <div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4"><div class="text-sm text-slate-500">Befehle</div><div class="text-xl font-bold mt-1">6 freigegebene</div></div>
       </div>
@@ -628,36 +586,36 @@ async def admin_live_console(request: Request, user_session: str = Cookie(None))
     setInterval(() => {{ if (document.getElementById('autoRefresh')?.checked) refreshConsole(); }}, 3000);
     </script>
     """
-    return HTMLResponse(render_page("Live-Konsole", ctx, "live-console", body))
+    return ws.HTMLResponse(ws.render_page("Live-Konsole", ctx, "live-console", body))
 
 
-@app.get("/admin/live-console/logs")
-async def admin_live_console_logs(request: Request, user_session: str = Cookie(None)):
-    auth(request, user_session, perm=None, admin=True)
-    return JSONResponse({"logs": _console_logs(150), "limit": _CONSOLE_LOG_LIMIT})
+@router.get("/admin/live-console/logs")
+async def admin_live_console_logs(request: ws.Request, user_session: str = ws.Cookie(None)):
+    ws.auth(request, user_session, perm=None, admin=True)
+    return ws.JSONResponse({"logs": ws._console_logs(150), "limit": _CONSOLE_LOG_LIMIT})
 
 
-@app.post("/admin/live-console/command", response_class=HTMLResponse)
+@router.post("/admin/live-console/command", response_class=ws.HTMLResponse)
 async def admin_live_console_command(
-    request: Request, command: str = Form(...), user_session: str = Cookie(None)
+    request: ws.Request, command: str = ws.Form(...), user_session: str = ws.Cookie(None)
 ):
-    ctx = auth(request, user_session, perm=None, admin=True)
+    ctx = ws.auth(request, user_session, perm=None, admin=True)
     normalized = str(command or "").strip().lower()
     if len(normalized) > 40 or normalized not in _CONSOLE_COMMANDS:
-        log_audit(ctx.user.get("global_name", "Administrator"), ctx.user["id"],
+        ws.log_audit(ctx.user.get("global_name", "Administrator"), ctx.user["id"],
                   "Live-Konsole: abgelehnt", f"Nicht erlaubter Befehl: {normalized[:40]!r}")
-        raise HTTPException(status_code=400, detail="Befehl nicht erlaubt. Nutze help für die Befehlsliste.")
-    if rate_limited(f"live-console:{ctx.user['id']}", limit=30, window=60):
-        raise HTTPException(status_code=429, detail="Zu viele Konsolenbefehle. Bitte kurz warten.")
+        raise ws.HTTPException(status_code=400, detail="Befehl nicht erlaubt. Nutze help für die Befehlsliste.")
+    if ws.rate_limited(f"live-console:{ctx.user['id']}", limit=30, window=60):
+        raise ws.HTTPException(status_code=429, detail="Zu viele Konsolenbefehle. Bitte kurz warten.")
     result = ""
     ok = True
     if normalized == "logs":
         result = "\n".join(
             f'[{item["time"]}] {item["level"]} {item["logger"]}: {item["message"]}'
-            for item in _console_logs(50)
+            for item in ws._console_logs(50)
         ) or "Noch keine Anwendungslogs vorhanden."
     elif normalized == "sync":
-        if rate_limited(f"live-console-sync:{ctx.user['id']}", limit=1, window=600):
+        if ws.rate_limited(f"live-console-sync:{ctx.user['id']}", limit=1, window=600):
             result, ok = "Synchronisierung wurde aus Sicherheitsgründen auf einmal je 10 Minuten begrenzt.", False
         else:
             bot = getattr(request.app.state, "bot", None)
@@ -665,30 +623,30 @@ async def admin_live_console_command(
                 result, ok = "Bot ist nicht bereit; Synchronisierung nicht ausgeführt.", False
             else:
                 try:
-                    synced = await bot.tree.sync(guild=discord.Object(id=GUILD_ID))
+                    synced = await bot.tree.sync(guild=ws.discord.Object(id=ws.GUILD_ID))
                     result = f"Discord-Befehle synchronisiert: {len(synced)}"
                 except Exception as exc:
-                    pulse_logging.report_error("live-console", f"Discord-Befehle synchronisieren: {type(exc).__name__}: {str(exc)[:240]}")
+                    ws.pulse_logging.report_error("live-console", f"Discord-Befehle synchronisieren: {type(exc).__name__}: {str(exc)[:240]}")
                     result, ok = f"Synchronisierung fehlgeschlagen ({type(exc).__name__}). Details: Befehl „logs“.", False
     else:
-        result = _console_result(normalized, ctx, getattr(request.app.state, "bot", None))
-    log_audit(ctx.user.get("global_name", "Administrator"), ctx.user["id"],
+        result = ws._console_result(normalized, ctx, getattr(request.app.state, "bot", None))
+    ws.log_audit(ctx.user.get("global_name", "Administrator"), ctx.user["id"],
               "Live-Konsole: " + normalized, result[:1000])
-    escaped = esc(result)
+    escaped = ws.esc(result)
     status_class = "text-emerald-500" if ok else "text-amber-500"
     body = f"""
     <div class="max-w-5xl mx-auto space-y-5">
       <a href="/admin/live-console" class="text-indigo-500 hover:underline">← Zurück zur Live-Konsole</a>
       <h1 class="text-3xl font-black">Konsolenausgabe</h1>
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
-        <div class="text-sm text-slate-500 mb-2">Befehl: <code>{esc(normalized)}</code></div>
+        <div class="text-sm text-slate-500 mb-2">Befehl: <code>{ws.esc(normalized)}</code></div>
         <pre class="whitespace-pre-wrap break-words bg-slate-950 text-slate-100 rounded-xl p-4 overflow-auto">{escaped}</pre>
         <div class="mt-3 font-semibold {status_class}">{"Erfolgreich" if ok else "Nicht erfolgreich"}</div>
       </div>
       <a href="/admin/live-console" class="inline-flex rounded-xl bg-indigo-600 text-white px-4 py-3 font-semibold">Zur Konsole</a>
     </div>
     """
-    return HTMLResponse(render_page("Konsolenausgabe", ctx, "live-console", body))
+    return ws.HTMLResponse(ws.render_page("Konsolenausgabe", ctx, "live-console", body))
 
 
 
@@ -707,8 +665,8 @@ def _system_alert(key: str, message: str) -> None:
 # A-01/A-02: GET "/healthz" lives in pulse_health_api.py; same URL, same position, same status contract.
 import pulse_health_api  # noqa: E402
 
-pulse_health_api.register(app)
-pulse_public_site.register(app)
+pulse_health_api.register(ws.app)
+ws.pulse_public_site.register(ws.app)
 healthz = pulse_health_api.healthz
 
 
@@ -723,17 +681,17 @@ DEFAULT_START_PAGE = "/me"
 
 def start_page_for(user_id) -> str:
     try:
-        chosen = pulse_db.get_setting(f"start_page:{user_id}", DEFAULT_START_PAGE)
+        chosen = ws.pulse_db.get_setting(f"start_page:{user_id}", DEFAULT_START_PAGE)
     except Exception:
         chosen = DEFAULT_START_PAGE
     return chosen if chosen in START_PAGES else DEFAULT_START_PAGE
 
 
-@app.get("/static/pulse.css")
+@router.get("/static/pulse.css")
 async def static_pulse_css():
     """U-03: the prebuilt Tailwind CSS; the ?v=<hash> in the link changes with every rebuild."""
     if not STATIC_CSS.is_file():
-        raise HTTPException(status_code=404)
-    return FileResponse(STATIC_CSS, media_type="text/css", headers={"Cache-Control": "public, max-age=604800, immutable"})
+        raise ws.HTTPException(status_code=404)
+    return ws.FileResponse(STATIC_CSS, media_type="text/css", headers={"Cache-Control": "public, max-age=604800, immutable"})
 
 

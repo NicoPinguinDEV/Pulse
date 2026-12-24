@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -118,3 +119,15 @@ def report_error(source: str, message: str, error_id: str | None = None) -> None
 
 def recent(limit: int = 20) -> list[dict]:
     return list(_RECENT)[-limit:][::-1]
+
+
+def log_slow_request(method: str, route_template: str, status: int, elapsed_ms: float) -> None:
+    """Log bounded operational fields without query strings or user identifiers."""
+    payload = {
+        "event": "slow_dashboard_request",
+        "method": str(method)[:12],
+        "route": str(route_template).split("?", 1)[0][:160],
+        "status": int(status),
+        "elapsed_ms": round(float(elapsed_ms), 1),
+    }
+    logging.getLogger(LOGGER_NAME).warning(json.dumps(payload, ensure_ascii=False))

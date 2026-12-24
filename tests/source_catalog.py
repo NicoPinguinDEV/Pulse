@@ -8,30 +8,34 @@ WARNING_MODULES = (
     "pulse_web/warning_cleanup.py",
     "pulse_web/warning_roles.py",
 )
-DOMAIN_MODULES = (
-    "pulse_web/ui.py",
-    "pulse_web/dashboard.py",
-    "pulse_web/tickets.py",
-    "pulse_web/team.py",
-    "pulse_web/applications.py",
-    "pulse_web/backups.py",
-    "pulse_web/administration.py",
-    "pulse_web/team_actions.py",
-    "pulse_web/action_team.py",
-    "pulse_web/action_applications.py",
-    "pulse_web/action_meetings.py",
-    "pulse_web/action_settings.py",
-    "pulse_web/action_dispatch.py",
+WEB_PARTS = {'tickets': ['tickets', 'tickets_configuration', 'tickets_panels', 'tickets_categories', 'tickets_evidence'], 'dashboard': ['dashboard', 'dashboard_overview', 'dashboard_melonly', 'dashboard_shifts'], 'backups': ['backups', 'backups_roles', 'backups_automation', 'backups_downloads'], 'applications': ['applications', 'applications_pages', 'applications_interviews'], 'team': ['team', 'team_voice', 'team_meetings']}
+
+DOMAIN_MODULES = tuple(
+    f"pulse_web/{part}.py"
+    for name in ("ui", "dashboard", "tickets", "team", "applications", "backups",
+                 "administration", "team_actions", "action_team", "action_applications",
+                 "action_meetings", "action_settings", "action_dispatch")
+    for part in WEB_PARTS.get(name, [name])
 )
+
+
+def web_source(path):
+    """Read a web module in its logical, pre-extraction order for static checks."""
+    name = Path(path).stem
+    parts = WEB_PARTS.get(name, [name])
+    source = "\n".join((ROOT / "pulse_web" / (part + ".py")).read_text(encoding="utf-8") for part in parts)
+    return source.replace("ws.", "").replace("@router.", "@app.")
 
 
 def dashboard_source():
     """Include extracted code in its original order for source-level checks."""
-    parts = [(ROOT / path).read_text(encoding="utf-8") for path in WARNING_MODULES]
+    parts = [web_source(path) for path in WARNING_MODULES]
     web = (ROOT / "webserver.py").read_text(encoding="utf-8")
-    marker = "# Load warning operations here to preserve legacy initialization and global bindings."
-    web = web.replace(marker, "\n".join(parts) + "\n" + marker, 1)
-    return web + "\n" + "\n".join((ROOT / path).read_text(encoding="utf-8") for path in DOMAIN_MODULES)
+    return web + "\n" + "\n".join(parts) + "\n" + "\n".join(
+        web_source(path) for path in DOMAIN_MODULES
+        if Path(path).stem not in {part for parts in WEB_PARTS.values() for part in parts[1:]}
+    )
+
 
 def component_source(name):
     """Read the entry point and the route modules it registers."""

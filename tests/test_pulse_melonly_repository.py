@@ -2,6 +2,7 @@ import copy
 import json
 import os
 import sqlite3
+from contextlib import closing
 import tempfile
 import threading
 import unittest
@@ -29,7 +30,7 @@ def make_sqlite_backend(root: Path, rows):
     store.import_entries(rows, source_sha256="test-fixture")
     # The adapter must never do this itself. The fixture represents a separately
     # reviewed and explicitly activated deployment.
-    with sqlite3.connect(db_path) as con:
+    with closing(sqlite3.connect(db_path)) as con, con:
         con.execute("UPDATE melonly_logs_meta SET value='sqlite' WHERE key='active_backend'")
     return db_path, store
 
@@ -67,7 +68,7 @@ class MelonlyRepositoryParityTests(unittest.TestCase):
         }
         # JSON selection must be constructed while the database marker still says JSON.
         self.json_repo = MelonlyRepository(**common, environ={})
-        with sqlite3.connect(self.db_path) as con:
+        with closing(sqlite3.connect(self.db_path)) as con, con:
             con.execute("UPDATE melonly_logs_meta SET value='sqlite' WHERE key='active_backend'")
         self.sqlite_repo = MelonlyRepository(**common, environ={"PULSE_LOGS_BACKEND": "sqlite"})
 
@@ -142,7 +143,7 @@ class MelonlyRepositoryParityTests(unittest.TestCase):
         )
         numeric_db, store = make_sqlite_backend(self.root / "numeric-db", rows)
         # use a separate path for this fixture and emulate an already-active SQLite backend
-        with sqlite3.connect(numeric_db) as con:
+        with closing(sqlite3.connect(numeric_db)) as con, con:
             con.execute("UPDATE melonly_logs_meta SET value='sqlite' WHERE key='active_backend'")
         sqlite_repo = MelonlyRepository(
             json_path=self.root / "numeric.json", db_path=numeric_db,
@@ -278,7 +279,7 @@ class MelonlyActiveRouteTests(unittest.TestCase):
         store = MelonlyStore(self.db_path)
         store.initialize()
         store.import_entries([], source_sha256="empty-route-fixture")
-        with sqlite3.connect(self.db_path) as con:
+        with closing(sqlite3.connect(self.db_path)) as con, con:
             con.execute("UPDATE melonly_logs_meta SET value='sqlite' WHERE key='active_backend'")
 
         with patch.dict(os.environ, {"PULSE_LOGS_BACKEND": "sqlite"}):
@@ -353,7 +354,7 @@ class MelonlyActiveRouteTests(unittest.TestCase):
         store = MelonlyStore(self.db_path)
         store.initialize()
         store.import_entries(rows, source_sha256="csv-fixture")
-        with sqlite3.connect(self.db_path) as con:
+        with closing(sqlite3.connect(self.db_path)) as con, con:
             con.execute("UPDATE melonly_logs_meta SET value='sqlite' WHERE key='active_backend'")
         with patch.dict(os.environ, {"PULSE_LOGS_BACKEND": "sqlite"}):
             response_sqlite = self.client.get("/export/logs")
@@ -454,7 +455,7 @@ class MelonlySqliteIndexedHistoryTests(unittest.TestCase):
                 for i in range(5000)
             ]
             _db_path, store = make_sqlite_backend(root, rows)
-            with sqlite3.connect(store.db_path) as con:
+            with closing(sqlite3.connect(store.db_path)) as con, con:
                 plan = con.execute(
                     """EXPLAIN QUERY PLAN
                        SELECT seq FROM melonly_logs WHERE roblox_id_key=?""",
@@ -473,7 +474,7 @@ class MelonlySqliteIndexedHistoryTests(unittest.TestCase):
                 {"id": "b", "target_user": "AlphaAlt", "roblox_id": "100"},
                 {"id": "c", "target_user": "Beta", "roblox_id": "200"},
             ]
-            with sqlite3.connect(database) as con:
+            with closing(sqlite3.connect(database)) as con, con:
                 con.executescript(
                     """
                     CREATE TABLE melonly_logs (
@@ -501,7 +502,7 @@ class MelonlySqliteIndexedHistoryTests(unittest.TestCase):
                 [row["id"] for row in store.player_history("100")],
                 ["a", "b"],
             )
-            with sqlite3.connect(database) as con:
+            with closing(sqlite3.connect(database)) as con, con:
                 old_columns = {row[1] for row in con.execute("PRAGMA table_info(melonly_logs)")}
             self.assertNotIn("roblox_id_key", old_columns)
 
@@ -540,7 +541,7 @@ class MelonlySqliteIndexedHistoryTests(unittest.TestCase):
             json_repo = JsonMelonlyRepository(
                 root / "logs.json", memory.load, memory.save, lock
             )
-            with sqlite3.connect(db_path) as con:
+            with closing(sqlite3.connect(db_path)) as con, con:
                 con.execute("UPDATE melonly_logs_meta SET value='sqlite' WHERE key='active_backend'")
             common = {
                 "json_path": root / "logs.json",
