@@ -1355,6 +1355,11 @@ def main() -> None:
     assert '@app.get("/me", response_class=HTMLResponse)' in home
     assert "ctx = ws.auth(request, user_session)" in home
     assert 'name="return_to" value="/me"' in home
+    me_home = home.split('async def my_pulse(', 1)[1].split('@app.post("/me/start-page")', 1)[0]
+    assert 'ws.load_shifts()' in me_home and 'aria-label="Aktive Schichten"' in me_home
+    assert 'staff.display_avatar.url' in me_home and 'ws.calculate_weekly_seconds(str(staff.id), history, active)' in me_home
+    assert 'Gesamt diese Woche:' in me_home and 'searchMeMelonly(this.value)' in me_home
+    assert 'fetch(\'/api/roblox-search?query=' in me_home and 'fetch(\'/api/roblox-user?username=' in me_home
     assert "from pulse_home import register as register_pulse_home" in web
     assert 'target_page = return_to if return_to in {"/dashboard", "/me"} else "/dashboard"' in web
     assert '("me","/me","★","Mein Pulse",True,False)' in pulse_pro_shell_source
