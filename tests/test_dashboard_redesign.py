@@ -40,11 +40,15 @@ class DashboardRedesignTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(f'"{path}"', self.sidebar)
 
-    def test_extended_navigation_remains_permission_filtered(self):
-        self.assertIn("from pulse_design import SUITE_NAV, ULTIMATE_NAV, visible_nav", self.sidebar)
-        self.assertIn("item for item in visible_nav(items, leader) if item[0] not in hidden_keys", self.sidebar)
-        self.assertIn("pulse-advanced-group", self.sidebar)
-        self.assertIn('str(current_page).startswith(("u:", "s:"))', self.sidebar)
+    def test_extended_navigation_is_hidden_from_sidebar_and_command_palette(self):
+        self.assertNotIn("pulse-advanced-group", self.sidebar)
+        self.assertNotIn("Erweiterte Funktionen", self.sidebar)
+        palette = SHELL_SOURCE.split("def build_command_modal(", 1)[1]
+        self.assertNotIn("ULTIMATE_NAV", palette)
+        self.assertNotIn("SUITE_NAV", palette)
+        self.assertNotIn("Weitere Funktionen", (ROOT / "pulse_tutorial.py").read_text(encoding="utf-8"))
+        legacy_sidebar = (ROOT / "pulse_web" / "ui.py").read_text(encoding="utf-8")
+        self.assertNotIn('("ultimate", "/ultimate",', legacy_sidebar)
 
     def test_sidebar_collapse_is_persistent_and_accessible(self):
         # The button and its script are emitted after the navigation function's local

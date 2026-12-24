@@ -98,41 +98,6 @@ def render_sidebar(guild_name, current_page="dashboard", current_user=None, perm
             f'<details class="pulse-nav-group pulse-primary-group"{" open" if is_open else ""}>'
             f'<summary>{group}</summary><div class="pulse-primary-content">{links}</div></details>'
         )
-    # Erweiterte Funktionen bleiben vollständig erreichbar, beanspruchen aber nicht länger
-    # zwei dauerhaft sichtbare Navigationsblöcke. Die aktive Untergruppe öffnet sich automatisch.
-    from pulse_design import SUITE_NAV, ULTIMATE_NAV, visible_nav
-    leader = bool(perms.get("can_promote") or perms.get("is_admin"))
-    if not admin_mode:
-        advanced = []
-        advanced_count = 0
-        for prefix, group, items in (("u", "Command Center", ULTIMATE_NAV), ("s", "Operations Suite", SUITE_NAV)):
-            # Aufgaben, Freigaben und Übergaben bleiben über ihre URLs erreichbar,
-            # werden aber auf Wunsch nicht als zusätzliche Sidebar-Menüpunkte geführt.
-            hidden_keys = {"handover", "approvals", "tasks2"} if prefix == "u" else {"tasks"}
-            entries = [item for item in visible_nav(items, leader) if item[0] not in hidden_keys]
-            if not entries:
-                continue
-            advanced_count += len(entries)
-            is_open = str(current_page).startswith(prefix + ":")
-            links = "".join(
-                nav_item(
-                    f"{prefix}:{key}", href, label.split(" ", 1)[0],
-                    label.split(" ", 1)[1] if " " in label else label,
-                    current_page == f"{prefix}:{key}"
-                )
-                for key, href, label, _ in entries
-            )
-            advanced.append(
-                f'<details class="pulse-nav-group pulse-nav-subgroup"{" open" if is_open else ""}>'
-                f'<summary>{group}</summary><div class="pulse-sidebar-sub">{links}</div></details>'
-            )
-        if advanced:
-            is_open = str(current_page).startswith(("u:", "s:"))
-            nav.append(
-                f'<details class="pulse-nav-group pulse-advanced-group"{" open" if is_open else ""}>'
-                f'<summary>Erweiterte Funktionen <span class="pulse-nav-count">{advanced_count}</span></summary>'
-                f'<div class="pulse-advanced-content">{"".join(advanced)}</div></details>'
-            )
     user_name = ws.esc(current_user.get("global_name") or current_user.get("username") or "Team")
     avatar_id=current_user.get("avatar"); user_id=current_user.get("id")
     avatar_url = f"https://cdn.discordapp.com/avatars/{user_id}/{avatar_id}.png" if avatar_id and user_id else "https://cdn.discordapp.com/embed/avatars/0.png"
@@ -207,17 +172,6 @@ def build_command_modal(ws, perms=None):
         ("◒", "Analytics", "/stats", bool(permissions.get("can_view_analytics", False))),
         ("◆", "Achievements", "/achievements", True),
     ]
-    # Extended functions follow the same visibility policy as the shared sidebar.
-    from pulse_design import SUITE_NAV, ULTIMATE_NAV, visible_nav
-    leader = bool(permissions.get("can_promote") or permissions.get("is_admin"))
-    for nav_items in (ULTIMATE_NAV, SUITE_NAV):
-        hidden = {"handover", "approvals", "tasks2"} if nav_items is ULTIMATE_NAV else {"tasks"}
-        for key, href, label, _leader_only in visible_nav(nav_items, leader):
-            if key in hidden:
-                continue
-            icon, _, title = label.partition(" ")
-            items.append((icon, title or label, href, True))
-
     # Administration shortcuts only for people who may open them (routes check again server-side).
     from pulse_admin import admin_sections
     sections = admin_sections(permissions)
