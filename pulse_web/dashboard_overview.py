@@ -1,6 +1,9 @@
 """Dashboard overview routes and helpers."""
 
+import asyncio
+
 import webserver as ws
+from pulse_shared.services.dashboard_overview import load_dashboard_overview
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -11,12 +14,19 @@ async def dashboard_main(request: ws.Request, user_session: str = ws.Cookie(None
     guild = ctx.guild
     mod_id = ctx.user["id"]
 
-    shifts_db = ws.load_shifts()
-    melonly_repository = ws.get_melonly_repository()
-    logs_total = melonly_repository.count()
-    apps_db = ws.load_json(ws.APPS_FILE, {})
+    overview = await asyncio.to_thread(
+        load_dashboard_overview,
+        ws.load_shifts,
+        ws.get_melonly_repository,
+        lambda: ws.load_json(ws.APPS_FILE, {}),
+        ws.get_loas,
+    )
+    shifts_db = overview.shifts
+    melonly_repository = overview.melonly_repository
+    logs_total = overview.log_count
+    apps_db = overview.applications
     active_shifts = shifts_db["active_shifts"]
-    loas = ws.get_loas()
+    loas = overview.leaves
     team_role_ids = ctx.config.get("team_role_ids", [])
 
     active_staff_count = len([s for s in active_shifts.values() if s.get("status") in ("online", "break")])

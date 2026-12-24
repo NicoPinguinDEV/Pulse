@@ -34,6 +34,20 @@ class RuntimePolicyTests(unittest.TestCase):
         self.assertEqual(after["slow_count"], before["slow_count"] + 1)
         self.assertGreaterEqual(after["max_ms"], 125)
 
+    def test_dashboard_overview_loads_each_source_once(self):
+        from pulse_shared.services.dashboard_overview import load_dashboard_overview
+
+        shifts, applications, leaves = {"active_shifts": {}}, {"a": {}}, {"b": {}}
+        repository = Mock()
+        repository.count.return_value = 7
+        loaders = [Mock(return_value=value) for value in (shifts, repository, applications, leaves)]
+        result = load_dashboard_overview(*loaders)
+        self.assertEqual((result.shifts, result.applications, result.leaves, result.log_count),
+                         (shifts, applications, leaves, 7))
+        for loader in loaders:
+            loader.assert_called_once_with()
+        repository.count.assert_called_once_with()
+
     def test_slow_request_logs_do_not_include_query_values(self):
         with patch.object(logging.getLogger(pulse_logging.LOGGER_NAME), "warning") as log:
             pulse_logging.log_slow_request("GET", "/route?token=secret", 200, 2001.25)
