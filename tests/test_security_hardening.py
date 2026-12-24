@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 import pulse_db
+from pulse_ids import TEAM_HIRE_GROUP_ROLE_IDS
 import pulse_sessions
 import webserver as ws
 
@@ -993,6 +994,41 @@ class LeaderRankRuleNightTests(TempDb):
         stored = ws.load_json(ws.SHIFTS_FILE, {})
         self.assertNotIn(str(self.support.id), stored["active_shifts"])
         self.assertEqual(len(stored["history"]), 1)
+
+    def test_shift_leadership_roles_only_allow_lower_team_ranks(self):
+        project = Role(801, "Projektleitung", 20)
+        server = Role(802, "Serverleitung", 19)
+        same_rank = member(803, "Zweite Projektleitung", project)
+        higher = member(804, "Owner", Role(804, "Owner", 21))
+        unranked = member(805, "Ohne Teamrang")
+        self.config = {"team_role_ids": [project.id, server.id, higher.top_role.id]}
+        self.perms = LEAD_PERMS | {"can_promote": False}
+        for key in ("leitungsebene", "fuehrungsebene"):
+            group = Role(TEAM_HIRE_GROUP_ROLE_IDS[key], key, 100)
+            self.actor = member(100, "Projektleitung", project, group)
+            lower = member(110, "Serverleitung", server, group)
+            self.guild = FakeGuild(members=[self.actor, lower, same_rank, higher, unranked])
+            with self.subTest(role=key):
+                for target in (same_rank, higher, unranked, self.actor):
+                    self._start_shift(target)
+                    response = self.client.post("/shift/admin-end", data={"target_user_id": target.id})
+                    self.assertEqual(response.status_code, 403, target.display_name)
+                    stored = ws.load_shifts_raw()
+                    self.assertIn(str(target.id), stored["active_shifts"])
+                    self.assertEqual(stored["history"], [])
+
+                self._start_shift(lower)
+                response = self.client.post("/shift/admin-end", data={"target_user_id": lower.id}, follow_redirects=False)
+                self.assertEqual(response.status_code, 303)
+                stored = ws.load_shifts_raw()
+                self.assertNotIn(str(lower.id), stored["active_shifts"])
+                self.assertEqual(stored["history"][0]["closed_by_id"], str(self.actor.id))
+
+        self.perms |= {"is_admin": True}
+        self._start_shift(higher)
+        response = self.client.post("/shift/admin-end", data={"target_user_id": higher.id})
+        self.assertEqual(response.status_code, 403)
+        self.assertIn(str(higher.id), ws.load_shifts_raw()["active_shifts"])
 
     def test_home_shift_control_refuses_a_replaced_shift(self):
         self._start_shift(self.support)

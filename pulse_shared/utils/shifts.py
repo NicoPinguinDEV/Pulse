@@ -1,7 +1,7 @@
 """Pure helpers for automatic shift timeout handling."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 import math
 import uuid
 
@@ -12,6 +12,11 @@ DEFAULT_MAX_SHIFT_HOURS = 12.0
 MIN_MAX_SHIFT_HOURS = 0.5
 ABSOLUTE_MAX_SHIFT_HOURS = 24.0
 OFFBOARDING_CLOSE_REASON = "offboarding"
+
+
+def format_shift_duration(seconds: float) -> str:
+    seconds = max(0, int(seconds))
+    return f"{seconds // 3600}h {seconds // 60 % 60:02d}m {seconds % 60:02d}s"
 
 
 def parse_max_shift_hours(value, default: float = DEFAULT_MAX_SHIFT_HOURS) -> float:
@@ -63,8 +68,11 @@ def shift_age_seconds(started_at_iso: str | None, now: datetime) -> float | None
     elif started.tzinfo is not None and now.tzinfo is None:
         now = now.replace(tzinfo=started.tzinfo)
     try:
+        if now.tzinfo is not None:
+            now = now.astimezone(timezone.utc)
+            started = started.astimezone(timezone.utc)
         return max(0.0, (now - started).total_seconds())
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

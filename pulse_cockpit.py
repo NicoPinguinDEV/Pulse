@@ -19,6 +19,7 @@ from pulse_cockpit_utils import (
     week_to_date_windows,
 )
 from pulse_home_utils import format_hm
+from pulse_shift_access import can_end_member_shift
 
 
 def cockpit_ticket_summary(connection, this_start, this_end, prev_start, prev_end) -> dict:
@@ -243,14 +244,24 @@ def register(app) -> None:
         )
 
         # ---- Lange Schichten mit Ein-Klick-Beenden ----
-        long_html = "".join(
-            f'<div class="pulse-row"><div class="pulse-row-main"><div class="pulse-row-title">{e(ws.display_of(guild, uid))}</div>'
-            f'<div class="pulse-row-meta">seit {format_hm(age)} · Status {e(shift.get("status"))}</div></div>'
-            f'<form action="/shift/admin-end" method="post" onsubmit="return confirm(\'Schicht wirklich beenden?\')">'
-            f'<input type="hidden" name="target_user_id" value="{e(uid)}"><input type="hidden" name="reason" value="Lange Schicht über Leitungs-Cockpit beendet">'
-            f'<button class="pulse-btn bad">Schicht beenden</button></form></div>'
-            for uid, shift, age in sorted(long_shifts, key=lambda x: -x[2])
-        ) or '<div class="pulse-empty">Keine Schicht läuft länger als 12 Stunden.</div>'
+        long_rows = []
+        for uid, shift, age in sorted(long_shifts, key=lambda x: -x[2]):
+            target = guild.get_member(int(uid)) if str(uid).isdigit() else None
+            close_form = ""
+            if can_end_member_shift(ctx, target):
+                expected = ws.shift_event_id(uid, shift.get("started_at_iso"))
+                close_form = (
+                    '<form action="/shift/admin-end" method="post" data-confirm="Schicht wirklich beenden?">'
+                    f'<input type="hidden" name="target_user_id" value="{e(uid)}">'
+                    f'<input type="hidden" name="expected_shift" value="{e(expected)}">'
+                    '<input type="hidden" name="reason" value="Lange Schicht über Leitungs-Cockpit beendet">'
+                    '<button class="pulse-btn bad">Schicht beenden</button></form>'
+                )
+            long_rows.append(
+                f'<div class="pulse-row"><div class="pulse-row-main"><div class="pulse-row-title">{e(ws.display_of(guild, uid))}</div>'
+                f'<div class="pulse-row-meta">seit {format_hm(age)} · Status {e(shift.get("status"))}</div></div>{close_form}</div>'
+            )
+        long_html = "".join(long_rows) or '<div class="pulse-empty">Keine Schicht läuft länger als 12 Stunden.</div>'
 
         # ---- Inaktive Teamler ----
         inactive.sort(key=lambda x: (x[1] is not None, -(x[1] or 0)))
