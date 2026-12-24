@@ -538,7 +538,7 @@ def register(app) -> None:
             "const i=document.createElement('span');i.className='font-mono text-slate-500';i.textContent='ID '+(u.id||'—');b.append(n,i);"
             "b.addEventListener('click',()=>{input.value=u.name||'';document.getElementById('meMelonlyRobloxId').value=u.id||'';"
             "panel.replaceChildren();panel.classList.add('hidden');loadMeMelonly(u.name||'')});panel.appendChild(b)});"
-            "panel.classList.toggle('hidden',!panel.childElementCount)}).catch(()=>{panel.replaceChildren();panel.classList.add('hidden')})},220)}"
+            "panel.classList.toggle('hidden',!panel.childElementCount)}).catch(()=>{panel.replaceChildren();panel.classList.add('hidden')}),220)}"
             "function loadMeMelonly(value){const box=document.getElementById('meMelonlyPreview');if(!box||value.length<3)return;"
             "fetch('/api/roblox-user?username='+encodeURIComponent(value),{cache:'no-store',credentials:'same-origin'}).then(r=>r.json()).then(d=>{"
             "if(!d.success)return;document.getElementById('meMelonlyRobloxId').value=d.id||'';box.replaceChildren();"
