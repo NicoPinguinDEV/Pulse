@@ -104,7 +104,11 @@ class MentionTests(unittest.TestCase):
             "cogs/social_promo.py": "content = f\"<@&{SOCIAL_PING_ROLE_ID}>\\n\"",
         }
         for rel, marker in checks.items():
-            src = (ROOT / rel).read_text(encoding="utf-8")
+            if rel.startswith("pulse_web/"):
+                from tests.source_catalog import web_source
+                src = web_source(rel)
+            else:
+                src = (ROOT / rel).read_text(encoding="utf-8")
             pos = src.index(marker)
             self.assertIn("allowed_mentions", src[pos:pos + 3000], rel)
 

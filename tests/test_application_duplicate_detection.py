@@ -10,7 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def function_source(path, name):
-    source = (ROOT / path).read_text(encoding="utf-8")
+    if path.startswith("pulse_web/"):
+        from tests.source_catalog import web_source
+        source = web_source(path)
+    else:
+        source = (ROOT / path).read_text(encoding="utf-8")
     tree = ast.parse(source)
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:

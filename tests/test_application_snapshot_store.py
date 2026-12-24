@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 import tempfile
 import threading
 import unittest
@@ -286,7 +287,7 @@ class SnapshotManagerTests(unittest.TestCase):
             archive, manifest = pulse_backup.create_full_backup(base, backup_dir)
             self.assertIn("db/pulse.db", {entry["name"] for entry in manifest["files"]})
 
-            with sqlite3.connect(db_path) as db:
+            with closing(sqlite3.connect(db_path)) as db, db:
                 db.execute("DELETE FROM application_snapshots WHERE snapshot_id=?", (saved["snapshot_id"],))
             with self.assertRaises(ApplicationSnapshotError):
                 manager.export_snapshot(saved["snapshot_id"])

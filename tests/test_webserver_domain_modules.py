@@ -1,6 +1,5 @@
 """Regression tests for the modular webserver composition root."""
 
-import sys
 import unittest
 from pathlib import Path
 
@@ -33,7 +32,10 @@ EXPECTED_LEGACY_EXPORTS = (
 class WebserverDomainModuleTests(unittest.TestCase):
     def test_domain_modules_load_in_the_previous_registration_order(self):
         actual = tuple(module.__name__ for module in webserver._PULSE_WEB_MODULES)
-        self.assertEqual(actual, EXPECTED_MODULES)
+        from tests.source_catalog import WEB_PARTS
+        expected = tuple("pulse_web." + part for module in EXPECTED_MODULES
+                         for part in WEB_PARTS.get(module.rsplit(".", 1)[-1], [module.rsplit(".", 1)[-1]]))
+        self.assertEqual(actual, expected)
 
     def test_legacy_webserver_exports_remain_available(self):
         for name in EXPECTED_LEGACY_EXPORTS:
@@ -50,25 +52,22 @@ class WebserverDomainModuleTests(unittest.TestCase):
                 line_count = len(Path(module.__file__).read_text(encoding="utf-8").splitlines())
                 self.assertLessEqual(line_count, 2_500)
 
-    def test_domain_handlers_resolve_globals_from_the_live_composition_root(self):
-        representatives = {
-            "home": "pulse_web.dashboard",
-            "team_activity_api": "pulse_web.tickets",
-            "team_list_page": "pulse_web.team",
-            "applications_page": "pulse_web.applications",
-            "backups_page": "pulse_web.backups",
-            "settings_page": "pulse_web.administration",
-        }
-        for name, module_name in representatives.items():
+    def test_domain_handlers_have_their_own_namespace_and_use_live_services(self):
+        for name in EXPECTED_LEGACY_EXPORTS:
             handler = getattr(webserver, name)
             with self.subTest(handler=name):
-                self.assertIs(sys.modules[module_name].__dict__.get(name), handler)
-                self.assertIs(handler.__globals__, vars(webserver))
+                self.assertIsNot(handler.__globals__, vars(webserver))
+                self.assertIs(handler.__globals__.get("ws"), webserver)
 
-    def test_domain_modules_share_the_existing_fastapi_application(self):
+    def test_domain_routers_are_registered_on_the_existing_application(self):
+        registered = {(getattr(r, "path", None), method) for r in webserver.app.router.routes for method in (getattr(r, "methods", None) or ())}
         for module in webserver._PULSE_WEB_MODULES:
-            with self.subTest(module=module.__name__):
-                self.assertIs(module.app, webserver.app)
+            router = getattr(module, "router", None)
+            if router is not None:
+                with self.subTest(module=module.__name__):
+                    for route in router.routes:
+                        for method in route.methods:
+                            self.assertIn((route.path, method), registered)
 
 
 if __name__ == "__main__":
