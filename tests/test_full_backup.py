@@ -6,6 +6,7 @@ import sqlite3
 import tempfile
 import unittest
 import zipfile
+from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -136,7 +137,7 @@ class FullBackupTests(unittest.TestCase):
 
         # This is the live state that must survive an interrupted attempt to restore
         # the older archive.
-        with sqlite3.connect(self.base / "pulse.db") as connection:
+        with closing(sqlite3.connect(self.base / "pulse.db")) as connection, connection:
             connection.execute("INSERT INTO t(v) VALUES ('current-state')")
         logs.write_text(json.dumps([{"state": "current"}]), encoding="utf-8")
 
@@ -181,14 +182,14 @@ class FullBackupTests(unittest.TestCase):
 
             # The child restored the first SQLite database and then exited before
             # replacing logs.json. The state is intentionally mixed at this point.
-            with sqlite3.connect(self.base / "pulse.db") as connection:
+            with closing(sqlite3.connect(self.base / "pulse.db")) as connection, connection:
                 self.assertEqual(connection.execute("SELECT COUNT(*) FROM t").fetchone()[0], 2)
             self.assertEqual(json.loads(logs.read_text(encoding="utf-8")), [{"state": "current"}])
 
             # Recover the exact pre-attempt state from the automatically retained archive.
             recovery = pulse_backup.restore_full_backup(safety, self.base, self.backups)
             self.assertIn("pulse.db", recovery["databases"])
-            with sqlite3.connect(self.base / "pulse.db") as connection:
+            with closing(sqlite3.connect(self.base / "pulse.db")) as connection, connection:
                 self.assertEqual(connection.execute("SELECT COUNT(*) FROM t").fetchone()[0], 3)
             self.assertEqual(json.loads(logs.read_text(encoding="utf-8")), [{"state": "current"}])
             self.assertFalse(pulse_backup.maintenance_active())
@@ -246,7 +247,7 @@ class FullBackupTests(unittest.TestCase):
              "type": "Warn", "reason": "synthetic fixture", "extra": {"keep": True}}
         ]
         store.import_entries(rows, source_sha256="fixture-sha256")
-        with sqlite3.connect(self.base / "pulse.db") as con:
+        with closing(sqlite3.connect(self.base / "pulse.db")) as con, con:
             con.execute("UPDATE melonly_logs_meta SET value='sqlite' WHERE key='active_backend'")
 
         archive, manifest = pulse_backup.create_full_backup(self.base, self.backups)
@@ -546,7 +547,7 @@ class FullBackupRouteTests(unittest.TestCase):
 
         store = MelonlyStore(pulse_db.DB_PATH)
         store.initialize()
-        with sqlite3.connect(pulse_db.DB_PATH) as con:
+        with closing(sqlite3.connect(pulse_db.DB_PATH)) as con, con:
             con.execute("UPDATE melonly_logs_meta SET value='sqlite' WHERE key='active_backend'")
         backup_dir = Path(ws.BACKUP_DIR)
         backup_dir.mkdir(parents=True, exist_ok=True)

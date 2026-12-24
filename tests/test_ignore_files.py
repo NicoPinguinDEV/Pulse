@@ -1,5 +1,6 @@
 """K-15: runtime data (members, evidence, settings) must never end up in Git or the Docker image."""
 import fnmatch
+import os
 import shutil
 import subprocess
 import unittest
@@ -43,10 +44,18 @@ def docker_ignored(path: str, patterns: list[str]) -> bool:
 class IgnoreFileTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("git"), "git nicht verfügbar")
     def test_git_ignores_all_runtime_paths(self):
+        # A previous test or a developer shell may export GIT_DIR,
+        # GIT_WORK_TREE, or GIT_INDEX_FILE. They redirect check-ignore away
+        # from this checkout, so use a clean Git environment and an explicit
+        # repository path for this safety check.
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
         missing = []
         for path in RUNTIME_PATHS:
-            result = subprocess.run(["git", "check-ignore", "-q", "--no-index", path], cwd=ROOT,
-                                    capture_output=True)
+            result = subprocess.run(
+                ["git", "-C", str(ROOT), "check-ignore", "-q", "--no-index", path],
+                env=env,
+                capture_output=True,
+            )
             if result.returncode != 0:
                 missing.append(path)
         self.assertEqual(missing, [], "nicht von .gitignore erfasst")
