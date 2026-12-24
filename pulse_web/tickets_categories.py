@@ -396,5 +396,3 @@ async def mod_case_evidence_page(request: ws.Request, user_session: str = ws.Coo
             f'<button class="pulse-btn primary">Öffnen</button></form></div></section>' + "".join(body_parts))
     import sys
     return ws.HTMLResponse(render_pro_page(sys.modules["webserver"], "Fall-Beweise", ctx, "mod-cases", body))
-
-

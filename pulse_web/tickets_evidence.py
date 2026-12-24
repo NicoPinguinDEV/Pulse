@@ -419,5 +419,3 @@ def active_voice_support_case_counts(guild_id: int) -> dict[str, int]:
             continue
         counts[staff_id] = counts.get(staff_id, 0) + 1
     return counts
-
-

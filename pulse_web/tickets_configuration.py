@@ -238,5 +238,3 @@ async def pulse_ticket_panel_save(
 
 
 TICKET_PANEL_IMAGE_DIR = ws.DATA_DIR / "uploads" / "ticket_panels"
-
-

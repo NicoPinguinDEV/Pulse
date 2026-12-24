@@ -398,5 +398,3 @@ async def create_backup_file_async(guild, prefix: str = "") -> str:
 
 def _backup_channel_type(channel_data: dict) -> str:
     return str(channel_data.get("type") or "text").lower()
-
-

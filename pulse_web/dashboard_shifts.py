@@ -346,5 +346,3 @@ def get_activity_today(guild_id: int):
     except ws.sqlite3.Error as exc:
         print(f"Activity-Check-Status konnte Datenbank nicht lesen: {type(exc).__name__}: {exc}")
         return empty
-
-

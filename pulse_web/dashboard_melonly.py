@@ -214,5 +214,3 @@ def apply_shift_action(mod_id, shift_action: str) -> tuple[bool, str]:
 
     ws.save_json(ws.SHIFTS_FILE, shifts_db)
     return True, msg
-
-

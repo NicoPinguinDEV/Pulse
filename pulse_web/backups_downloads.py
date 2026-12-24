@@ -381,5 +381,3 @@ async def full_backup_delete(request: ws.Request, filename: str = ws.Form(...), 
     ws.os.remove(path)
     ws.log_audit(ctx.user.get("global_name"), ctx.user["id"], "Komplett-Backup gelöscht", ws.os.path.basename(path))
     return ws.back("/backups", "Komplett-Backup gelöscht.")
-
-
