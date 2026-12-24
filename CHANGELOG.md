@@ -2,6 +2,11 @@
 
 > **Release-Übersicht:** Veröffentlichte Versionen und automatisch kategorisierte Release Notes findest du unter [GitHub Releases](https://github.com/NicoPinguinDEV/Pulse/releases). Der Workflow **Pulse Release** erstellt nach erfolgreicher Main-CI einen überprüfbaren Draft mit automatisch generierten Notizen aus den Labels der gemergten Pull Requests. Dieser Eintrag ersetzt nicht das nachfolgende, ausführliche technische Änderungsprotokoll.
 
+## Dashboard-Aktualisierung und Melonly (24.12.2026)
+
+- Dashboard-Entwürfe bleiben erhalten, wenn während einer laufenden Live-Aktualisierung mit dem Tippen begonnen wird.
+- Die Melonly-Spielerakte öffnet sich auch bei einem Ausfall der Roblox-Profilabfrage, wenn der ausgewählte Suchvorschlag bereits eine gültige Spieler-ID enthält.
+
 ## Dashboard-Navigation (24.12.2026)
 
 - Der Bereich „Erweiterte Funktionen“ ist aus der Team-Seitenleiste und der Schnell-Suche entfernt. Die zugehörigen Seiten und Funktionen bleiben im Code und behalten ihre bestehenden Routen und Berechtigungsprüfungen.
