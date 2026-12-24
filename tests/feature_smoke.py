@@ -49,7 +49,15 @@ def read(name: str) -> str:
         paths = [ROOT / "pulse_pro_styles.py", ROOT / "pulse_pro_scripts.py"]
     else:
         paths = []
-    return source + "".join("\n" + path.read_text(encoding="utf-8") for path in paths)
+    if name in {"pulse_pro.py", "pulse_ultimate.py"}:
+        paths += sorted((ROOT / (Path(name).stem + "_routes")).glob("*.py"))
+    if name == "cogs/pulse_suite.py":
+        paths += sorted((ROOT / "cogs/pulse_suite_routes").glob("*.py"))
+    extra = "".join("\n" + path.read_text(encoding="utf-8") for path in paths)
+    if name in {"pulse_pro.py", "pulse_ultimate.py", "cogs/pulse_suite.py"}:
+        for owner in ("pro.", "ultimate.", "suite."):
+            extra = extra.replace(owner, "")
+    return source + extra
 
 
 def parse(name: str) -> ast.Module:
@@ -79,9 +87,13 @@ def main() -> None:
         "pulse_web/backups.py",
         "pulse_web/administration.py",
         "pulse_web/team_actions.py",
+        "pulse_web/action_team.py",
+        "pulse_web/action_applications.py",
+        "pulse_web/action_meetings.py",
+        "pulse_web/action_settings.py",
         "pulse_web/action_dispatch.py",
     )
-    web = read("webserver.py") + "\n" + "\n".join(read(path) for path in web_domain_paths)
+    web = read("webserver.py") + "\n" + "\n".join(read(path).replace("ws.", "") if "/action_" in path else read(path) for path in web_domain_paths)
     pro = read("pulse_pro.py")
     main = read("main.py")
     shift_utils = read("pulse_shared/utils/shifts.py")
@@ -368,7 +380,7 @@ def main() -> None:
     assert "TEAM_KICK_KEEP_ROLE_IDS = _pulse_ids.TEAM_KICK_KEEP_ROLE_IDS" in web
     kick_start = web.index('            if action == "team_kick":')
     kick_end = web.index('            if action == "promote":', kick_start)
-    kick_block = web[kick_start:kick_end]
+    kick_block = web[kick_start:kick_end].replace("ws.", "")
     assert 'action = normalize_dashboard_action(action)' in web
     assert 'return "team_kick" if action == "kick" else action' in web
     assert "await apply_team_kick_role_reset(" in kick_block

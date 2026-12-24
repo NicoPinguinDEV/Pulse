@@ -50,7 +50,8 @@ class LiveTests(unittest.TestCase):
         self.assertIn(".pulse-live-stale .pulse-live-error{display:inline}", pulse_pro.PRO_CSS)
 
     def test_team_status_has_no_fixed_interval(self):
-        source = Path(pulse_pro.__file__).read_text(encoding="utf-8")
+        from tests.source_catalog import component_source
+        source = component_source("pulse_pro")
         self.assertNotIn("setInterval(refreshDiscordStatuses", source)  # before: every 10 s, also in background tabs
         self.assertIn('id="statusUpdated"', source)
         self.assertIn('data-live="voice_waiting"', source)

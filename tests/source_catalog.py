@@ -17,6 +17,10 @@ DOMAIN_MODULES = (
     "pulse_web/backups.py",
     "pulse_web/administration.py",
     "pulse_web/team_actions.py",
+    "pulse_web/action_team.py",
+    "pulse_web/action_applications.py",
+    "pulse_web/action_meetings.py",
+    "pulse_web/action_settings.py",
     "pulse_web/action_dispatch.py",
 )
 
@@ -28,3 +32,12 @@ def dashboard_source():
     marker = "# Load warning operations here to preserve legacy initialization and global bindings."
     web = web.replace(marker, "\n".join(parts) + "\n" + marker, 1)
     return web + "\n" + "\n".join((ROOT / path).read_text(encoding="utf-8") for path in DOMAIN_MODULES)
+
+def component_source(name):
+    """Read the entry point and the route modules it registers."""
+    source = (ROOT / (name + ".py")).read_text(encoding="utf-8")
+    folder = ROOT / (name + "_routes")
+    if name == "pulse_pro":
+        source += "\n" + (ROOT / "pulse_pro_styles.py").read_text(encoding="utf-8")
+        source += "\n" + (ROOT / "pulse_pro_scripts.py").read_text(encoding="utf-8")
+    return source + "".join("\n" + p.read_text(encoding="utf-8") for p in sorted(folder.glob("*.py")))

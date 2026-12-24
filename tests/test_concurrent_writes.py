@@ -49,9 +49,13 @@ class CallSiteTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         if path == "webserver.py":
             from tests.source_catalog import dashboard_source
-            source = dashboard_source()
+            source = dashboard_source().replace("ws.", "")
         else:
-            source = (root / path).read_text(encoding="utf-8")
+            if path == "cogs/pulse_suite.py":
+                from tests.source_catalog import component_source
+                source = component_source("cogs/pulse_suite")
+            else:
+                source = (root / path).read_text(encoding="utf-8")
         begin = source.index(start)
         return source[begin:source.index(end, begin + len(start))]
 
@@ -60,7 +64,7 @@ class CallSiteTests(unittest.TestCase):
             ("webserver.py", "async def process_overdue_shifts(", "def calculate_weekly_seconds("),
             # BOT-05: dashboard and slash warnings now share these two domain functions
             ("webserver.py", "async def issue_team_warning(", "async def revoke_team_warning("),
-            ("webserver.py", "async def revoke_team_warning(", '@app.post("/action")'),
+            ("webserver.py", "async def revoke_team_warning(", '"""Dashboard team action handlers."""'),
             ("cogs/activity_check.py", "# K-04: fresh entry per member", "except Exception as exc:"),
         ]
         for path, start, end in cases:
