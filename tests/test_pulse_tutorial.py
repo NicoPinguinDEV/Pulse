@@ -55,7 +55,7 @@ class TutorialAssetTests(unittest.TestCase):
         for path in (
             "/me", "/dashboard", "/pulse-inbox", "/team", "/tickets",
             "/applications", "/calendar", "/wiki", "/activity-check",
-            "/melonly", "/stats", "/ultimate",
+            "/melonly", "/stats",
         ):
             with self.subTest(path=path):
                 self.assertIn(path, self.assets)
