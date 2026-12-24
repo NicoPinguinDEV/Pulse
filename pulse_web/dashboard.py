@@ -280,13 +280,11 @@ DASHBOARD_HEAD = """
     .dark .pulse-glass{background:linear-gradient(135deg,rgba(20,24,36,.88),rgba(11,14,20,.78));border-color:rgba(148,163,184,.12)}
     .pulse-hero{background:radial-gradient(700px 260px at 0% 0%,rgba(99,102,241,.22),transparent 60%),radial-gradient(500px 240px at 100% 100%,rgba(6,182,212,.14),transparent 60%),linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.05))}
     .dark .pulse-hero{background:radial-gradient(700px 260px at 0% 0%,rgba(99,102,241,.28),transparent 60%),radial-gradient(500px 240px at 100% 100%,rgba(6,182,212,.16),transparent 60%),linear-gradient(135deg,rgba(15,23,42,.92),rgba(8,15,27,.96))}
-    .pulse-hover{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
-    .pulse-hover:hover{transform:translateY(-2px);box-shadow:0 16px 40px rgba(15,23,42,.10)}
+    .pulse-hover{transition:box-shadow .18s ease,border-color .18s ease}
+    .pulse-hover:hover{box-shadow:0 16px 40px rgba(15,23,42,.10)}
     .dark .pulse-hover:hover{box-shadow:0 18px 44px rgba(0,0,0,.28)}
     .pulse-ring{box-shadow:0 0 0 1px rgba(99,102,241,.10),0 12px 32px rgba(99,102,241,.10)}
     .pulse-dot{box-shadow:0 0 0 4px rgba(16,185,129,.08)}
-    @keyframes pulseFloat{from{transform:translateY(0)}to{transform:translateY(-3px)}}
-    .pulse-float{animation:pulseFloat 2.8s ease-in-out infinite alternate}
     @media(max-width:800px){.pulse-hide-mobile{display:none}.pulse-grid-mobile{grid-template-columns:1fr}}
 </style>
 <script>
