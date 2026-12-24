@@ -113,10 +113,10 @@ class RouteSnapshotTests(unittest.TestCase):
                 return f"{parent}.{node.attr}" if parent else None
             return None
 
-        tree = ast.parse(inspect.getsource(pulse_pro.register))
+        tree = ast.parse(__import__("tests.source_catalog", fromlist=["component_source"]).component_source("pulse_pro"))
         actual = []
         for node in ast.walk(tree):
-            if not isinstance(node, ast.Call) or expression_name(node.func) != "remove_and_add":
+            if not isinstance(node, ast.Call) or (expression_name(node.func) or "").split(".")[-1] != "remove_and_add":
                 continue
             if len(node.args) < 4 or not isinstance(node.args[1], ast.Constant):
                 self.fail("remove_and_add-Aufruf hat kein statisches Pfadargument")
@@ -128,7 +128,7 @@ class RouteSnapshotTests(unittest.TestCase):
             methods = [str(item.value).upper() for item in method_node.elts]
             if len(methods) != 1:
                 self.fail("Jeder verbleibende Aufruf muss genau eine Methode ersetzen")
-            actual.append((methods[0], node.args[1].value, expression_name(node.args[3])))
+            actual.append((methods[0], node.args[1].value, ((expression_name(node.args[3]) or "").removeprefix("pro."))))
 
         self.assertEqual(len(actual), 20)
         self.assertEqual(set(actual), expected)
@@ -169,7 +169,7 @@ class RouteSnapshotTests(unittest.TestCase):
             "/api/team/discord-status": "get",
             "/robots.txt": "get",
         }
-        tree = ast.parse(inspect.getsource(pulse_pro.register))
+        tree = ast.parse(__import__("tests.source_catalog", fromlist=["component_source"]).component_source("pulse_pro"))
         direct = {}
         replaced = set()
 
@@ -177,7 +177,7 @@ class RouteSnapshotTests(unittest.TestCase):
             if not isinstance(node, ast.Call):
                 continue
             function = node.func
-            if isinstance(function, ast.Name) and function.id == "remove_and_add":
+            if (isinstance(function, ast.Name) and function.id == "remove_and_add") or (isinstance(function, ast.Attribute) and function.attr == "remove_and_add"):
                 if len(node.args) > 1 and isinstance(node.args[1], ast.Constant):
                     replaced.add(node.args[1].value)
             elif (

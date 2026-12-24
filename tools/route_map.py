@@ -125,7 +125,7 @@ def static_registrations() -> list[dict]:
                     found.append({"method": func.func.attr.upper(), "path": func.args[0].value,
                                   "function": node.args[0].id, "file": rel, "line": node.lineno, "via": "app.<methode>(…)(fn)"})
                 # remove_and_add(app, '/x', {'GET'}, handler)
-                if (isinstance(func, ast.Name) and func.id == "remove_and_add" and len(node.args) >= 4
+                if ((isinstance(func, ast.Name) and func.id == "remove_and_add" or isinstance(func, ast.Attribute) and func.attr == "remove_and_add") and len(node.args) >= 4
                         and isinstance(node.args[1], ast.Constant) and isinstance(node.args[2], (ast.Set, ast.List, ast.Tuple))
                         and isinstance(node.args[3], ast.Name)):
                     for elt in node.args[2].elts:

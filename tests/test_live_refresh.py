@@ -2,6 +2,7 @@
 import json
 import re
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 import pulse_live_refresh as lr
@@ -68,8 +69,6 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("location.href!==pageUrl", html)
 
     def test_personal_home_marks_only_selected_server_rendered_regions(self):
-        from pathlib import Path
-
         source = (Path(__file__).resolve().parents[1] / "pulse_home.py").read_text(encoding="utf-8")
         self.assertIn('data-pulse-live-region="me-stats"', source)
         for region in ("me-week", "me-tickets", "me-status", "me-inbox"):
@@ -77,9 +76,7 @@ class ScriptTests(unittest.TestCase):
                 self.assertIn(f'live_region("{region}"', source)
 
     def test_leadership_dashboard_marks_read_only_live_regions(self):
-        from pathlib import Path
-
-        source = (Path(__file__).resolve().parents[1] / "pulse_pro.py").read_text(encoding="utf-8")
+        source = __import__("tests.source_catalog", fromlist=["component_source"]).component_source("pulse_pro")
         for region in ("dashboard-stats", "dashboard-duty", "dashboard-inbox", "dashboard-activity"):
             with self.subTest(region=region):
                 self.assertIn(f'data-pulse-live-region="{region}"', source)

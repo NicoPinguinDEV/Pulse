@@ -1,3 +1,6 @@
+import asyncio
+from pulse_file_io import read_json_file, write_json_file
+
 """Discord structure backups, full backups, restore workflows and their routes."""
 
 from pulse_web._compat import bind_legacy_namespace as _bind_legacy_namespace
@@ -1191,9 +1194,7 @@ async def upload_backup(
         safe_path = os.path.join(BACKUP_DIR, name)
         # Normalize accepted JSON and write atomically; never trust the user-supplied filename.
         temp_path = safe_path + ".tmp"
-        with open(temp_path, "w", encoding="utf-8") as fh:
-            json.dump(backup, fh, ensure_ascii=False, separators=(",", ":"))
-        os.replace(temp_path, safe_path)
+        await asyncio.to_thread(write_json_file, temp_path, safe_path, backup)
         log_audit(ctx.user.get("global_name"), ctx.user["id"], "Backup Importiert", f"Filename: {name}")
         return back("/backups", f"Backup geprüft und importiert: {name}")
     except (ValueError, OSError) as exc:
@@ -1242,8 +1243,7 @@ async def restore_backup(
     try:
         if os.path.getsize(path) > MAX_BACKUP_UPLOAD_BYTES:
             raise ValueError("Backup überschreitet das zulässige Dateigrößenlimit.")
-        with open(path, "r", encoding="utf-8") as fh:
-            backup = json.load(fh)
+        backup = await asyncio.to_thread(read_json_file, path)
         validate_backup_document(backup, ctx.guild.id)
         panel = backup["panel_data"]
 

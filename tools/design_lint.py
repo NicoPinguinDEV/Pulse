@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "docs" / "design_lint_baseline.json"
 EXCLUDED_DIRS = {"tests", "tools", "node_modules", ".git", "__pycache__", "static", ".claude", "docs", "deploy", "scripts"}
-DESIGN_FILES = {"pulse_design.py", "pulse_pro.py", "pulse_flags.py"}  # Quellen des Designsystems / globale Stile
+DESIGN_FILES = {"pulse_design.py", "pulse_pro.py", "pulse_pro_styles.py", "pulse_pro_scripts.py", "pulse_flags.py"}  # Quellen des Designsystems / globale Stile
 # Eigenständige Seiten außerhalb der Dashboard-Shell (eigene Stile bewusst): öffentliche Statusseite und die Discord-Vorschau des
 # Ticket-Builders (bildet Discord-Farben nach). Einzelne Zeilen anderer Dateien tragen den Marker ``design-lint: standalone``.
 STANDALONE_FILES = {"pulse_phase7.py", "pulse_ticket_builder.py"}
@@ -27,7 +27,9 @@ _STYLE = re.compile(r"""style\s*=\s*(?:\\?["'])[^"'>]*#[0-9a-fA-F]{3,8}""")
 
 
 def files():
-    for path in sorted(ROOT.glob("*.py")) + sorted((ROOT / "cogs").glob("*.py")):
+    for path in (sorted(ROOT.glob("*.py")) + sorted((ROOT / "cogs").glob("*.py"))
+                 + sorted((ROOT / "pulse_ultimate_routes").glob("*.py"))
+                 + sorted((ROOT / "cogs/pulse_suite_routes").glob("*.py"))):
         if path.name in DESIGN_FILES or path.name in STANDALONE_FILES or any(part in EXCLUDED_DIRS for part in path.relative_to(ROOT).parts[:-1]):
             continue
         yield path
