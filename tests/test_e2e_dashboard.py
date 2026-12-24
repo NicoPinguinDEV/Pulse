@@ -1248,7 +1248,7 @@ class LiveAndKeyboardE2ETests(_PreviewE2EBase):
 
     def test_keyboard_help_opens_closes_and_navigates(self):
         page, errors = self._page()
-        page.goto(self._url("/tasks"))
+        page.goto(self._url("/me"))
         dialog = page.locator("#pulseKeysDialog")
         self.assertFalse(dialog.is_visible(), "Tastaturhilfe darf nicht ungefragt sichtbar sein")
         page.keyboard.press("?")
@@ -1273,7 +1273,7 @@ class LiveAndKeyboardE2ETests(_PreviewE2EBase):
 
     def test_help_tip_toggles_and_pages_fit_mobile(self):
         page, errors = self._page(viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
-        page.goto(self._url("/me"))
+        page.goto(self._url("/bestaetigungen"))
         tip = page.locator("details.pulse-help").first
         self.assertEqual(tip.count(), 1)
         tip.locator("summary").click()
