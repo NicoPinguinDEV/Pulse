@@ -2,6 +2,7 @@
 import asyncio
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -55,6 +56,16 @@ class DutyTests(unittest.TestCase):
         self.assertIn("gutgeschrieben", msg)
         self.assertEqual(len(ws.load_shifts()["history"]), 1)
         self.assertIn("nicht im Dienst", ws.shift_status_text("7"))
+
+    def test_shift_keeps_partial_seconds_across_pauses(self):
+        started = datetime(2026, 12, 24, 12, tzinfo=timezone.utc)
+        durations = (("start", 0), ("break", 0.6), ("resume", 60), ("end", 60.5))
+        for action, elapsed in durations:
+            with patch.object(ws, "now_de", return_value=started + timedelta(seconds=elapsed)):
+                ok, message = ws.apply_shift_action("7", action)
+                self.assertTrue(ok)
+        self.assertIn("0h 00m 01s", message)
+        self.assertEqual(ws.load_shifts_raw()["history"][0]["duration_seconds"], 1)
 
     def test_start_during_leave_keeps_the_leave(self):
         with patch.object(ws, "get_loas", lambda: {"7": {"active": True, "bis": "2026-12-24"}}):

@@ -499,7 +499,14 @@ class MyPulseE2ETests(_PreviewE2EBase):
         self.assertFalse(detail.is_visible())
         avatar.hover()
         detail.wait_for(state="visible")
-        self.assertIn("1h 15m", detail.inner_text())
+        timer = detail.locator(".pulse-time")
+        initial = timer.inner_text()
+        self.assertRegex(initial, r"^1h 15m \d{2}s$")
+        page.wait_for_function(
+            "(initial) => document.querySelector('#meShiftProfile2 .pulse-time').textContent !== initial",
+            arg=initial,
+            timeout=2000,
+        )
         avatar.focus()
         page.keyboard.press("Escape")
         self.assertFalse(detail.is_visible())
