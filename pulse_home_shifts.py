@@ -86,6 +86,9 @@ HOME_SHIFT_HEAD = """
 .me-shift-name { font-weight: 750; }
 .me-shift-name:hover { text-decoration: underline; }
 .me-shift-detail[hidden] { display: none; }
+@media (pointer: coarse) {
+  .me-shift-avatar { width: 44px; height: 44px; display: grid; place-items: center; }
+}
 </style>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
