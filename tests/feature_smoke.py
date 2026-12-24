@@ -660,12 +660,13 @@ def main() -> None:
     assert 'action="/log/delete"' in pro_melonly
     assert 'name="return_to" value="/melonly"' in pro_melonly
     assert 'request.query_params.get("edit_log")' in pro_melonly
-    assert "Bester Treffer" in pro_melonly
-    assert "requestId!==latestSearchRequest" in pro_melonly
-    assert "latestExactRequest" in pro_melonly
-    assert 'document.addEventListener("DOMContentLoaded", function(){' in pro_melonly
-    assert 'const name=document.getElementById("melonlyName");' in pro_melonly
-    assert 'if(requestId!==latestSearchRequest || norm(name.value).toLowerCase()!==q.toLowerCase())return;' in pro_melonly
+    melonly_search = read("pulse_melonly_search.py")
+    assert "Bester Treffer" in melonly_search
+    assert "requestId!==latestSearchRequest" in melonly_search
+    assert "latestExactRequest" in melonly_search
+    assert 'document.addEventListener("DOMContentLoaded", function(){' in melonly_search
+    assert 'const name=document.getElementById("melonlyName");' in melonly_search
+    assert 'if(requestId!==latestSearchRequest || norm(name.value).toLowerCase()!==q.toLowerCase())return;' in melonly_search
     assert 'return_to: str = Form("/dashboard")' in web
 
     # Melonly uses role-aware management and similarity-ranked Roblox suggestions.
@@ -1356,10 +1357,15 @@ def main() -> None:
     assert "ctx = ws.auth(request, user_session)" in home
     assert 'name="return_to" value="/me"' in home
     me_home = home.split('async def my_pulse(', 1)[1].split('@app.post("/me/start-page")', 1)[0]
-    assert 'ws.load_shifts()' in me_home and 'aria-label="Aktive Schichten"' in me_home
-    assert 'staff.display_avatar.url' in me_home and 'ws.calculate_weekly_seconds(str(staff.id), history, active)' in me_home
-    assert 'Gesamt diese Woche:' in me_home and 'searchMeMelonly(this.value)' in me_home
-    assert 'fetch(\'/api/roblox-search?query=' in me_home and 'fetch(\'/api/roblox-user?username=' in me_home
+    home_shifts = read("pulse_home_shifts.py")
+    assert "ws.load_shifts()" in me_home
+    assert "active_shift_profiles(ws, ctx, active)" in me_home
+    assert 'aria-label="Aktive Schichten im Team"' in home_shifts
+    assert "staff.display_avatar.url" in home_shifts and "ws.shift_elapsed(shift)" in home_shifts
+    assert "Gesamt diese Woche:" in me_home and "MELOONLY_SEARCH_HEAD" in me_home
+    assert 'fetch("/api/roblox-search?query=' in melonly_search
+    assert 'fetch("/api/roblox-user?username=' in melonly_search
+    assert 'fetch("/api/melonly/player-file?roblox_id=' in melonly_search
     assert "from pulse_home import register as register_pulse_home" in web
     assert 'target_page = return_to if return_to in {"/dashboard", "/me"} else "/dashboard"' in web
     assert '("me","/me","★","Mein Pulse",True,False)' in pulse_pro_shell_source
