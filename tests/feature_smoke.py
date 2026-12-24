@@ -1344,7 +1344,8 @@ def main() -> None:
     assert "def legacy_page(" in design and ".pulse-legacy .card{" in design
     assert "return legacy_page(" in ultimate_security and "return legacy_page(" in suite_security
     assert 'f"u:{active}"' in ultimate_security and '"s:"+str(active)' in suite_security
-    assert "from pulse_design import SUITE_NAV, ULTIMATE_NAV, visible_nav" in pulse_pro_shell_source
+    assert "from pulse_design import SUITE_NAV, ULTIMATE_NAV, visible_nav" not in pulse_pro_shell_source
+    assert "pulse-advanced-group" not in pulse_pro_shell_source
     assert ".pulse-legacy .input,.pulse-legacy .select,.pulse-legacy .ta{font-size:16px}" in design
 
     # Mein Pulse: personal start page, registered after the other modules and in all navigations.
