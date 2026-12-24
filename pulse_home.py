@@ -12,6 +12,7 @@ import pulse_help
 import pulse_home_layouts as home_layouts
 import pulse_live
 from pulse_home_shifts import HOME_SHIFT_HEAD, active_shift_profiles
+from pulse_home_styles import HOME_LAYOUT_HEAD
 from pulse_home_utils import (
     WEEKDAY_SHORT,
     daily_seconds,
@@ -110,7 +111,7 @@ def register(app) -> None:
 
     def card(title, inner, action=""):
         return (
-            f'<section class="pulse-card"><div class="pulse-card-h"><div class="pulse-section-title">{title}</div>{action}</div>'
+            f'<section class="pulse-card"><div class="pulse-card-h"><h2 class="pulse-section-title">{title}</h2>{action}</div>'
             f'<div class="pulse-card-b">{inner}</div></section>'
         )
 
@@ -187,22 +188,35 @@ def register(app) -> None:
             buttons = shift_button("resume", "▶ Fortsetzen", "primary") + shift_button("end", "■ Schicht beenden", "ghost")
         else:
             buttons = shift_button("start", "▶ Schicht starten", "primary")
+        goal_bar = (
+            f'<div class="pulse-progress" role="progressbar" aria-label="Wochenziel" '
+            f'aria-valuenow="{pct}" aria-valuetext="{format_hm(weekly)} von {goal:g} Stunden">'
+            f'<span style="width:{pct}%"></span></div>'
+            if goal > 0 else ""
+        )
         hero = f'''
         <div class="pulse-hero me-hero"><div class="pulse-hero-grid">
-          <div><div class="pulse-kicker">Mein Pulse · {e(now.strftime("%d.%m.%Y"))}</div>
-            <div class="pulse-title">{e(greeting(now.hour))}, {e(name)}</div>
+          <div class="me-welcome"><div class="pulse-kicker">Mein Pulse · {e(now.strftime("%d.%m.%Y"))}</div>
+            <h1 class="pulse-title">{e(greeting(now.hour))}, {e(name)}</h1>
             <div class="pulse-sub">{e(role.name) if role else "Teammitglied"} · {status_label}{" · Abmeldung bis " + e(ws.fmt_date(loa.get("bis"))) if loa_active else ""}</div>
             <div class="flex flex-wrap gap-2 mt-4">{buttons}</div></div>
-          <div class="pulse-hero-box"><div class="label">Aktuelle Schicht</div><div class="value pulse-time" id="meShiftTimer" data-me-shift-seconds="{int(elapsed)}" data-running="{int(status == "online")}">{format_hm(elapsed)}</div>
-            <div class="label mt-2">Gesamt diese Woche: <strong>{format_hm(weekly)}</strong></div>
-            <div class="label">Wochenziel: {goal:g} h</div>{shift_profiles}</div>
+          <div class="pulse-hero-box">
+            <div class="me-shift-summary">
+              <div><div class="label">Aktuelle Schicht</div>
+                <div class="value pulse-time" id="meShiftTimer" data-me-shift-seconds="{int(elapsed)}" data-running="{int(status == "online")}">{format_hm(elapsed)}</div></div>
+              <div class="me-week-summary">
+                <div class="label">Gesamt diese Woche: <strong>{format_hm(weekly)}</strong></div>
+                {f'<div class="label">Wochenziel: {goal:g} h</div>' if goal > 0 else ""}
+                {goal_bar}
+              </div>
+            </div>
+            {shift_profiles}
+          </div>
         </div></div>'''
 
-        # Mein Pulse is intentionally limited to the two daily essentials: shift controls and Melonly.
-        melonly_file = ""
-        melonly_panel = '<div class="pulse-card"><div class="pulse-card-h"><div class="pulse-section-title">Melonly</div></div><div class="pulse-card-b"><p class="text-xs text-slate-500">Für Melonly fehlt dir die Leseberechtigung.</p></div></div>'
+        melonly_history = ""
+        melonly_panel = card("Melonly", '<p class="pulse-row-meta">Für Melonly fehlt dir die Leseberechtigung.</p>')
         if ws.can_access_melonly(ctx):
-            melonly_file = '<div id="melonlyFile" hidden class="mt-3" aria-live="polite"></div>'
             melonly_repo = ws.get_melonly_repository()
             melonly_logs = melonly_repo.latest(4)
             melonly_types = [
@@ -218,35 +232,49 @@ def register(app) -> None:
                 f'<option value="{kind}">{kind}</option>' for kind, allowed in melonly_types if allowed
             )
             melonly_form = (
-                '<form action="/log/create" method="post" id="melonlyForm" data-melonly-home class="space-y-2">'
+                '<form action="/log/create" method="post" id="melonlyForm" data-melonly-home class="me-melonly-form">'
                 '<input type="hidden" name="return_to" value="/me">'
-                '<label class="block text-xs font-semibold" for="melonlyName">Roblox-Spieler suchen</label>'
+                '<div class="me-melonly-field">'
+                '<label for="melonlyName">Roblox-Spieler suchen</label>'
                 f'<input id="melonlyName" name="target_user" maxlength="50" required placeholder="@Username" '
                 f'autocomplete="off" aria-controls="melonlySuggestions" class="{ws.INPUT} w-full">'
-                '<div id="melonlySuggestions" hidden class="rounded-xl border border-slate-200 dark:border-slate-700" '
+                '<div id="melonlySuggestions" hidden class="me-melonly-suggestions" '
                 'role="group" aria-label="Roblox-Spielervorschläge"></div>'
                 '<input type="hidden" id="melonlyId" name="roblox_id">'
-                '<div id="melonlyPreview" hidden></div>'
-                f'<label class="block text-xs font-semibold" for="meMelonlyType">Vorgang</label>'
-                f'<select id="meMelonlyType" name="log_type" required class="{ws.INPUT} w-full">{melonly_options}</select>'
-                f'<label class="block text-xs font-semibold" for="meMelonlyReason">Grund</label>'
-                f'<textarea id="meMelonlyReason" name="reason" maxlength="1000" required rows="2" placeholder="Begründung" class="{ws.INPUT} w-full"></textarea>'
-                '<button class="pulse-btn primary" type="submit">Melonly-Eintrag speichern</button></form>'
+                '<div id="melonlyPreview" hidden></div></div>'
+                '<div class="me-melonly-field">'
+                '<label for="meMelonlyType">Vorgang</label>'
+                f'<select id="meMelonlyType" name="log_type" required class="{ws.INPUT} w-full">{melonly_options}</select></div>'
+                '<div class="me-melonly-field me-melonly-reason">'
+                '<label for="meMelonlyReason">Grund</label>'
+                f'<textarea id="meMelonlyReason" name="reason" maxlength="1000" required rows="3" placeholder="Begründung" class="{ws.INPUT} w-full"></textarea></div>'
+                '<button class="pulse-btn primary me-melonly-submit" type="submit">Melonly-Eintrag speichern</button></form>'
                 if melonly_options else
-                '<p class="text-xs text-slate-500">Du kannst Melonly-Einträge ansehen, hast aber keine Schreibberechtigung.</p>'
+                '<p class="pulse-row-meta">Du kannst Melonly-Einträge ansehen, hast aber keine Schreibberechtigung.</p>'
             )
-            melonly_rows = "".join(
-                f'<div class="pulse-row"><div class="pulse-row-main">'
-                f'<div class="pulse-row-title">{e(log.get("target_user") or "Unbekannt")} · {e(log.get("type") or "Log")}</div>'
-                f'<div class="pulse-row-meta">{e(log.get("created_at") or "")} · {e(log.get("reason") or "")}</div>'
-                '</div></div>'
-                for log in melonly_logs
-            ) or '<div class="pulse-empty">Noch keine Melonly-Einträge.</div>'
+            melonly_rows = []
+            for log in melonly_logs:
+                kind = log.get("type") or "Log"
+                pill_class = {"Ban": "bad", "Ban BOLO": "bad", "Kick": "warn", "Warn": "warn"}.get(kind, "")
+                melonly_rows.append(
+                    '<li class="me-recent-entry"><div class="me-recent-main">'
+                    f'<div class="me-recent-title">{e(log.get("target_user") or "Unbekannt")}</div>'
+                    f'<div class="me-recent-date">{e(log.get("created_at") or "")}</div></div>'
+                    f'<span class="pulse-pill {pill_class}">{e(kind)}</span>'
+                    f'<p class="me-recent-reason">{e(log.get("reason") or "")}</p></li>'
+                )
+            recent = (
+                '<ul class="me-recent-list" role="list">' + "".join(melonly_rows) + '</ul>'
+                if melonly_rows else '<div class="pulse-empty">Noch keine Melonly-Einträge.</div>'
+            )
             melonly_panel = card(
-                "Melonly",
-                melonly_form + '<div id="melonlyGlobal" class="mt-3"><div class="border-t border-slate-200 dark:border-slate-800 my-3"></div>'
-                + '<div class="text-xs font-semibold mb-1">Letzte Einträge</div>' + melonly_rows + '</div>',
-                '<a href="/melonly" class="text-[11px] text-indigo-500">Alle ansehen →</a>',
+                "Melonly", melonly_form,
+                '<a href="/melonly" class="me-melonly-link">Alle ansehen →</a>',
+            )
+            melonly_history = (
+                '<aside class="me-melonly-history" aria-label="Melonly-Verlauf">'
+                f'<div id="melonlyGlobal">{card("Letzte Einträge", recent)}</div>'
+                '<div id="melonlyFile" hidden aria-live="polite"></div></aside>'
             )
 
         # ---- Kennzahlen ----
@@ -264,23 +292,24 @@ def register(app) -> None:
         )
 
         # ---- 7-Tage-Verlauf ----
-        daily_goal = goal * 3600 / 7 if goal else 0
-        peak = max([s for _, s in days] + [daily_goal, 1])
+        peak = max(1, *(seconds for _, seconds in days))
         bars = "".join(
-            f'<div class="flex-1 flex flex-col items-center gap-1" title="{e(day.strftime("%d.%m."))}: {format_hm(sec)}">'
-            f'<div class="text-[9px] text-slate-400 pulse-time">{e(format_hm(sec)) if sec else "–"}</div>'
-            f'<div class="w-full rounded-lg bg-slate-100 dark:bg-slate-800/60 flex items-end" style="height:110px">'
-            f'<div class="w-full rounded-lg" style="height:{max(3, int(sec * 100 / peak)) if sec else 0}%;background:linear-gradient(180deg,var(--p),var(--p2))"></div></div>'
-            f'<div class="text-[10px] font-semibold {"text-indigo-500" if day == today else "text-slate-500"}">{WEEKDAY_SHORT[day.weekday()]}</div></div>'
-            for day, sec in days
+            f'<li class="me-day{" is-today" if day == today else ""}" '
+            f'aria-label="{e(day.strftime("%d.%m.%Y"))}, {e(format_hm(seconds))}">'
+            f'<span class="pulse-time me-day-duration">{format_hm(seconds)}</span>'
+            '<div class="me-day-track" aria-hidden="true">'
+            f'<span style="height:{max(4, int(seconds * 100 / peak)) if seconds else 0}%"></span></div>'
+            f'<span class="me-day-label">{WEEKDAY_SHORT[day.weekday()]}</span></li>'
+            for day, seconds in days
         )
+        shift_chart = f'<ul class="me-week-chart" role="list" aria-label="Schichtdauer je Tag">{bars}</ul>'
         goal_text = (
             f"Noch {format_hm(remaining)} bis zum Wochenziel." if remaining else "Wochenziel erreicht – stark! 🎉"
         )
         progress = (
             f'<div class="flex justify-between text-[11px] mb-2"><span>{goal_text}</span><b>{pct} %</b></div>'
             f'<div class="pulse-progress"><span style="width:{pct}%"></span></div>'
-            f'<div class="flex gap-2 mt-5">{bars}</div>'
+            + shift_chart
         )
 
         # ---- Aufgaben ----
@@ -492,11 +521,15 @@ def register(app) -> None:
                     right_widgets.append(widget_cards[key])
 
         body = f'''
-        <div class="pulse-two me-columns">
+        <div class="me-workspace">
           <section aria-label="Schichtsteuerung">{hero}</section>
-          <aside aria-label="Melonly">{melonly_panel}{melonly_file}</aside>
+          <div class="me-melonly-grid">
+            <section aria-label="Melonly">{melonly_panel}</section>
+            {melonly_history}
+          </div>
+          {card("Schichtzeiten · Letzte 7 Tage", shift_chart)}
         </div>'''
-        head = HOME_SHIFT_HEAD + (MELOONLY_SEARCH_HEAD if melonly_file else "")
+        head = HOME_LAYOUT_HEAD + HOME_SHIFT_HEAD + (MELOONLY_SEARCH_HEAD if melonly_history else "")
         return render_pro_page(ws, "Mein Pulse", ctx, "me", body, head)
 
     @app.post("/me/start-page")
