@@ -391,6 +391,27 @@ class DashboardNavigationE2ETests(_PreviewE2EBase):
 
 
 class MyPulseE2ETests(_PreviewE2EBase):
+    def test_layout_uses_a_full_width_hero_and_stacks_melonly_on_mobile(self):
+        for width in (1600, 390):
+            with self.subTest(width=width):
+                page, errors = self._page(viewport={"width": width, "height": 900}, has_touch=width < 500)
+                self.assertEqual(page.goto(self._url("/me")).status, 200)
+                hero = page.get_by_role("region", name="Schichtsteuerung").bounding_box()
+                form = page.get_by_role("region", name="Melonly", exact=True).bounding_box()
+                history = page.locator("#melonlyGlobal").bounding_box()
+                self.assertGreater(form["y"], hero["y"] + hero["height"])
+                chart = page.get_by_role("list", name="Schichtdauer je Tag")
+                self.assertEqual(chart.get_by_role("listitem").count(), 7)
+                self.assertGreater(chart.bounding_box()["y"], history["y"] + history["height"])
+                if width > 900:
+                    self.assertAlmostEqual(form["y"], history["y"], delta=1)
+                    self.assertAlmostEqual(hero["width"], history["x"] + history["width"] - form["x"], delta=1)
+                else:
+                    self.assertGreater(history["y"], form["y"] + form["height"])
+                    self.assertAlmostEqual(form["width"], history["width"], delta=1)
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 1)
+                self.assertEqual(errors, [])
+
     def test_shift_profile_hover_keyboard_touch_and_end(self):
         started = datetime.now(timezone.utc) - timedelta(minutes=75)
         shift_file = next(Path(self.tmp.name).glob("pulse-preview-*")) / "shifts.json"
