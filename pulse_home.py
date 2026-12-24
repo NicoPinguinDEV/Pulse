@@ -201,16 +201,16 @@ def register(app) -> None:
             <div class="pulse-sub">{e(role.name) if role else "Teammitglied"} · {status_label}{" · Abmeldung bis " + e(ws.fmt_date(loa.get("bis"))) if loa_active else ""}</div>
             <div class="flex flex-wrap gap-2 mt-4">{buttons}</div></div>
           <div class="pulse-hero-box">
-            <div class="me-shift-summary">
-              <div><div class="label">Aktuelle Schicht</div>
-                <div class="value pulse-time" id="meShiftTimer" data-me-shift-seconds="{int(elapsed)}" data-running="{int(status == "online")}">{format_hm(elapsed)}</div></div>
-              <div class="me-week-summary">
-                <div class="label">Gesamt diese Woche: <strong>{format_hm(weekly)}</strong></div>
-                {f'<div class="label">Wochenziel: {goal:g} h</div>' if goal > 0 else ""}
-                {goal_bar}
-              </div>
+            <div class="me-shift-clock">
+              <div class="label">Aktuelle Schicht</div>
+              <div class="value pulse-time" id="meShiftTimer" data-me-shift-seconds="{int(elapsed)}" data-running="{int(status == "online")}">{format_hm(elapsed)}</div>
             </div>
             {shift_profiles}
+            <div class="me-week-summary">
+              <div class="label">Gesamt diese Woche: <strong>{format_hm(weekly)}</strong></div>
+              {f'<div class="label">Wochenziel: {goal:g} h</div>' if goal > 0 else ""}
+              {goal_bar}
+            </div>
           </div>
         </div></div>'''
 
@@ -218,7 +218,18 @@ def register(app) -> None:
         melonly_panel = card("Melonly", '<p class="pulse-row-meta">Für Melonly fehlt dir die Leseberechtigung.</p>')
         if ws.can_access_melonly(ctx):
             melonly_repo = ws.get_melonly_repository()
-            melonly_logs = melonly_repo.latest(4)
+            page_size = 8
+            log_counts = melonly_repo.count_by_type()
+            total_logs = sum(log_counts.get(kind, 0) for kind in ws.VALID_LOG_TYPES)
+            last_page = max(1, (total_logs + page_size - 1) // page_size)
+            try:
+                requested_page = int(request.query_params.get("melonly_page", "1"))
+            except ValueError:
+                requested_page = 1
+            history_page = min(max(1, requested_page), last_page)
+            melonly_logs = melonly_repo.latest_matching_types(
+                ws.VALID_LOG_TYPES, page_size, offset=(history_page - 1) * page_size,
+            )
             melonly_types = [
                 ("Warn", bool(perms.get("can_warn"))),
                 ("Kick", bool(perms.get("can_moderate_kicks"))),
@@ -264,15 +275,29 @@ def register(app) -> None:
                     f'<p class="me-recent-reason">{e(log.get("reason") or "")}</p></li>'
                 )
             recent = (
-                '<ul class="me-recent-list" role="list">' + "".join(melonly_rows) + '</ul>'
+                '<div class="me-recent-scroll" tabindex="0" role="region" aria-label="Letzte Melonly-Einträge">'
+                '<ul class="me-recent-list" role="list">' + "".join(melonly_rows) + '</ul></div>'
                 if melonly_rows else '<div class="pulse-empty">Noch keine Melonly-Einträge.</div>'
             )
+            if last_page > 1:
+                newer = (
+                    f'<a class="pulse-btn ghost" href="/me?melonly_page={history_page - 1}#me-melonly-history">← Neuere</a>'
+                    if history_page > 1 else ""
+                )
+                older = (
+                    f'<a class="pulse-btn ghost" href="/me?melonly_page={history_page + 1}#me-melonly-history">Ältere →</a>'
+                    if history_page < last_page else ""
+                )
+                recent += (
+                    '<nav class="me-history-pages" aria-label="Seiten im Melonly-Verlauf">'
+                    f'<span>Seite {history_page} von {last_page}</span><div>{newer}{older}</div></nav>'
+                )
             melonly_panel = card(
                 "Melonly", melonly_form,
                 '<a href="/melonly" class="me-melonly-link">Alle ansehen →</a>',
             )
             melonly_history = (
-                '<aside class="me-melonly-history" aria-label="Melonly-Verlauf">'
+                '<aside id="me-melonly-history" class="me-melonly-history" aria-label="Melonly-Verlauf">'
                 f'<div id="melonlyGlobal">{card("Letzte Einträge", recent)}</div>'
                 '<div id="melonlyFile" hidden aria-live="polite"></div></aside>'
             )
@@ -522,9 +547,9 @@ def register(app) -> None:
 
         body = f'''
         <div class="me-workspace">
-          <section aria-label="Schichtsteuerung">{hero}</section>
-          <div class="me-melonly-grid">
-            <section aria-label="Melonly">{melonly_panel}</section>
+          <div class="me-dashboard-grid{' has-history' if melonly_history else ''}">
+            <section class="me-duty" aria-label="Schichtsteuerung">{hero}</section>
+            <section class="me-melonly-compose" aria-label="Melonly">{melonly_panel}</section>
             {melonly_history}
           </div>
           {card("Schichtzeiten · Letzte 7 Tage", shift_chart)}
