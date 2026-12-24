@@ -391,6 +391,48 @@ class DashboardNavigationE2ETests(_PreviewE2EBase):
 
 
 class MyPulseE2ETests(_PreviewE2EBase):
+    def test_three_column_layout_and_expanded_recent_history(self):
+        logs_file = next(Path(self.tmp.name).glob("pulse-preview-*")) / "logs.json"
+        logs_file.write_text(json.dumps([
+            {"id": f"log_{i}", "target_user": f"PreviewPlayer{i:02}", "type": "Warn"}
+            for i in range(15)
+        ]), encoding="utf-8")
+        for width in (1600, 390):
+            with self.subTest(width=width):
+                page, errors = self._page(viewport={"width": width, "height": 900}, has_touch=width < 500)
+                self.assertEqual(page.goto(self._url("/me")).status, 200)
+                hero = page.get_by_role("region", name="Schichtsteuerung").bounding_box()
+                form = page.get_by_role("region", name="Melonly", exact=True).bounding_box()
+                history = page.locator("#melonlyGlobal").bounding_box()
+                entries = page.locator("#melonlyGlobal").get_by_role("listitem")
+                self.assertEqual(entries.count(), 8)
+                self.assertIn("PreviewPlayer14", entries.first.inner_text())
+                self.assertIn("PreviewPlayer07", entries.last.inner_text())
+                chart = page.get_by_role("list", name="Schichtdauer je Tag")
+                self.assertEqual(chart.get_by_role("listitem").count(), 7)
+                self.assertGreater(chart.bounding_box()["y"], history["y"] + history["height"])
+                if width > 1120:
+                    self.assertAlmostEqual(form["y"], hero["y"], delta=1)
+                    self.assertAlmostEqual(form["y"], history["y"], delta=1)
+                    self.assertGreater(form["x"], hero["x"] + hero["width"])
+                    self.assertGreater(history["x"], form["x"] + form["width"])
+                else:
+                    self.assertGreater(form["y"], hero["y"] + hero["height"])
+                    self.assertGreater(history["y"], form["y"] + form["height"])
+                    self.assertAlmostEqual(form["width"], history["width"], delta=1)
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 1)
+                if width > 1120:
+                    with page.expect_navigation():
+                        page.get_by_role("link", name="Ältere").click()
+                    self.assertIn("Seite 2 von 2", page.get_by_role("navigation", name="Seiten im Melonly-Verlauf").inner_text())
+                    self.assertEqual(entries.count(), 7)
+                    self.assertIn("PreviewPlayer06", entries.first.inner_text())
+                    self.assertIn("PreviewPlayer00", entries.last.inner_text())
+                    with page.expect_navigation():
+                        page.get_by_role("link", name="Neuere").click()
+                    self.assertIn("PreviewPlayer14", entries.first.inner_text())
+                self.assertEqual(errors, [])
+
     def test_shift_profile_hover_keyboard_touch_and_end(self):
         started = datetime.now(timezone.utc) - timedelta(minutes=75)
         shift_file = next(Path(self.tmp.name).glob("pulse-preview-*")) / "shifts.json"
@@ -431,6 +473,13 @@ class MyPulseE2ETests(_PreviewE2EBase):
         self.assertEqual(errors + mobile_errors, [])
 
     def test_melonly_suggestions_open_and_close_player_file_on_home(self):
+        logs_file = next(Path(self.tmp.name).glob("pulse-preview-*")) / "logs.json"
+        logs_file.write_text(json.dumps([
+            {"id": "log_selected", "target_user": "TestPlayer", "roblox_id": "123456", "type": "Warn",
+             "reason": "Eintrag des gesuchten Spielers"},
+            {"id": "log_other", "target_user": "OtherPlayer", "roblox_id": "123457", "type": "Kick",
+             "reason": "Eintrag eines anderen Spielers"},
+        ]), encoding="utf-8")
         page, errors = self._page()
         page.route("**/api/roblox-search?*", lambda route: route.fulfill(json={
             "success": True, "users": [{"id": "123456", "name": "TestPlayer", "displayName": "Test Player"}],
@@ -446,9 +495,12 @@ class MyPulseE2ETests(_PreviewE2EBase):
         player_file.wait_for(state="visible")
         self.assertIn("Spielerakte", player_file.inner_text())
         self.assertIn("123456", player_file.inner_text())
+        self.assertIn("Eintrag des gesuchten Spielers", player_file.inner_text())
+        self.assertNotIn("Eintrag eines anderen Spielers", player_file.inner_text())
         self.assertEqual(page.locator("#melonlyId").input_value(), "123456")
         self.assertTrue(page.locator("#melonlyPreview").is_visible())
         self.assertFalse(page.locator("#melonlyGlobal").is_visible())
+        self.assertTrue(page.get_by_role("complementary", name="Melonly-Verlauf").locator(player_file).is_visible())
         player_file.get_by_role("link", name="Akte schließen").click()
         self.assertEqual(search.input_value(), "")
         self.assertEqual(page.locator("#melonlyId").input_value(), "")

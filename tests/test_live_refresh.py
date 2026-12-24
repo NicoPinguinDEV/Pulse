@@ -68,10 +68,10 @@ class ScriptTests(unittest.TestCase):
         self.assertLess(html.index("var pageUrl=location.href"), html.index("return fetch(pageUrl"))
         self.assertIn("location.href!==pageUrl", html)
 
-    def test_personal_home_is_limited_to_shift_controls_and_melonly(self):
+    def test_personal_home_has_shift_controls_and_melonly(self):
         source = (Path(__file__).resolve().parents[1] / "pulse_home.py").read_text(encoding="utf-8")
-        self.assertIn('<section aria-label="Schichtsteuerung">{hero}</section>', source)
-        self.assertIn('<aside aria-label="Melonly">{melonly_panel}', source)
+        self.assertIn('aria-label="Schichtsteuerung">{hero}</section>', source)
+        self.assertIn('aria-label="Melonly">{melonly_panel}</section>', source)
 
     def test_leadership_dashboard_marks_read_only_live_regions(self):
         source = __import__("tests.source_catalog", fromlist=["component_source"]).component_source("pulse_pro")
