@@ -138,7 +138,9 @@ def register(app) -> None:
         perms = ctx.perms
 
         # ---- Schicht & Wochenziel ----
-        shifts = ws.load_member_shifts(uid)
+        # The home view also renders the live team roster, so read the shared
+        # shift state once and use the same history for every weekly total.
+        shifts = ws.load_shifts()
         active = shifts.get("active_shifts", {})
         history = shifts.get("history", [])
         current = active.get(uid)
@@ -173,6 +175,32 @@ def register(app) -> None:
         name = (member.display_name if member else None) or ctx.user.get("global_name") or ctx.user.get("username") or "Team"
         role = _top_team_role(member, ctx.config.get("team_role_ids", [])) if member else None
 
+        team_role_ids = {int(value) for value in ctx.config.get("team_role_ids", []) if str(value).isdigit()}
+        guild_members = {str(m.id): m for m in getattr(ctx.guild, "members", []) if not getattr(m, "bot", False)}
+        on_shift = []
+        for member_id, shift in active.items():
+            if shift.get("status") not in {"online", "break"}:
+                continue
+            staff_member = guild_members.get(str(member_id))
+            if not staff_member or not any(getattr(r, "id", None) in team_role_ids for r in staff_member.roles):
+                continue
+            on_shift.append((staff_member, shift))
+        on_shift.sort(key=lambda item: (item[1].get("status") != "online", item[0].display_name.lower()))
+        shift_people = "".join(
+            f'<a class="pulse-row" href="/member/{staff.id}">'
+            f'<img src="{e(staff.display_avatar.url)}" alt="" class="w-10 h-10 rounded-full object-cover shrink-0">'
+            f'<div class="pulse-row-main"><div class="pulse-row-title">{e(staff.display_name)}</div>'
+            f'<div class="pulse-row-meta">{"🟢 Im Dienst" if shift.get("status") == "online" else "☕ Pause"} · '
+            f'{format_hm(ws.shift_elapsed(shift))} · Diese Woche: '
+            f'{format_hm(ws.calculate_weekly_seconds(str(staff.id), history, active))}</div></div></a>'
+            for staff, shift in on_shift
+        ) or '<div class="pulse-empty">Gerade ist niemand im Dienst.</div>'
+        shift_roster = card(
+            f"🟢 Gerade im Dienst · {len(on_shift)}",
+            '<div class="space-y-2">' + shift_people + '</div>',
+            '<a href="/team" class="text-[11px] text-indigo-500">Team →</a>',
+        )
+
         # ---- Hero mit Schichtsteuerung ----
         status_label = {"online": "Im Dienst", "break": "Pause", "offline": "Nicht im Dienst"}.get(status, "Nicht im Dienst")
         if status == "online":
@@ -188,7 +216,8 @@ def register(app) -> None:
             <div class="pulse-sub">{e(role.name) if role else "Teammitglied"} · {status_label}{" · Abmeldung bis " + e(ws.fmt_date(loa.get("bis"))) if loa_active else ""}</div>
             <div class="flex flex-wrap gap-2 mt-4">{buttons}</div></div>
           <div class="pulse-hero-box"><div class="label">Aktuelle Schicht</div><div class="value pulse-time" id="meShiftTimer">{format_hm(elapsed)}</div>
-            <div class="label mt-2">Diese Woche: {format_hm(weekly)} von {goal:g} h</div></div>
+            <div class="label mt-2">Gesamt diese Woche: <strong>{format_hm(weekly)}</strong></div>
+            <div class="label">Wochenziel: {goal:g} h</div></div>
         </div></div>'''
 
         # Mein Pulse is intentionally limited to the two daily essentials: shift controls and Melonly.
@@ -212,7 +241,12 @@ def register(app) -> None:
                 f'<form action="/log/create" method="post" class="space-y-2">'
                 '<input type="hidden" name="return_to" value="/me">'
                 f'<label class="block text-xs font-semibold" for="meMelonlyName">Roblox-Name</label>'
-                f'<input id="meMelonlyName" name="target_user" maxlength="50" required placeholder="Spielername" class="{ws.INPUT} w-full">'
+                f'<input id="meMelonlyName" name="target_user" maxlength="50" required placeholder="Spielername" '
+                f'autocomplete="off" aria-autocomplete="list" aria-controls="meMelonlySuggestions" '
+                f'oninput="onMeMelonlyName(this.value)" onfocus="searchMeMelonly(this.value)" class="{ws.INPUT} w-full">'
+                '<div id="meMelonlySuggestions" class="hidden mt-1 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#10141f]" role="listbox" aria-label="Roblox-Spielervorschläge"></div>'
+                '<input type="hidden" id="meMelonlyRobloxId" name="roblox_id">'
+                '<div id="meMelonlyPreview" class="hidden mt-2"></div>'
                 f'<label class="block text-xs font-semibold" for="meMelonlyType">Vorgang</label>'
                 f'<select id="meMelonlyType" name="log_type" required class="{ws.INPUT} w-full">{melonly_options}</select>'
                 f'<label class="block text-xs font-semibold" for="meMelonlyReason">Grund</label>'
@@ -482,12 +516,37 @@ def register(app) -> None:
           <section aria-label="Schichtsteuerung">{hero}</section>
           <aside aria-label="Melonly">{melonly_panel}</aside>
         </div>'''
+        body += f'<section class="mt-4" aria-label="Aktive Schichten">{shift_roster}</section>'
         head = (
             "<script>document.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('meShiftTimer');"
             f"if(!el)return;const base={int(elapsed)};const running={'true' if status == 'online' else 'false'};const t0=Date.now();"
             "function tick(){const s=base+(running?Math.floor((Date.now()-t0)/1000):0);"
             "el.textContent=Math.floor(s/3600)+'h '+String(Math.floor((s%3600)/60)).padStart(2,'0')+'m';}"
-            "tick();if(running)setInterval(tick,15000);});</script>"
+            "tick();if(running)setInterval(tick,15000);});"
+            "let meMelonlyTimer;let meMelonlyRequest=0;"
+            "function onMeMelonlyName(value){document.getElementById('meMelonlyRobloxId').value='';"
+            "const preview=document.getElementById('meMelonlyPreview');if(preview){preview.replaceChildren();preview.className='hidden mt-2'}"
+            "searchMeMelonly(value)}"
+            "function searchMeMelonly(value){clearTimeout(meMelonlyTimer);const q=String(value||'').trim().replace(/^@+/,'');"
+            "const panel=document.getElementById('meMelonlySuggestions');const input=document.getElementById('meMelonlyName');"
+            "if(!panel||q.length<2){if(panel){panel.replaceChildren();panel.classList.add('hidden')}return}"
+            "const id=++meMelonlyRequest;meMelonlyTimer=setTimeout(()=>fetch('/api/roblox-search?query='+encodeURIComponent(q),{cache:'no-store',credentials:'same-origin'})"
+            ".then(r=>r.json()).then(data=>{if(id!==meMelonlyRequest||!input||input.value.trim().replace(/^@+/,'').toLowerCase()!==q.toLowerCase())return;"
+            "panel.replaceChildren();(data.users||[]).forEach(u=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','option');"
+            "b.className='flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800';"
+            "const n=document.createElement('span');n.textContent=(u.name||'')+' · '+(u.displayName||u.name||'');"
+            "const i=document.createElement('span');i.className='font-mono text-slate-500';i.textContent='ID '+(u.id||'—');b.append(n,i);"
+            "b.addEventListener('click',()=>{input.value=u.name||'';document.getElementById('meMelonlyRobloxId').value=u.id||'';"
+            "panel.replaceChildren();panel.classList.add('hidden');loadMeMelonly(u.name||'')});panel.appendChild(b)});"
+            "panel.classList.toggle('hidden',!panel.childElementCount)}).catch(()=>{panel.replaceChildren();panel.classList.add('hidden')}),220)}"
+            "function loadMeMelonly(value){const box=document.getElementById('meMelonlyPreview');if(!box||value.length<3)return;"
+            "fetch('/api/roblox-user?username='+encodeURIComponent(value),{cache:'no-store',credentials:'same-origin'}).then(r=>r.json()).then(d=>{"
+            "if(!d.success)return;document.getElementById('meMelonlyRobloxId').value=d.id||'';box.replaceChildren();"
+            "const img=document.createElement('img');img.src=d.avatarUrl||'';img.alt='';img.className='w-9 h-9 rounded-full';"
+            "const text=document.createElement('span');text.className='text-xs';text.textContent=(d.displayName||d.username)+' (@'+d.username+') · Roblox ID '+d.id+"
+            "' · '+(d.previous_total||0)+' frühere Logs';box.append(img,text);box.className='mt-2 flex items-center gap-2';}).catch(()=>{})}"
+            "document.addEventListener('click',e=>{const p=document.getElementById('meMelonlySuggestions');if(p&&!p.contains(e.target)&&e.target.id!=='meMelonlyName')p.classList.add('hidden')});"
+            "</script>"
         )
         return render_pro_page(ws, "Mein Pulse", ctx, "me", body, head)
 
