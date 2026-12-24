@@ -501,7 +501,7 @@ def register(app):
         return (
             f'<section class="pulse-card" id="melonlyFileCard" data-roblox-id="{e(pid)}" data-username="{e(name)}">'
             f'<div class="pulse-card-h"><div><div class="pulse-section-title">🗂️ Spielerakte – {e(name)}</div><div class="pulse-section-sub">{e(" · ".join(facts))}</div></div>'
-            f'<a href="/melonly" class="pulse-btn ghost">Akte schließen</a></div>'
+            f'<a href="/melonly" class="pulse-btn ghost" data-melonly-close>Akte schließen</a></div>'
             f'<div class="pulse-card-b"><div class="pulse-stat-grid" style="margin:0 0 14px">{stats}</div>{notes}'
             f'<div class="pulse-section-sub" style="margin:10px 0 8px">Vorgangshistorie · neueste zuerst · nur dieser Spieler</div>'
             f'<div class="space-y-2">{entries}</div></div></section>'
