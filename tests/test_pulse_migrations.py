@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,7 +14,7 @@ class PulseMigrationFrameworkTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.database = self.root / "pulse.db"
         self.backups = self.root / "backups"
-        with sqlite3.connect(self.database) as con:
+        with closing(sqlite3.connect(self.database)) as con, con:
             con.execute("CREATE TABLE existing_data (value TEXT)")
             con.execute("INSERT INTO existing_data VALUES ('before')")
 
@@ -32,7 +33,7 @@ class PulseMigrationFrameworkTests(unittest.TestCase):
                 self.assertEqual(report["backup"], "")
                 self.assertTrue(report["failed"])
                 self.assertFalse(self.backups.exists())
-                with sqlite3.connect(self.database) as connection:
+                with closing(sqlite3.connect(self.database)) as connection, connection:
                     self.assertIsNone(
                         connection.execute(
                             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'"
@@ -57,7 +58,7 @@ class PulseMigrationFrameworkTests(unittest.TestCase):
         self.assertEqual(result["applied"], ["test_add_table"])
         backup = Path(result["backup"])
         self.assertTrue(backup.is_file())
-        with sqlite3.connect(backup) as con:
+        with closing(sqlite3.connect(backup)) as con, con:
             self.assertEqual(con.execute("SELECT value FROM existing_data").fetchone()[0], "before")
             self.assertIsNone(
                 con.execute("SELECT 1 FROM sqlite_master WHERE name='schema_migrations'").fetchone()
@@ -75,7 +76,7 @@ class PulseMigrationFrameworkTests(unittest.TestCase):
             str(self.database), str(self.backups), [("test_failure", migration)]
         )
         self.assertIn("test_failure", result["failed"])
-        with sqlite3.connect(self.database) as con:
+        with closing(sqlite3.connect(self.database)) as con, con:
             self.assertIsNone(
                 con.execute("SELECT 1 FROM sqlite_master WHERE name='should_rollback'").fetchone()
             )

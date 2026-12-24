@@ -1,8 +1,6 @@
 """Team action helpers and moderation decisions."""
 
-from pulse_web._compat import bind_legacy_namespace as _bind_legacy_namespace
-_bind_legacy_namespace(globals())
-del _bind_legacy_namespace
+import webserver as ws
 
 def normalize_dashboard_action(action: str) -> str:
     """Map legacy dashboard ``kick`` forms to the safe, team-only action."""
@@ -12,17 +10,7 @@ def normalize_dashboard_action(action: str) -> str:
 # =============================================================
 # ZENTRALER ACTION-HANDLER (jede Aktion mit Rechteprüfung)
 # =============================================================
-ACTION_PERMS = {
-    "promote": "can_promote", "demote": "can_promote", "team_kick": "can_promote", "hire": "can_promote",
-    "warn_with_proof": "can_manage_team_warnings", "remove_warn": "can_manage_team_warnings", "add_note": "can_add_notes",
-    "submit_loa": "can_view_dashboard", "cancel_loa": "can_view_dashboard",
-    "vote_app": "can_view_dashboard", "decide_app": "can_manage_applications",
-    "meeting_rsvp": "can_view_dashboard", "add_meeting_topic": "can_view_dashboard",
-    "delete_meeting_topic": "can_view_dashboard", "set_meeting_info": "can_promote",
-    "reset_support_case_period": "can_promote",
-    "save_role_permissions": "admin", "set_weekly_goal": "admin", "save_team_roles": "admin",
-    "save_dashboard_role": "admin", "delete_dashboard_role": "admin",
-}
+from pulse_permissions import ACTION_PERMS
 
 
 
@@ -30,7 +18,7 @@ def user_entry(team_db: dict, key: str) -> dict:
     entry = team_db.setdefault(key, {})
     for k, v in (("warns_list", []), ("notes", []), ("ticket_cases", 0), ("support_cases", 0)):
         entry.setdefault(k, v)
-    normalize_warns(entry)
+    ws.normalize_warns(entry)
     return entry
 
 
@@ -49,28 +37,28 @@ def can_see_notes(perms: dict) -> bool:
 def commit_member_entry(uid, before: dict, ours: dict) -> dict:
     """K-04: merge our changes of one member into the *current* team_data.json (no await inside)."""
     from pulse_store import merge_entry
-    with _io_lock:
-        team_db = load_json(DATA_FILE, {})
+    with ws._io_lock:
+        team_db = ws.load_json(ws.DATA_FILE, {})
         if not isinstance(team_db, dict):
             team_db = {}
-        merged = merge_entry(before, ours, user_entry(team_db, str(uid)))
+        merged = merge_entry(before, ours, ws.user_entry(team_db, str(uid)))
         team_db[str(uid)] = merged
-        save_json(DATA_FILE, team_db)
+        ws.save_json(ws.DATA_FILE, team_db)
         return merged
 
 
 def track_member_entry(uid, entry: dict):
     """Snapshot of a member entry; `.commit()` writes only our changes back (see pulse_store)."""
     from pulse_store import EntryTracker
-    return EntryTracker(uid, entry, commit_member_entry)
+    return EntryTracker(uid, entry, ws.commit_member_entry)
 
 
 def commit_shift_event(event: dict) -> None:
     """K-04: store one changed history event without writing back a stale copy of all shifts."""
     event_id = event.get("shift_event_id")
     identity = (event.get("mod_id"), event.get("started_at_iso"), event.get("ended_at_iso"))
-    with _io_lock:
-        shifts_db = load_json(SHIFTS_FILE, {})
+    with ws._io_lock:
+        shifts_db = ws.load_json(ws.SHIFTS_FILE, {})
         history = shifts_db.setdefault("history", [])
         for pos, item in enumerate(history):
             if not isinstance(item, dict):
@@ -82,7 +70,7 @@ def commit_shift_event(event: dict) -> None:
                 break
         else:
             return
-        save_json(SHIFTS_FILE, shifts_db)
+        ws.save_json(ws.SHIFTS_FILE, shifts_db)
 
 
 def team_since_for(member, entry=None, apps=None) -> str:
@@ -96,16 +84,16 @@ def team_since_for(member, entry=None, apps=None) -> str:
     if raw:
         for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M:%S%z", "%d.%m.%Y %H:%M"):
             try:
-                return datetime.strptime(raw, fmt).strftime("%d.%m.%Y")
+                return ws.datetime.strptime(raw, fmt).strftime("%d.%m.%Y")
             except Exception:
                 pass
 
-    event_hired_at = employment_hired_at(entry, member.id)
+    event_hired_at = ws.employment_hired_at(entry, member.id)
     if event_hired_at:
         try:
-            event_timestamp = parse_timestamp(event_hired_at)
+            event_timestamp = ws.parse_timestamp(event_hired_at)
             if event_timestamp is not None:
-                return display(event_timestamp, with_time=False)
+                return ws.display(event_timestamp, with_time=False)
         except Exception:
             pass
 
@@ -113,16 +101,16 @@ def team_since_for(member, entry=None, apps=None) -> str:
         if callable(apps):
             apps = apps()
         if apps is None:
-            apps = load_json(APPS_FILE, {})
+            apps = ws.load_json(ws.APPS_FILE, {})
         candidates = []
         for item in apps.values() if isinstance(apps, dict) else []:
             if str(item.get("user_id")) != str(member.id) or str(item.get("status")) not in {"hired", "accepted"}:
                 continue
-            decided = parse_timestamp(item.get("decided_at"))  # D-09: every stored format
+            decided = ws.parse_timestamp(item.get("decided_at"))  # D-09: every stored format
             if decided is not None:
                 candidates.append(decided)
         if candidates:
-            return display(min(candidates), with_time=False)  # Berlin date
+            return ws.display(min(candidates), with_time=False)  # Berlin date
     except Exception:
         pass
 
@@ -131,15 +119,15 @@ def team_since_for(member, entry=None, apps=None) -> str:
 
 def migrate_warning_data():
     """Normalisiert bestehende Warn-Datensätze einmalig beim Start."""
-    team_db = load_json(DATA_FILE, {})
+    team_db = ws.load_json(ws.DATA_FILE, {})
     if not isinstance(team_db, dict):
         return
     changed = False
     for entry in team_db.values():
         if isinstance(entry, dict):
-            changed = normalize_warns(entry) or changed
+            changed = ws.normalize_warns(entry) or changed
     if changed:
-        save_json(DATA_FILE, team_db)
+        ws.save_json(ws.DATA_FILE, team_db)
 
 
 migrate_warning_data()
@@ -151,12 +139,12 @@ async def finish_promotion(guild, *, member, previous_role, new_role, probation_
     """After the roles were changed: probation entry (3 or 7 days, kept history), DM, team update, audit.
     Without a previous team role there is nothing to fall back to, so no probation is recorded."""
     probation_days = int(probation_days)
-    probation_started = now_de()
-    probation_expires = probation_started + timedelta(days=probation_days)
+    probation_started = ws.now_de()
+    probation_expires = probation_started + ws.timedelta(days=probation_days)
     if previous_role is not None:
-        team_db = load_json(DATA_FILE, {})
-        team_entry = user_entry(team_db, str(member.id))
-        tracker = track_member_entry(member.id, team_entry)  # K-04
+        team_db = ws.load_json(ws.DATA_FILE, {})
+        team_entry = ws.user_entry(team_db, str(member.id))
+        tracker = ws.track_member_entry(member.id, team_entry)  # K-04
         previous_probation = team_entry.get("probation")
         if isinstance(previous_probation, dict) and previous_probation.get("active"):
             history = team_entry.setdefault("probation_history", [])
@@ -177,16 +165,16 @@ async def finish_promotion(guild, *, member, previous_role, new_role, probation_
         tracker.commit()
     until = probation_expires.strftime("%d.%m.%Y %H:%M")
     probation_text = f"{probation_days} Tage · bis {until}" if previous_role is not None else "keine (vorher keine Teamrolle)"
-    await send_dm_notification(
+    await ws.send_dm_notification(
         member,
         f"🎉 **Herzlichen Glückwunsch!** Du wurdest auf **{guild.name}** zum **{new_role.name}** befördert. "
         + (f"Deine Probezeit beträgt **{probation_days} Tage** und endet am **{until}**." if previous_role is not None else ""),
     )
-    await send_team_update_embed(
+    await ws.send_team_update_embed(
         guild,
         "⬆️ Team-Update: Beförderung",
         f"{member.mention} wurde befördert.",
-        _pulse_color("success"),
+        ws._pulse_color("success"),
         target=member.mention,
         action="Beförderung",
         actor=actor_name,
@@ -195,7 +183,7 @@ async def finish_promotion(guild, *, member, previous_role, new_role, probation_
                 ("Quelle", source, True)],
         thumbnail=member.display_avatar.url,
     )
-    log_audit(actor_name, actor_id, "Beförderung",
+    ws.log_audit(actor_name, actor_id, "Beförderung",
               f"{member.display_name} -> {new_role.name} · Probezeit: {probation_text} · Grund: {reason}")
     return {"probation": previous_role is not None, "probation_text": probation_text}
 
@@ -204,12 +192,12 @@ async def finish_demotion(guild, *, member, previous_role, new_role, actor_name:
                           source: str = "Dashboard") -> None:
     """After the roles were changed: DM, team update and audit for a demotion (new_role None = no team rank left)."""
     if new_role is not None:
-        await send_dm_notification(member, f"⚠️ Du wurdest auf **{guild.name}** auf die Rolle **{new_role.name}** degradiert.")
-        await send_team_update_embed(
+        await ws.send_dm_notification(member, f"⚠️ Du wurdest auf **{guild.name}** auf die Rolle **{new_role.name}** degradiert.")
+        await ws.send_team_update_embed(
             guild,
             "⬇️ Team-Update: Degradierung",
             f"{member.mention} wurde degradiert.",
-            _pulse_color("warning"),
+            ws._pulse_color("warning"),
             target=member.mention,
             action="Degradierung",
             actor=actor_name,
@@ -217,21 +205,21 @@ async def finish_demotion(guild, *, member, previous_role, new_role, actor_name:
                     ("Neue Rolle", new_role.mention, True), ("Grund", reason, False), ("Quelle", source, True)],
             thumbnail=member.display_avatar.url,
         )
-        log_audit(actor_name, actor_id, "Degradierung", f"{member.display_name} -> {new_role.name} · Grund: {reason}")
+        ws.log_audit(actor_name, actor_id, "Degradierung", f"{member.display_name} -> {new_role.name} · Grund: {reason}")
         return
-    await send_dm_notification(member, f"⚠️ Du wurdest aus dem Team-Rollenrang auf **{guild.name}** entfernt.")
-    await send_team_update_embed(
+    await ws.send_dm_notification(member, f"⚠️ Du wurdest aus dem Team-Rollenrang auf **{guild.name}** entfernt.")
+    await ws.send_team_update_embed(
         guild,
         "⬇️ Team-Update: Teamrolle entfernt",
         f"{member.mention} hat keine Teamrolle mehr.",
-        _pulse_color("danger"),
+        ws._pulse_color("danger"),
         target=member.mention,
         action="Teamrolle entfernt",
         actor=actor_name,
         fields=[("Grund", reason, False), ("Quelle", source, True)],
         thumbnail=member.display_avatar.url,
     )
-    log_audit(actor_name, actor_id, "Degradierung", f"{member.display_name} -> Keine Teamrolle · Grund: {reason}")
+    ws.log_audit(actor_name, actor_id, "Degradierung", f"{member.display_name} -> Keine Teamrolle · Grund: {reason}")
 
 
 # ---------- BOT-05: one logic for team warnings (dashboard and slash commands) ----------
@@ -244,7 +232,7 @@ async def issue_team_warning(guild, *, actor_member, actor_name: str, actor_id: 
     """Checks, stores (K-04 merge), sets warn roles and consequences, posts the team update, DMs the
     person and escalates 5/5 to leadership. Returns {"ok", "message", "warn", "count", "role_report",
     "consequence_report"}; ok=False before anything was stored means the warning was refused."""
-    config = config if config is not None else load_config()
+    config = config if config is not None else ws.load_config()
     team_role_ids = config.get("team_role_ids", [])
     reason = (reason or "").strip()[:1000]  # /warn allowed 1000 before BOT-05 (review fix); the dashboard field stays at 500
     refused = lambda message: {"ok": False, "stored": False, "message": message}
@@ -265,59 +253,59 @@ async def issue_team_warning(guild, *, actor_member, actor_name: str, actor_id: 
     configured_team_ids = {int(value) for value in team_role_ids if str(value).isdigit()}
     if not configured_team_ids or not any(getattr(role, "id", None) in configured_team_ids for role in getattr(member, "roles", ()) or ()):
         return refused("Team-Verwarnungen können nur an Teammitglieder mit einer konfigurierten Teamrolle vergeben werden.")
-    actor_rank = team_rank(actor_member, team_role_ids, guild)
-    target_rank = team_rank(member, team_role_ids, guild)
+    actor_rank = ws.team_rank(actor_member, team_role_ids, guild)
+    target_rank = ws.team_rank(member, team_role_ids, guild)
     admin_actor = bool(
         actor_is_admin
         or getattr(actor_member, "id", None) == getattr(guild, "owner_id", None)
         or getattr(getattr(actor_member, "guild_permissions", None), "administrator", False)
     )
     if actor_rank < 0 and admin_actor:
-        actor_rank = len(ordered_team_role_ids(guild, team_role_ids))
+        actor_rank = len(ws.ordered_team_role_ids(guild, team_role_ids))
     if actor_rank < 0:
         return refused("Dein Teamrang konnte nicht ermittelt werden. Prüfe deine konfigurierte Teamrolle.")
     if target_rank < 0:
         return refused("Der Teamrang des Zielmitglieds konnte nicht sicher ermittelt werden. Die Verwarnung wurde nicht vergeben.")
-    if not can_manage_team_warnings(guild, actor_member, team_role_ids):
+    if not ws.can_manage_team_warnings(guild, actor_member, team_role_ids):
         return refused("Team-Verwarnungen dürfen erst ab Rang Teamleitung vergeben werden.")
     if target_rank >= actor_rank:
         return refused("Du darfst keine Team-Warnung an ein Mitglied mit gleichem oder höherem Teamrang vergeben.")
 
-    team_db = load_json(DATA_FILE, {})
-    entry = user_entry(team_db, str(member.id))
-    tracker = track_member_entry(member.id, entry)  # K-04: merge-on-save after awaits
-    current_count = len(active_warns(entry))
+    team_db = ws.load_json(ws.DATA_FILE, {})
+    entry = ws.user_entry(team_db, str(member.id))
+    tracker = ws.track_member_entry(member.id, entry)  # K-04: merge-on-save after awaits
+    current_count = len(ws.active_warns(entry))
     if current_count >= 5:
         return refused("Dieses Teammitglied hat bereits die maximale Anzahl von 5 aktiven Verwarnungen.")
-    allowed_warn, protection_message = await enforce_team_warn_protection(guild, actor_member, member, config, source=source)
+    allowed_warn, protection_message = await ws.enforce_team_warn_protection(guild, actor_member, member, config, source=source)
     if not allowed_warn:
         return refused(protection_message)
-    allowed_impact, impact_message = await enforce_high_impact_warning_approval(
+    allowed_impact, impact_message = await ws.enforce_high_impact_warning_approval(
         guild, actor_member, member, entry, current_count, config, source=source,
     )
     if not allowed_impact:
         return refused(impact_message)
 
-    proof_url = safe_url(proof)
+    proof_url = ws.safe_url(proof)
     warn = {
-        "id": f"warn_{uuid.uuid4().hex[:6]}", "reason": reason, "proof": proof_url,
-        "by": actor_name, "date": now_de().strftime("%d.%m.%Y %H:%M"),
+        "id": f"warn_{ws.uuid.uuid4().hex[:6]}", "reason": reason, "proof": proof_url,
+        "by": actor_name, "date": ws.now_de().strftime("%d.%m.%Y %H:%M"),
         "duration_days": duration_days,
-        "expires_at": (now_de() + timedelta(days=duration_days)).isoformat(timespec="seconds"),
+        "expires_at": (ws.now_de() + ws.timedelta(days=duration_days)).isoformat(timespec="seconds"),
         "active": True, "revoked_at": None, "revoked_by": None, "revoked_reason": "",
     }
     entry["warns_list"].append(warn)
-    count = len(active_warns(entry))
+    count = len(ws.active_warns(entry))
     tracker.commit()
-    log_audit(actor_name, actor_id, "Verwarnung", f"User-ID {member.id} ({count}/5): {reason}")
-    role_report = await sync_warn_roles(guild, member, count, config)
-    consequence_report = await apply_warn_consequences(guild, member, warn, count, config, entry=entry)
+    ws.log_audit(actor_name, actor_id, "Verwarnung", f"User-ID {member.id} ({count}/5): {reason}")
+    role_report = await ws.sync_warn_roles(guild, member, count, config)
+    consequence_report = await ws.apply_warn_consequences(guild, member, warn, count, config, entry=entry)
     tracker.commit()
-    await send_team_update_embed(
+    await ws.send_team_update_embed(
         guild,
         "⚠️ Team-Update: Verwarnung",
         f"{member.mention} hat eine neue Verwarnung erhalten.",
-        _pulse_color("warning"),
+        ws._pulse_color("warning"),
         target=f"{member.mention}\nWarn-Stufe: {count}/5",
         action=f"Verwarnung {count}/5",
         actor=actor_name,
@@ -332,25 +320,25 @@ async def issue_team_warning(guild, *, actor_member, actor_name: str, actor_id: 
     )
     consequence_text = "; ".join(x for x in consequence_report.get("actions", []) if x)
     dm_suffix = f"\n**Automatische Folge:** {consequence_text}" if consequence_text else ""
-    await send_dm_notification(member, f"⚠️ Du hast eine Verwarnung erhalten ({count}/5)!\n**Grund:** {reason}\n**Von:** {actor_name}{dm_suffix}")
+    await ws.send_dm_notification(member, f"⚠️ Du hast eine Verwarnung erhalten ({count}/5)!\n**Grund:** {reason}\n**Von:** {actor_name}{dm_suffix}")
     if count >= 5:
         # Führungskräfte erhalten zusätzlich eine Pulse-Inbox-Meldung.
         for manager in guild.members:
             if manager.bot or manager.id == member.id:
                 continue
-            manager_perms, _ = compute_perms(guild, manager.id, config)
+            manager_perms, _ = ws.compute_perms(guild, manager.id, config)
             if manager_perms.get("can_promote") or manager_perms.get("is_admin"):
                 try:
-                    pulse_db.notify(manager.id, "🚨 5/5 Team-Warnungen",
+                    ws.pulse_db.notify(manager.id, "🚨 5/5 Team-Warnungen",
                                     f"{member.display_name} hat 5 aktive Verwarnungen. Bitte Fall prüfen.",
                                     "warning", "/warns", f"warn-escalation:{member.id}:{count}", 86400)
                 except Exception as exc:
                     print(f"Warn-Eskalationsbenachrichtigung fehlgeschlagen: {exc}")
-        await send_team_update_embed(
+        await ws.send_team_update_embed(
             guild,
             "🚨 Team-Update: 5 Verwarnungen",
             f"**Mitglied:** {member.mention} ({member.display_name})\n**Status:** Automatisch aus dem Team entfernt.",
-            _pulse_color("danger"),
+            ws._pulse_color("danger"),
             target=member.mention,
             action="Warn-Schwelle 5/5",
             actor=actor_name,
@@ -377,7 +365,7 @@ async def revoke_team_warning(guild, *, member, warn_id: str, revoke_reason: str
                               actor_member=None, actor_is_admin: bool = False) -> dict:
     """Withdraws one warning: marks it, lifts its temporary consequences (unless another active warning
     still justifies them), syncs warn roles, posts the team update and writes the audit."""
-    config = config if config is not None else load_config()
+    config = config if config is not None else ws.load_config()
     revoke_reason = (revoke_reason or "").strip()[:500]
     if member is None:
         return {"ok": False, "stored": False, "message": "Mitglied nicht gefunden."}
@@ -385,15 +373,15 @@ async def revoke_team_warning(guild, *, member, warn_id: str, revoke_reason: str
     if str(member.id) == str(actor_id):
         return {"ok": False, "stored": False, "message": "Eigene Team-Verwarnungen kannst du nicht zurückziehen."}
     team_role_ids = config.get("team_role_ids", [])
-    target_rank = team_rank(member, team_role_ids, guild)
-    actor_rank = team_rank(actor_member, team_role_ids, guild) if actor_member is not None else -1
+    target_rank = ws.team_rank(member, team_role_ids, guild)
+    actor_rank = ws.team_rank(actor_member, team_role_ids, guild) if actor_member is not None else -1
     admin_actor = bool(
         actor_is_admin
         or getattr(actor_member, "id", None) == getattr(guild, "owner_id", None)
         or getattr(getattr(actor_member, "guild_permissions", None), "administrator", False)
     )
     if actor_rank < 0 and admin_actor:
-        actor_rank = len(ordered_team_role_ids(guild, team_role_ids))
+        actor_rank = len(ws.ordered_team_role_ids(guild, team_role_ids))
     # Fail closed: an unrecognised target/actor rank must never bypass the hierarchy guard.
     if actor_rank < 0:
         return {"ok": False, "stored": False,
@@ -401,7 +389,7 @@ async def revoke_team_warning(guild, *, member, warn_id: str, revoke_reason: str
     if target_rank < 0:
         return {"ok": False, "stored": False,
                 "message": "Für dieses Mitglied wurde keine konfigurierte Teamrolle gefunden. Die Verwarnung wurde nicht verändert."}
-    if not can_manage_team_warnings(guild, actor_member, team_role_ids):
+    if not ws.can_manage_team_warnings(guild, actor_member, team_role_ids):
         return {"ok": False, "stored": False,
                 "message": "Team-Verwarnungen dürfen erst ab Rang Teamleitung verwaltet werden."}
     if target_rank >= actor_rank:
@@ -409,18 +397,18 @@ async def revoke_team_warning(guild, *, member, warn_id: str, revoke_reason: str
                 "message": "Du darfst keine Verwarnung eines Mitglieds mit gleichem oder höherem Teamrang zurückziehen."}
     if not revoke_reason:
         return {"ok": False, "stored": False, "message": "Bitte einen Grund für die Rücknahme der Verwarnung angeben."}
-    team_db = load_json(DATA_FILE, {})
-    entry = user_entry(team_db, str(member.id))
-    tracker = track_member_entry(member.id, entry)  # K-04: merge-on-save after awaits
+    team_db = ws.load_json(ws.DATA_FILE, {})
+    entry = ws.user_entry(team_db, str(member.id))
+    tracker = ws.track_member_entry(member.id, entry)  # K-04: merge-on-save after awaits
     target = next((w for w in entry["warns_list"] if str(w.get("id")) == str(warn_id)), None)
     if target is None or not target.get("active", True) or target.get("revoked_at"):
         return {"ok": False, "stored": False,
                 "message": "Diese Verwarnung wurde bereits zurückgezogen oder ist nicht mehr vorhanden. Bitte die Seite aktualisieren."}
     target["active"] = False
-    target["revoked_at"] = now_de().strftime("%d.%m.%Y %H:%M")
+    target["revoked_at"] = ws.now_de().strftime("%d.%m.%Y %H:%M")
     target["revoked_by"] = actor_name
     target["revoked_reason"] = revoke_reason
-    count = len(active_warns(entry))
+    count = len(ws.active_warns(entry))
     tracker.commit()
 
     original_reason = str(target.get("reason") or "Kein Grund")
@@ -442,7 +430,7 @@ async def revoke_team_warning(guild, *, member, warn_id: str, revoke_reason: str
             and isinstance(other, dict)
             and other.get("active", True)
             and not other.get("revoked_at")
-            and not warning_is_expired(other)
+            and not ws.warning_is_expired(other)
             for other in entry.get("warns_list", [])
         )
         if other_active_warning:
@@ -455,7 +443,7 @@ async def revoke_team_warning(guild, *, member, warn_id: str, revoke_reason: str
                     temp_roles_to_keep.append(restriction)
                     continue
                 await member.remove_roles(role, reason=f"Warn zurückgezogen · {revoke_reason}")
-        except discord.Forbidden:
+        except ws.discord.Forbidden:
             temp_remove_failed = True
             temp_roles_to_keep.append(restriction)
         except Exception:
@@ -463,13 +451,13 @@ async def revoke_team_warning(guild, *, member, warn_id: str, revoke_reason: str
             temp_roles_to_keep.append(restriction)
     target.setdefault("consequences", {})["temporary_roles"] = temp_roles if temp_remove_failed else temp_roles_to_keep
     tracker.commit()
-    role_report = await sync_warn_roles(guild, member, count, config)
+    role_report = await ws.sync_warn_roles(guild, member, count, config)
 
-    await send_team_update_embed(
+    await ws.send_team_update_embed(
         guild,
         "✅ Team-Update: Verwarnung zurückgezogen",
         f"Die Verwarnung von {member.mention} wurde durch {source} zurückgezogen.",
-        _pulse_color("success"),
+        ws._pulse_color("success"),
         target=f"{member.mention}\nAktive Warnungen: {count}/5",
         action="Warn zurückgezogen",
         actor=actor_name,
@@ -483,7 +471,7 @@ async def revoke_team_warning(guild, *, member, warn_id: str, revoke_reason: str
         ],
         thumbnail=member.display_avatar.url,
     )
-    log_audit(actor_name, actor_id, "Warn Zurückgezogen",
+    ws.log_audit(actor_name, actor_id, "Warn Zurückgezogen",
               f"User-ID {member.id}, Warn-ID {warn_id}, Grund: {original_reason}, Rücknahme: {revoke_reason}")
     if role_report.get("ok") and not temp_remove_failed:
         message = f"Verwarnung zurückgezogen ({count}/5)."

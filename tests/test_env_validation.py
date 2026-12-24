@@ -111,6 +111,7 @@ class StartupTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             env = {
                 "PATH": os.environ.get("PATH", ""),
+                **({"SystemRoot": os.environ["SystemRoot"]} if os.name == "nt" and "SystemRoot" in os.environ else {}),
                 "PYTHONPATH": str(ROOT),
                 "PYTHONIOENCODING": "utf-8",
                 "PULSE_DATA_DIR": tmp,

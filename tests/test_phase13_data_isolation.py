@@ -29,6 +29,9 @@ import pulse_migrate_data as mig  # noqa: E402
 
 
 def read(rel: str) -> str:
+    if rel.startswith("pulse_web/"):
+        from tests.source_catalog import web_source
+        return web_source(rel)
     return (ROOT / rel).read_text(encoding="utf-8")
 
 

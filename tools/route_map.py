@@ -57,17 +57,13 @@ def _auth_kind(source: str) -> str:
 
 
 def _effective_module(endpoint, source_file: Path | None) -> str:
-    """Return the domain module for extracted handlers.
-
-    Extracted functions deliberately keep __module__ == "webserver" so
-    legacy imports, monkeypatches and runtime hooks remain compatible. The
-    route inventory should nevertheless report their real source modules.
-    """
+    """Report stable domain names for extracted handlers."""
+    from pulse_web.routing import DOMAIN_MODULE_NAMES
     webserver = sys.modules.get("webserver")
     for module in getattr(webserver, "_PULSE_WEB_MODULES", ()):
         try:
             if source_file is not None and Path(module.__file__).resolve() == source_file:
-                return module.__name__
+                return DOMAIN_MODULE_NAMES.get(module.__name__, module.__name__)
         except (AttributeError, OSError, TypeError):
             continue
     return getattr(endpoint, "__module__", "?")

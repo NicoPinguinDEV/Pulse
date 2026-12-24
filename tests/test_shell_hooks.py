@@ -194,7 +194,11 @@ class RegistryTests(unittest.TestCase):
         for name in HOOKED:
             with self.subTest(function=name):
                 fn = getattr(ws, name)
-                self.assertEqual((fn.__module__, fn.__qualname__), ("webserver", name))
+                if name in {"get_head_html", "get_sidebar_html"}:
+                    from pulse_web import ui
+                    self.assertIs(fn, getattr(ui, name))
+                else:
+                    self.assertEqual((fn.__module__, fn.__qualname__), ("webserver", name))
 
     def test_missing_hooks_fall_back_to_the_built_in_shell(self):
         with patch.dict(ws._shell_hooks, clear=True):

@@ -19,7 +19,8 @@ HOTSPOT_LINE_BUDGETS = {
     "pulse_db.py": 1_900,
     "pulse_shared/services/scheduled_announcements.py": 300,
     "pulse_shared/services/wiki.py": 320,
-    "webserver.py": 2_300,
+    # Explicit domain imports and router registration replace the compatibility loader.
+    "webserver.py": 2_450,
     "cogs/pulse_suite.py": 3_160,
 }
 IGNORED_PARTS = {
