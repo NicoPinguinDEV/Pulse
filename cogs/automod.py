@@ -361,7 +361,7 @@ class PulseAutoMod(commands.Cog):
         try:
             await send_styled(
                 member,
-                embed=discord.Embed(title=title, description=text, color=discord.Color.orange()),
+                embed=discord.Embed(title=title, description=text),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
         except discord.Forbidden:
@@ -444,7 +444,6 @@ class PulseAutoMod(commands.Cog):
                 f"Begründung: {row['reason']}\n\n"
                 "Der Treffer bleibt in der Fallhistorie. Es wird keine Sanktion zurückgenommen oder automatisch eine Regel geändert."
             ),
-            color=discord.Color.gold(),
         )
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
@@ -466,7 +465,6 @@ class PulseAutoMod(commands.Cog):
         embed = discord.Embed(
             title="📋 AutoMod-Fehlalarmprüfungen",
             description="\n".join(lines) if lines else "Noch keine Fehlalarme dokumentiert.",
-            color=discord.Color.blurple(),
         )
         await interaction.response.send_message(embed=embed, ephemeral=True)
 

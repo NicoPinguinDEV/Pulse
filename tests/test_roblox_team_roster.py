@@ -131,7 +131,7 @@ class RobloxRosterStorageTests(unittest.TestCase):
         self.assertIn("Roblox_Nico", rendered)
         self.assertNotIn(f"<@{self.member.id}>", rendered)
         self.assertNotIn(str(self.member.id), rendered)
-        self.assertEqual(embed.color.value, roster.pulse_color("brand").value)
+        self.assertIsNone(embed.color)
 
     def test_embed_falls_back_to_saved_discord_name_when_member_is_not_cached(self):
         self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)

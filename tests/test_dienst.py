@@ -96,7 +96,7 @@ class DutyTests(unittest.TestCase):
         brand = pulse_embed_design.normalize_branding({})
         with patch.object(pulse_embed_design, "branding", return_value=brand):
             embed = dienst.panel_embed("BOCHUM RP")
-        self.assertEqual(embed.colour.value, pulse_embed_design.color_int("brand", brand))
+        self.assertIsNone(embed.colour)
         self.assertEqual(embed.author.name, "BOCHUM RP · TEAMOPERATIONS")
         self.assertIn("© BOCHUM RP | V1", embed.footer.text)
         self.assertIn("DIENST-PANEL", embed.footer.text)

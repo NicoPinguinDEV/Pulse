@@ -47,7 +47,7 @@ async def handle_shift_action(request: ws.Request, shift_action: str = ws.Form(.
 def safe_log_return_to(value: str) -> str:
     """Allow only local dashboard/Melonly return paths; reject external redirects."""
     value = str(value or "/dashboard").strip()
-    if value in {"/dashboard", "/melonly"}:
+    if value in {"/dashboard", "/me", "/melonly"}:
         return value
     player_file = ws.re.fullmatch(r"/melonly\?player_file=(\d{1,15})", value)
     if player_file:  # personal Melonly player file of one Roblox player id

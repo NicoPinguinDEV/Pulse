@@ -14,7 +14,7 @@ import pulse_discord_style as st
 import pulse_embed_design
 
 MODERN = pulse_embed_design.normalize_branding({"style": "modern"})
-CLASSIC = pulse_embed_design.normalize_branding({"style": "classic"})
+CLASSIC = {**MODERN, "style": "classic"}  # legacy callers still get a bar-free classic fallback
 from tests.runtime_isolation import setUpModule, tearDownModule  # noqa: F401  (Phase 9: no ./pulse.db)
 
 
@@ -92,7 +92,8 @@ class SendTests(unittest.TestCase):
         embed = sample_embed()
         with style(CLASSIC):
             asyncio.run(st.send_styled(channel, content="hi", embed=embed, view=None))
-        self.assertIs(channel.sent[0]["embed"], embed)
+        self.assertIsNot(channel.sent[0]["embed"], embed)
+        self.assertIsNone(channel.sent[0]["embed"].colour)
         self.assertEqual(channel.sent[0]["content"], "hi")
 
     def test_modern_sends_multiple_embeds_as_ordered_containers_in_one_message(self):
@@ -122,8 +123,8 @@ class SendTests(unittest.TestCase):
         with style(CLASSIC):
             asyncio.run(st.send_styled_many(channel, embeds=batch, allowed_mentions=discord.AllowedMentions.none()))
         self.assertEqual(len(channel.sent), 1)
-        self.assertEqual(channel.sent[0]["embeds"], batch)
-        self.assertIs(channel.sent[0]["embeds"][0], batch[0])
+        self.assertEqual([x.title for x in channel.sent[0]["embeds"]], [x.title for x in batch])
+        self.assertIsNone(channel.sent[0]["embeds"][0].colour)
         self.assertNotIn("view", channel.sent[0])
 
     def test_modern_batch_falls_back_to_one_classic_message_above_v2_text_limit(self):
@@ -135,7 +136,8 @@ class SendTests(unittest.TestCase):
         with style(MODERN):
             asyncio.run(st.send_styled_many(channel, embeds=batch, allowed_mentions=discord.AllowedMentions.none()))
         self.assertEqual(len(channel.sent), 1)
-        self.assertEqual(channel.sent[0]["embeds"], batch)
+        self.assertEqual([x.title for x in channel.sent[0]["embeds"]], [x.title for x in batch])
+        self.assertIsNone(channel.sent[0]["embeds"][0].colour)
         self.assertNotIn("view", channel.sent[0])
 
     def test_modern_batch_falls_back_when_one_card_would_be_truncated(self):
@@ -148,7 +150,8 @@ class SendTests(unittest.TestCase):
                 allowed_mentions=discord.AllowedMentions.none(),
             ))
         self.assertEqual(len(channel.sent), 1)
-        self.assertEqual(channel.sent[0]["embeds"], batch)
+        self.assertEqual([x.title for x in channel.sent[0]["embeds"]], [x.title for x in batch])
+        self.assertIsNone(channel.sent[0]["embeds"][0].colour)
         self.assertNotIn("view", channel.sent[0])
 
     def test_styled_batch_rejects_more_than_discords_ten_embeds(self):
@@ -215,7 +218,8 @@ class EditAndRecognitionTests(unittest.TestCase):
                 info = st.card_info(message)
                 self.assertEqual(info["title"], "🎧 Voice-Support · Aktueller Status")
                 self.assertEqual(info["footer"], "Pulse Voice-Support · Live-Status")
-                self.assertTrue(st.same_content(message, embed))
+            self.assertFalse(st.same_content(classic, embed))  # old colored embed is refreshed without its bar
+            self.assertTrue(st.same_content(modern, embed))
             changed = sample_embed()
             changed.set_field_at(0, name="Wartend", value="3")
             self.assertFalse(st.same_content(modern, changed))

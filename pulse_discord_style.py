@@ -1,9 +1,9 @@
-"""Send, edit and recognise Pulse messages in the configured style (modern container or classic embed).
+"""Send, edit and recognise Pulse messages in Pulse's neutral Components V2 design.
 
 Cogs keep building ordinary discord.Embed objects (business logic unchanged) and hand
 them to these helpers:
 
-* send_styled()   – new messages use the style chosen in Verwaltung → Discord-Auftritt.
+* send_styled()   – new messages use a clean, bar-free Components V2 card.
 * edit_styled()   – edits keep the *existing* message format (Discord cannot convert a
                     message between embed and Components V2), so old tickets/cases keep working.
 * upsert_styled() – single status boards/panels: replaced exactly once after a style change.
@@ -110,6 +110,13 @@ def is_v2(message) -> bool:
     return bool(getattr(flags, "components_v2", False))
 
 
+def _bar_free(embed: discord.Embed) -> discord.Embed:
+    """Copy a classic embed without Discord's colored left rail."""
+    clean = discord.Embed.from_dict(embed.to_dict())
+    clean.color = None
+    return clean
+
+
 # --------------------------------------------------------------------------- reading
 def _component_texts(components) -> list[str]:
     texts = []
@@ -141,8 +148,8 @@ def _card_from_texts(texts: list[str]) -> dict:
     footer = ""
     for text in texts:
         for line in text.splitlines():
-            if not title and line.startswith("### "):
-                title = line[4:].strip()
+            if not title and (line.startswith("## ") or line.startswith("### ")):
+                title = line[3 if line.startswith("## ") else 4:].strip()
     if texts and texts[-1].startswith("-# "):
         footer = texts[-1][3:].split(" · <t:", 1)[0].strip()
     return {"title": title, "footer": footer, "text": "\n".join(texts)}
@@ -171,7 +178,7 @@ def same_content(message, embed: discord.Embed) -> bool:
     if message is None:
         return False
     if getattr(message, "embeds", None) and not is_v2(message):
-        return message.embeds[0].to_dict() == embed.to_dict()
+        return message.embeds[0].to_dict() == _bar_free(embed).to_dict()
     if is_v2(message):
         wanted = _dict_texts(layout_from_embed(embed).to_components())
         return message_texts(message) == wanted
@@ -198,7 +205,7 @@ async def send_styled(destination, *, content: str | None = None, embed: discord
         if content is not None:
             extra["content"] = content
         if embed is not None:
-            extra["embed"] = embed
+            extra["embed"] = _bar_free(embed)
         if view is not None:
             extra["view"] = view
         return await destination.send(**extra)
@@ -225,11 +232,11 @@ async def send_styled_many(destination, *, embeds, allowed_mentions=None, modern
     use_modern = is_modern() if modern is None else modern
     mentions = allowed_mentions if allowed_mentions is not None else discord.AllowedMentions.none()
     if not use_modern:
-        return await destination.send(embeds=items, allowed_mentions=mentions)
+        return await destination.send(embeds=[_bar_free(embed) for embed in items], allowed_mentions=mentions)
     raw_text_chars = 0
     for embed in items:
         spec = embed_to_spec(embed)
-        title = f"### {spec['title']}" if spec.get("title") else ""
+        title = f"## {spec['title']}" if spec.get("title") else ""
         body = str(spec.get("description") or "")
         fields = sum(
             len(f"**{name}**\n{value}")
@@ -242,15 +249,15 @@ async def send_styled_many(destination, *, embeds, allowed_mentions=None, modern
         raw_text_chars += len(title) + len(body) + fields + len(footer) + 8
     if raw_text_chars > 4000:
         # Check the untruncated source: layout_text_blocks() intentionally truncates descriptions.
-        return await destination.send(embeds=items, allowed_mentions=mentions)
+        return await destination.send(embeds=[_bar_free(embed) for embed in items], allowed_mentions=mentions)
     try:
         layout = layout_from_embeds(items)
         # Keep a generous guard for Discord's message-wide component budget.
         if sum(1 for _ in layout.walk_children()) > 40:
-            return await destination.send(embeds=items, allowed_mentions=mentions)
+            return await destination.send(embeds=[_bar_free(embed) for embed in items], allowed_mentions=mentions)
     except ValueError:
         # A modern component tree that exceeds a platform limit falls back without dropping cards.
-        return await destination.send(embeds=items, allowed_mentions=mentions)
+        return await destination.send(embeds=[_bar_free(embed) for embed in items], allowed_mentions=mentions)
     return await destination.send(view=layout, allowed_mentions=mentions)
 
 
@@ -283,6 +290,8 @@ async def edit_styled(message, *, embed=MISSING, content=MISSING, view=MISSING, 
         else:
             layout = text_layout(text or "–")
         return await message.edit(view=layout, **extra)
+    if isinstance(embed, discord.Embed):
+        embed = _bar_free(embed)
     return await message.edit(content=content, embed=embed, view=view, **extra)
 
 

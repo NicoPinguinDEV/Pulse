@@ -170,9 +170,10 @@ class AdminRouteTests(unittest.TestCase):
         with self.as_user(ADMIN):
             self.client.post("/admin/discord/branding", data={"brand_name": "Pulse", "footer_text": "BORP",
                                                               "color_success": "#00ff00"}, follow_redirects=False)
-            self.assertEqual(pulse_db.get_setting("discord_branding")["colors"]["success"], "#00FF00")
+            self.assertEqual(pulse_db.get_setting("discord_branding")["colors"]["success"], "#12B76A")
             bad = self.client.post("/admin/discord/branding", data={"color_success": "red"}, follow_redirects=False)
-            self.assertIn("t=err", bad.headers["location"])
+            self.assertIn("t=ok", bad.headers["location"])
+            self.assertEqual(pulse_db.get_setting("discord_branding")["colors"]["success"], "#12B76A")
             self.client.post("/admin/discord/branding", data={"reset": "1"}, follow_redirects=False)
             self.assertEqual(pulse_db.get_setting("discord_branding")["footer_text"], "© BOCHUM RP | V1 · Pulse TeamOS")
 
