@@ -1218,24 +1218,22 @@ if __name__ == "__main__":
 
 
 class LiveAndKeyboardE2ETests(_PreviewE2EBase):
-    """Audit #58/#67/#68/#70 im echten Browser: Live-Status, Tastaturkürzel, Hilfe, Mobil ohne Überlauf."""
+    """Audit #58/#67/#68/#70 im echten Browser: persönliche Schichtsteuerung, Tastatur und Mobil."""
 
-    def test_live_status_updates_without_reload_and_feed_for_leadership(self):
+    def test_me_page_shows_shift_controls_and_melonly_without_other_dashboard_widgets(self):
         page, errors = self._page()
         page.goto(self._url("/me"))
-        page.wait_for_function("document.getElementById('liveStatus') && document.getElementById('liveStatus').textContent.includes('Im Dienst')")
-        self.assertIn("Offene Tickets", page.locator("#liveStatus").inner_text())
-        self.assertEqual(page.locator("#liveFeed").count(), 1)  # admin = leadership
+        self.assertTrue(page.get_by_role("region", name="Schichtsteuerung").count())
+        self.assertTrue(page.get_by_role("complementary", name="Melonly").count())
+        self.assertFalse(page.get_by_text("Meine Woche", exact=True).count())
+        self.assertFalse(page.get_by_text("Meine Tickets", exact=True).count())
         self.assertEqual(errors, [], f"JavaScript-Fehler: {errors}")
 
-    def test_live_widget_opens_the_event_stream_and_keeps_polling_as_fallback(self):
+    def test_me_page_keeps_shift_actions_available_without_live_dashboard_widget(self):
         page, errors = self._page()
-        streams = []
-        page.on("request", lambda request: streams.append(request.url) if "/api/events/stream" in request.url else None)
         page.goto(self._url("/me"))
-        page.wait_for_function("document.getElementById('liveStatus') && document.getElementById('liveStatus').textContent.includes('Im Dienst')")
-        page.wait_for_timeout(1500)
-        self.assertTrue(streams, "Der Event-Stream wurde nicht geöffnet")
+        self.assertTrue(page.get_by_role("button", name="⏸ Pause").count() or page.get_by_role("button", name="▶ Schicht starten").count())
+        self.assertFalse(page.locator("#liveStatus").count())
         self.assertEqual(errors, [], f"JavaScript-Fehler: {errors}")
 
     def test_ticket_page_opens_the_event_stream_and_keeps_its_banner_hidden(self):  # #70
@@ -1250,7 +1248,7 @@ class LiveAndKeyboardE2ETests(_PreviewE2EBase):
 
     def test_keyboard_help_opens_closes_and_navigates(self):
         page, errors = self._page()
-        page.goto(self._url("/me"))
+        page.goto(self._url("/tasks"))
         dialog = page.locator("#pulseKeysDialog")
         self.assertFalse(dialog.is_visible(), "Tastaturhilfe darf nicht ungefragt sichtbar sein")
         page.keyboard.press("?")
