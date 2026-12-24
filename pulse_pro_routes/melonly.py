@@ -4,6 +4,7 @@ import pulse_pro as pro
 from pulse_pro import (
     Request,
 )
+from pulse_melonly_search import MELOONLY_SEARCH_HEAD
 from pulse_registration_identity import preserve_endpoint_names
 
 
@@ -97,9 +98,9 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
           <div class="relative">
             <label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Roblox Username</label>
             <input id="melonlyName" name="target_user" required maxlength="50" autocomplete="off" class="pulse-input mt-1" placeholder="@Username">
-            <div id="melonlySuggestions" class="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl overflow-hidden bg-[var(--surface)] border border-slate-200 dark:border-slate-700 shadow-xl hidden"></div>
+            <div id="melonlySuggestions" hidden class="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl overflow-hidden bg-[var(--surface)] border border-slate-200 dark:border-slate-700 shadow-xl"></div>
           </div>
-          <div id="melonlyPreview" class="hidden"></div>
+          <div id="melonlyPreview" hidden></div>
           <div>
             <label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Roblox Player ID</label>
             <input id="melonlyId" name="roblox_id" required inputmode="numeric" pattern="[0-9]+" class="pulse-input mt-1" placeholder="Wird automatisch eingetragen">
@@ -134,203 +135,13 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
         <div class="pulse-grid">
           <div>{card("Spieler eintragen",form_html,"🛡️")}</div>
           <div>
-            <div id="melonlyFile" class="{'' if file_open else 'hidden'}" aria-live="polite">{file_html}</div>
-            <div id="melonlyGlobal" class="{'hidden' if file_open else ''}"{' data-lazy="1"' if file_open else ''}>{'' if file_open else card("Spieler-Vorgänge",history,"▣")}</div>
+            <div id="melonlyFile"{'' if file_open else ' hidden'} aria-live="polite">{file_html}</div>
+            <div id="melonlyGlobal"{' hidden data-lazy="1"' if file_open else ''}>{'' if file_open else card("Spieler-Vorgänge",history,"▣")}</div>
           </div>
         </div>
         '''
 
-        head=r'''<script>
-        // This extra script is inserted into <head>, so wait until Melonly's form exists.
-        document.addEventListener("DOMContentLoaded", function(){
-          (function(){
-          const name=document.getElementById("melonlyName");
-          const id=document.getElementById("melonlyId");
-          const box=document.getElementById("melonlySuggestions");
-          const preview=document.getElementById("melonlyPreview");
-          let searchTimer=null, exactTimer=null, latestSearchRequest=0, latestExactRequest=0;
-
-          function norm(v){ return String(v || "").trim().replace(/^@+/, ""); }
-          function hideSuggestions(){
-            if(!box) return;
-            box.classList.add("hidden");
-            box.innerHTML="";
-          }
-          function pickUser(u){
-            name.value=u.name || "";
-            id.value=u.id || "";
-            hideSuggestions();
-            fileCtl.typing(norm(u.name || ""));
-            loadExact(u.name || "");
-          }
-          function showSuggestions(users){
-            box.innerHTML="";
-            if(!users || !users.length){ hideSuggestions(); return; }
-            users.forEach(function(u,index){
-              const b=document.createElement("button");
-              b.type="button";
-              b.className="w-full flex items-center justify-between gap-3 text-left px-3 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 border-b last:border-b-0 border-slate-100 dark:border-slate-700";
-              const left=document.createElement("div");
-              left.className="min-w-0";
-              const title=document.createElement("div");
-              title.className="text-xs font-bold text-slate-900 dark:text-white";
-              title.textContent=(index===0 ? "⭐ " : "")+(u.name || u.displayName || "");
-              const display=document.createElement("div");
-              display.className="text-[10px] text-slate-400";
-              display.textContent=u.displayName || u.name || "";
-              left.appendChild(title);
-              left.appendChild(display);
-              const sub=document.createElement("div");
-              sub.className="text-[10px] text-indigo-500 shrink-0 text-right";
-              sub.textContent=(index===0 ? "Bester Treffer · " : "")+"ID "+(u.id||"unbekannt");
-              b.appendChild(left);
-              b.appendChild(sub);
-              b.addEventListener("click",function(){pickUser(u);});
-              box.appendChild(b);
-            });
-            box.classList.remove("hidden");
-          }
-          function searchUsers(v){
-            clearTimeout(searchTimer);
-            const q=norm(v), requestId=++latestSearchRequest;
-            if(q.length<2){hideSuggestions();return;}
-            searchTimer=setTimeout(function(){
-              fetch("/api/roblox-search?query="+encodeURIComponent(q),{cache:"no-store",credentials:"same-origin"})
-                .then(function(r){return r.json();})
-                .then(function(d){
-                  if(requestId!==latestSearchRequest || norm(name.value).toLowerCase()!==q.toLowerCase())return;
-                  showSuggestions(d.success ? d.users : []);
-                  const exact=(d.users||[]).find(function(u){return String(u.name||"").toLowerCase()===q.toLowerCase();});
-                  if(exact && /^\d+$/.test(String(exact.id||"")))id.value=String(exact.id);
-                })
-                .catch(function(){if(requestId===latestSearchRequest)hideSuggestions();});
-            },220);
-          }
-          // Personal player file: while a player name is typed the global list is hidden and only the file of the
-          // resolved Roblox player id is shown. Every change bumps fileToken, so a late answer for an earlier
-          // name can never overwrite the current one.
-          const globalPanel=document.getElementById("melonlyGlobal");
-          const filePanel=document.getElementById("melonlyFile");
-          const returnTo=document.getElementById("melonlyReturnTo");
-          const form=document.getElementById("melonlyForm");
-          let fileToken=0;
-          function fileStatus(text,isError){
-            if(!filePanel||!globalPanel)return;
-            filePanel.innerHTML="";
-            const box=document.createElement("div");
-            box.className="pulse-empty"+(isError ? " text-rose-500" : "");
-            box.textContent=text;
-            filePanel.appendChild(box);
-            filePanel.classList.remove("hidden");
-            globalPanel.classList.add("hidden");
-          }
-          const fileCtl={
-            global:function(){
-              fileToken++;
-              if(!filePanel||!globalPanel)return;
-              if(globalPanel.dataset.lazy){location.assign("/melonly");return;}  // opened as a player file: the list was not sent
-              filePanel.classList.add("hidden");
-              filePanel.innerHTML="";
-              globalPanel.classList.remove("hidden");
-            },
-            typing:function(q){
-              fileToken++;
-              if(!q){fileCtl.global();return;}
-              fileStatus(q.length<3 ? "Bitte mindestens 3 Zeichen des Roblox-Namens eingeben …" : "Spieler wird gesucht …",false);
-            },
-            failed:function(message){
-              fileToken++;
-              fileStatus(message || "Roblox-Nutzer nicht gefunden.",true);
-            },
-            resolved:function(user){
-              const rid=String(user.id||"");
-              if(!/^\d{1,15}$/.test(rid)){fileCtl.failed("Roblox-Nutzer nicht gefunden.");return;}
-              const token=++fileToken;
-              fileStatus("Spielerakte wird geladen …",false);
-              fetch("/api/melonly/player-file?roblox_id="+encodeURIComponent(rid)+"&username="+encodeURIComponent(user.username||user.name||""),{cache:"no-store",credentials:"same-origin"})
-                .then(function(r){return r.json().catch(function(){return {success:false};});})
-                .then(function(d){
-                  if(token!==fileToken)return;
-                  if(!d.success){fileStatus(d.message || "Die Spielerakte konnte nicht geladen werden.",true);return;}
-                  filePanel.innerHTML=d.html;
-                  filePanel.classList.remove("hidden");
-                  globalPanel.classList.add("hidden");
-                })
-                .catch(function(){if(token===fileToken)fileStatus("Die Spielerakte konnte nicht geladen werden. Bitte erneut versuchen.",true);});
-            }
-          };
-          // Opened with ?player_file=<id>: the server already rendered the file, mirror it in the form.
-          const openCard=document.getElementById("melonlyFileCard");
-          if(openCard&&name&&id){
-            if(openCard.dataset.username)name.value=openCard.dataset.username;
-            id.value=openCard.dataset.robloxId||"";
-          }
-          // After saving, return to the personal file of the entered player id.
-          if(form&&returnTo){
-            form.addEventListener("submit",function(){
-              returnTo.value=/^\d{1,15}$/.test(id.value.trim()) ? "/melonly?player_file="+id.value.trim() : "/melonly";
-            });
-          }
-          function loadExact(v){
-            clearTimeout(exactTimer);
-            const q=norm(v), requestId=++latestExactRequest;
-            if(q.length<3){
-              if(preview){preview.classList.add("hidden");preview.innerHTML="";}
-              return;
-            }
-            exactTimer=setTimeout(function(){
-              fetch("/api/roblox-user?username="+encodeURIComponent(q),{cache:"no-store"})
-                .then(function(r){return r.json();})
-                .then(function(d){
-                  if(requestId!==latestExactRequest || norm(name.value).toLowerCase()!==q.toLowerCase())return;
-                  if(!d.success){fileCtl.failed(d.message);return;}
-                  id.value=d.id || "";
-                  fileCtl.resolved(d);
-                  if(preview){
-                    preview.innerHTML="";
-                    const row=document.createElement("div");
-                    row.className="pulse-row";
-                    const img=document.createElement("img");
-                    img.src=d.avatarUrl || "";
-                    img.className="w-9 h-9 rounded-full";
-                    const wrap=document.createElement("div");
-                    wrap.className="min-w-0";
-                    const title=document.createElement("div");
-                    title.className="text-xs font-bold";
-                    title.textContent=d.displayName || d.username;
-                    const sub=document.createElement("div");
-                    sub.className="text-[10px] text-slate-400";
-                    sub.textContent="@"+(d.username||q)+" · ID "+(d.id||"");
-                    const old=document.createElement("div");
-                    old.className="text-[10px] text-amber-500 mt-1";
-                    if((d.previous_total||0)>0)old.textContent="⚠️ "+d.previous_total+" frühere Vorgänge";
-                    wrap.appendChild(title);
-                    wrap.appendChild(sub);
-                    if(old.textContent)wrap.appendChild(old);
-                    row.appendChild(img);
-                    row.appendChild(wrap);
-                    preview.appendChild(row);
-                    preview.classList.remove("hidden");
-                  }
-                })
-                .catch(function(){
-                  if(requestId===latestExactRequest)fileCtl.failed("Roblox ist gerade nicht erreichbar – bitte kurz warten und erneut versuchen.");
-                });
-            },300);
-          }
-          name.addEventListener("input",function(){
-            const q=norm(name.value);
-            if(name.value!==q)name.value=q;
-            searchUsers(q);
-            fileCtl.typing(q);
-            loadExact(q);
-          });
-          name.addEventListener("blur",function(){setTimeout(hideSuggestions,180);});
-          })();
-        });
-        </script>''';
-
-        return pro.render_pro_page(ws,"Melonly",c,"melonly",body,head)
+        return pro.render_pro_page(ws,"Melonly",c,"melonly",body,MELOONLY_SEARCH_HEAD)
 
     async def add_shift_note_dashboard(
         request: Request,
@@ -437,14 +248,17 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
         request: Request,
         target_user_id: int = pro.Form(...),
         reason: str = pro.Form("Manuell durch Führungskraft beendet"),
+        return_to: str = pro.Form(""),
+        expected_shift: str = pro.Form(""),
         user_session: str = pro.Cookie(None),
     ):
         c=cctx(request,user_session)
+        back_url = "/me" if return_to == "/me" else "/team-status"
         if not (c.perms.get("can_promote") or c.perms.get("is_admin")):
             raise pro.HTTPException(403,"Nur die Führungsebene darf fremde Schichten beenden.")
         target=c.guild.get_member(int(target_user_id))
         if not target or target.bot:
-            return ws.back("/team-status","Teammitglied wurde nicht gefunden.",False)
+            return ws.back(back_url,"Teammitglied wurde nicht gefunden.",False)
         # AC-02: same rank rule as confirm_auto_closed_shift_duration – only shifts of lower-ranked members (admins excepted).
         role_ids = c.config.get("team_role_ids", [])
         if not c.perms.get("is_admin") and ws.team_rank(c.member, role_ids) <= ws.team_rank(target, role_ids):
@@ -453,7 +267,9 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
         active=shifts_db.setdefault("active_shifts",{})
         shift=active.get(str(target.id))
         if not shift:
-            return ws.back("/team-status",f"{target.display_name} hat keine laufende Schicht.",False)
+            return ws.back(back_url,f"{target.display_name} hat keine laufende Schicht.",False)
+        if expected_shift and expected_shift != ws.shift_event_id(target.id, shift.get("started_at_iso")):
+            return ws.back(back_url, "Diese Schicht hat sich geändert. Bitte versuche es erneut.", False)
         now=ws.now_de()
         duration=ws.shift_elapsed(shift)
         reason=(reason or "Manuell durch Führungskraft beendet").strip()[:300]
@@ -483,7 +299,7 @@ def register(ALL_MELONLY_TYPES, card, cctx, e, melonly_entry_html, melonly_playe
                      f"{target.display_name} ({target.id}) · {ws.fmt_duration(duration)} · Grund: {reason}")
         await ws.send_dm_notification(target,
             f"⏹ Deine Schicht wurde von {actor} beendet.\n**Dauer:** {ws.fmt_duration(duration)}\n**Grund:** {reason}")
-        return ws.back("/team-status",f"Schicht von {target.display_name} wurde beendet ({ws.fmt_duration(duration)}).")
+        return ws.back(back_url,f"Schicht von {target.display_name} wurde beendet ({ws.fmt_duration(duration)}).")
 
     # ---------------- Dashboard ----------------
 
