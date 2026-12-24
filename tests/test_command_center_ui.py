@@ -53,7 +53,7 @@ class CommandCenterInteractionTests(unittest.TestCase):
         self.assertIn('function pointerOver(event)', js)
         self.assertIn('document.addEventListener("pointerover",pointerOver,true)', js)
 
-    def test_command_palette_lists_visible_pages_and_hides_restricted_actions(self):
+    def test_command_palette_lists_primary_pages_and_hides_extended_features(self):
         viewer = pulse_pro.build_command_modal(ws, {"can_view_team_status": True})
         for path in (
             "/me", "/dashboard", "/pulse-inbox", "/team", "/team-status",
@@ -62,9 +62,9 @@ class CommandCenterInteractionTests(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertIn(f'href="{path}"', viewer)
-        self.assertIn('href="/ultimate"', viewer)
-        self.assertIn('href="/ultimate/polls"', viewer)
-        self.assertIn('href="/suite/search"', viewer)
+        self.assertNotIn('href="/ultimate"', viewer)
+        self.assertNotIn('href="/ultimate/polls"', viewer)
+        self.assertNotIn('href="/suite/search"', viewer)
         self.assertNotIn('href="/ultimate/cases"', viewer)
         self.assertNotIn('href="/suite/audit"', viewer)
         self.assertNotIn('href="/admin/security"', viewer)
@@ -73,7 +73,7 @@ class CommandCenterInteractionTests(unittest.TestCase):
         self.assertIn('pulseCmdEmpty', viewer)
         self.assertIn("ArrowDown", viewer)
 
-    def test_command_palette_includes_leadership_and_permission_gated_pages(self):
+    def test_command_palette_includes_permission_gated_primary_pages(self):
         manager = pulse_pro.build_command_modal(
             ws,
             {
@@ -86,12 +86,15 @@ class CommandCenterInteractionTests(unittest.TestCase):
         )
         for path in (
             "/activity-check", "/warns", "/factions", "/stats",
-            "/ultimate/cases", "/ultimate/departments", "/suite/audit",
-            "/suite/search", "/admin",
+            "/admin",
         ):
             with self.subTest(path=path):
                 self.assertIn(f'href="{path}"', manager)
-        # The legacy workflow links intentionally hidden from the primary sidebar stay hidden here too.
+        # Advanced dashboard links stay hidden from the command palette.
+        self.assertNotIn('href="/ultimate/cases"', manager)
+        self.assertNotIn('href="/ultimate/departments"', manager)
+        self.assertNotIn('href="/suite/audit"', manager)
+        self.assertNotIn('href="/suite/search"', manager)
         self.assertNotIn('href="/ultimate/handovers"', manager)
         self.assertNotIn('href="/ultimate/approvals"', manager)
         self.assertNotIn('href="/ultimate/tasks"', manager)
