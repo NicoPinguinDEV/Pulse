@@ -63,8 +63,9 @@ class DashboardRedesignTests(unittest.TestCase):
         self.assertIn("min-width: 768px", SHELL_SOURCE)
 
     def test_removed_workflow_shortcuts_stay_out_of_sidebar(self):
-        self.assertIn('hidden_keys = {"handover", "approvals", "tasks2"} if prefix == "u" else {"tasks"}', self.sidebar)
-        self.assertIn("item for item in visible_nav(items, leader) if item[0] not in hidden_keys", self.sidebar)
+        for path in ("/tasks", "/approvals", "/handover"):
+            with self.subTest(path=path):
+                self.assertNotIn(path, self.sidebar)
 
     def test_sensitive_navigation_gates_are_preserved(self):
         self.assertIn('perms.get("can_manage_checkins") or perms.get("is_admin")', self.sidebar)
