@@ -790,6 +790,25 @@ class TeamMemberPermissionE2ETests(_PreviewE2EBase):
         self.assertFalse(dialog.is_visible())
         self.assertEqual(errors, [])
 
+    def test_selected_accent_is_visible_on_desktop_with_automatic_theme(self):
+        page, errors = self._page(viewport={"width": 1440, "height": 900}, color_scheme="light")
+        self.assertEqual(page.goto(self._url("/me")).status, 200)
+        page.get_by_role("button", name="Persönliche Einstellungen").click()
+        dialog = page.get_by_role("dialog", name="Persönliche Einstellungen")
+        dialog.get_by_label("Helligkeit").select_option("system")
+        page.wait_for_function("!document.documentElement.classList.contains('dark')")
+        page.emulate_media(color_scheme="dark")
+        page.wait_for_function("document.documentElement.classList.contains('dark')")
+        dialog.get_by_label("Akzentfarbe").select_option("forest")
+        dialog.get_by_label("Seitenbreite").select_option("focused")
+        dialog.get_by_label("Kartenstil").select_option("flat")
+        dialog.get_by_role("button", name="Einstellungen schließen").click()
+        self.assertEqual(page.locator(".pulse-brand-mark").evaluate("(el) => getComputedStyle(el).backgroundColor"),
+                         "rgb(25, 81, 55)")
+        self.assertLessEqual(page.locator("#main-content > .pulse-shell").first.evaluate("(el) => el.offsetWidth"), 1056)
+        self.assertEqual(page.locator(".pulse-card").first.evaluate("(el) => getComputedStyle(el).borderRadius"), "6.4px")
+        self.assertEqual(errors, [])
+
     def test_admin_pages_are_forbidden(self):
         page, _ = self._page()
         self.assertEqual(page.goto(self._url("/me")).status, 200)
