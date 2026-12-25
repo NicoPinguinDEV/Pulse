@@ -1276,8 +1276,7 @@ def main() -> None:
     voice_audio_fn = next(node for node in ast.walk(voice_audio_tree) if isinstance(node, ast.AsyncFunctionDef) and node.name == "_start_waiting_audio")
     voice_audio_source = ast.get_source_segment(read("cogs/voice_support.py"), voice_audio_fn) or ""
     assert 'self._configured_audio_path(cfg, "custom_opening_audio_path")' in voice_audio_source
-    assert 'self._configured_audio_path(cfg, "waiting_music_path")' in voice_audio_source
-    assert 'if cfg.get("waiting_music_enabled") else None' in voice_audio_source
+    assert "audio_path = waiting_music_path(cfg)" in voice_audio_source
     assert "opening_audio_played" in voice_audio_source
     assert "mark_opening_audio = True" in voice_audio_source
     assert "after=after_playback" in voice_audio_source
