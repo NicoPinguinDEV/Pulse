@@ -44,7 +44,8 @@
     }
 
     function updateEffects() {
-        const enabled = effectsEnabled && !reducedMotion.matches;
+        const preference = root.dataset.appearanceEffects;
+        const enabled = (preference ? preference === "on" : effectsEnabled) && !reducedMotion.matches;
         button.disabled = reducedMotion.matches;
         if (button.disabled) button.title = "Dein Gerät hat reduzierte Bewegung aktiviert.";
         else button.removeAttribute("title");
@@ -95,10 +96,15 @@
     }
 
     button.addEventListener("click", () => {
+        if (root.dataset.appearanceEffects) {
+            document.dispatchEvent(new Event("pulse:toggle-seasonal-effects"));
+            return;
+        }
         effectsEnabled = !effectsEnabled;
         try { localStorage.setItem(storageKey, effectsEnabled ? "on" : "off"); } catch (_) {}
         updateEffects();
     });
+    document.addEventListener("pulse:appearance-change", updateEffects);
     window.addEventListener("storage", event => {
         if (event.key !== storageKey) return;
         effectsEnabled = event.newValue !== "off";

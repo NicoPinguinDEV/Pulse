@@ -117,7 +117,7 @@ def render_sidebar(guild_name, current_page="dashboard", current_user=None, perm
             <nav>{''.join(nav)}</nav>
           </div>
           <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-            <div class="flex items-center gap-2.5"><img src="{avatar_url}" class="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700" alt=""><div class="min-w-0 flex-1"><div class="text-xs font-bold truncate">{user_name}</div><div class="text-[9px] text-slate-400">Angemeldet</div></div><button onclick="pulseToggleTheme()" title="Theme wechseln" class="pulse-icon-btn">◐</button></div>
+            <div class="flex items-center gap-2.5"><img src="{avatar_url}" class="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700" alt=""><div class="min-w-0 flex-1"><div class="text-xs font-bold truncate">{user_name}</div><div class="text-[9px] text-slate-400">Angemeldet</div></div><button type="button" data-appearance-open aria-haspopup="dialog" aria-label="Persönliche Einstellungen" title="Persönliche Einstellungen" class="pulse-icon-btn">⚙</button></div>
             <a href="/logout" class="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800/70 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-slate-600 dark:text-slate-300">↤ Abmelden</a>
           </div>
         </aside>
