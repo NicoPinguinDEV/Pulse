@@ -33,6 +33,25 @@ def select_priority_channel(guild):
     return None
 
 
+class WaitingMusicSource(discord.FFmpegOpusAudio):
+    """Encode directly into Discord's 20 ms Opus packets in the FFmpeg process."""
+
+    def __init__(self, path: Path):
+        super().__init__(
+            str(path),
+            before_options="-stream_loop -1",
+            options="-map 0:a:0 -vn -frame_duration 20 -page_duration 20000",
+            bitrate=96,
+        )
+
+    def read(self) -> bytes:
+        packet = super().read()
+        # FFmpeg's Ogg stream starts with metadata packets, which aren't RTP audio.
+        while packet.startswith((b"OpusHead", b"OpusTags")):
+            packet = super().read()
+        return packet
+
+
 class AutoChannelMusic(commands.Cog):
     """Owns at most one auto-music voice client per guild and serializes every reconciliation."""
 
@@ -225,19 +244,22 @@ class AutoChannelMusic(commands.Cog):
                     return
                 voice_client.stop()
 
-            source = discord.FFmpegPCMAudio(
-                str(audio_path),
-                before_options="-stream_loop -1",
-                options="-vn",
-            )
+            source = WaitingMusicSource(audio_path)
             source.pulse_waiting_path = audio_path
 
             def after_playback(error):
                 if error:
                     print(f"⚠️ Auto-Musik: Wiedergabe in Server {guild_id} beendet ({type(error).__name__}).")
+                # The input loops indefinitely. A player that still owns
+                # this source and hits EOF needs recovery even without an error.
+                if getattr(voice_client, "source", None) is source:
                     self._schedule_recovery(guild_id)
 
-            voice_client.play(source, after=after_playback)
+            try:
+                voice_client.play(source, after=after_playback)
+            except Exception:
+                source.cleanup()
+                raise
             print(f"🎵 Auto-Musik gestartet · Server {guild_id} · Kanal {target.id}")
         except (discord.ClientException, discord.Forbidden, discord.HTTPException, OSError, RuntimeError) as exc:
             print(f"⚠️ Auto-Musik: Wiedergabe in Kanal {target.id} fehlgeschlagen ({type(exc).__name__}).")
