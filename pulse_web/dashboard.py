@@ -44,7 +44,7 @@ async def team_login_page(user_session: str = ws.Cookie(None)):
                 <span class="dark:hidden">🌙 Dark</span><span class="hidden dark:inline">☀️ Light</span>
             </button>
         </div>
-        <div class="{ws.CARD} pulse-login-card p-8 shadow-xl w-full max-w-md text-center">
+        <div class="{ws.CARD} pulse-login-card p-8 shadow-xl w-full max-w-md text-center" data-pulse-season-host>
             <div class="flex justify-center mb-4">
                 <div class="pulse-login-mark" aria-hidden="true">P</div>
             </div>

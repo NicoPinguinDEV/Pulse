@@ -1,0 +1,179 @@
+:root[data-pulse-season="winter"] {
+    --season-accent: #bae8f5;
+    --season-surface: #102837;
+    --season-gradient: linear-gradient(110deg, #102833, #193948 60%, #234655);
+    --season-glow: rgb(143 218 247 / 24%);
+}
+
+:root[data-pulse-season="new-year"] {
+    --season-accent: #ffdf97;
+    --season-surface: #191b35;
+    --season-gradient: linear-gradient(110deg, #15192e, #252645 60%, #453149);
+    --season-glow: rgb(255 199 102 / 28%);
+}
+
+[data-pulse-season] #pulseParticles {
+    visibility: hidden;
+}
+
+.pulse-season-banner {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .55rem 1rem;
+    margin: 0 0 1rem;
+    padding: .65rem .85rem;
+    border: 1px solid var(--season-glow);
+    border-radius: 1rem;
+    background: var(--season-gradient);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
+}
+
+#inhalt > .pulse-season-banner {
+    max-width: 72rem;
+    margin: 1rem auto;
+    width: calc(100% - 2rem);
+}
+
+#inhalt > .pulse-season-banner + .hero {
+    margin-top: 0;
+}
+
+.pulse-season-banner::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    content: "";
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 41% 32%, var(--season-accent) 0 1px, transparent 2px),
+        radial-gradient(circle at 52% 70%, var(--season-accent) 0 1px, transparent 2px),
+        radial-gradient(circle at 73% 26%, var(--season-accent) 0 1px, transparent 2px),
+        radial-gradient(circle at 85% 52%, var(--season-accent) 0 1px, transparent 2px),
+        radial-gradient(ellipse at 87% 110%, var(--season-glow), transparent 62%);
+    opacity: .7;
+}
+
+[data-pulse-season="new-year"] .pulse-season-banner::before {
+    background-image:
+        radial-gradient(circle at 57% 96%, transparent 17px, var(--season-glow) 18px 19px, transparent 20px 29px, var(--season-glow) 30px 31px, transparent 32px),
+        radial-gradient(circle at 74% 14%, var(--season-accent) 0 1px, transparent 2px),
+        radial-gradient(circle at 87% 48%, var(--season-accent) 0 1px, transparent 2px),
+        radial-gradient(ellipse at 58% 100%, var(--season-glow), transparent 60%);
+}
+
+.pulse-season-greeting {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    font-size: .9rem;
+    font-weight: 750;
+    line-height: 1.25;
+}
+
+.pulse-season-symbol {
+    color: var(--season-accent);
+    font-size: 1.35rem;
+    line-height: 1;
+}
+
+.pulse-season-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    min-height: 2rem;
+    border: 1px solid var(--season-glow);
+    border-radius: 2rem;
+    padding: .25rem .65rem;
+    background: var(--season-surface);
+    color: #fff;
+    font: inherit;
+    font-size: .75rem;
+    line-height: 1.15;
+    cursor: pointer;
+}
+
+.pulse-season-toggle::before {
+    content: "";
+    width: .55rem;
+    height: .55rem;
+    flex: none;
+    border: 1px solid var(--season-accent);
+    border-radius: 50%;
+}
+
+.pulse-season-toggle[aria-pressed="true"]::before {
+    background: var(--season-accent);
+    box-shadow: 0 0 .45rem var(--season-glow);
+}
+
+.pulse-season-toggle:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+.pulse-season-toggle:disabled {
+    cursor: default;
+    opacity: .75;
+}
+
+[data-pulse-season] .pulse-login-card,
+[data-pulse-season] .pulse-topbar {
+    border-top-color: var(--season-accent);
+}
+
+:root[data-pulse-season] .pulse-hero {
+    background: radial-gradient(ellipse at 100% 0%, var(--season-glow), transparent 55%),
+        var(--season-gradient) !important;
+    border-color: var(--season-glow) !important;
+}
+
+[data-pulse-season] .pulse-hero .pulse-kicker {
+    color: var(--season-accent);
+}
+
+.pulse-season-particles {
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.pulse-season-particles > span {
+    position: absolute;
+    top: -24px;
+    left: var(--x);
+    color: #e2f6ff;
+    font-size: var(--size);
+    line-height: 1;
+    text-shadow: 0 0 3px #294b68, 0 0 8px #4383a9;
+    opacity: .76;
+    animation: pulse-season-drift var(--duration) var(--delay) linear infinite;
+}
+
+[data-pulse-season="new-year"] .pulse-season-particles > span {
+    color: #ffd781;
+    text-shadow: 0 0 4px #654418, 0 0 9px #b2773c;
+}
+
+[data-pulse-season="new-year"] .pulse-season-particles > span:nth-child(3n) {
+    color: #dfc3ff;
+    text-shadow: 0 0 4px #503b73, 0 0 9px #7f5ea2;
+}
+
+@keyframes pulse-season-drift {
+    55% { transform: translate3d(var(--drift), 58vh, 0) rotate(100deg); }
+    100% { transform: translate3d(0, calc(100vh + 36px), 0) rotate(190deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pulse-season-particles { display: none; }
+}
