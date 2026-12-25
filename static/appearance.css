@@ -26,8 +26,9 @@
 .pulse-appearance-body p { color: var(--muted, #52525b); font-size: .83rem; }
 .pulse-appearance-body p:empty { display: none; }
 .pulse-appearance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
-.pulse-appearance-grid label, .pulse-appearance-effects { font-size: .85rem; font-weight: 650; }
-.pulse-appearance-grid select { display: block; width: 100%; margin-top: .3rem; }
+.pulse-appearance-grid label, .pulse-appearance-effects, .pulse-appearance-preset { font-size: .85rem; font-weight: 650; }
+.pulse-appearance-grid select, .pulse-appearance-preset select { display: block; width: 100%; margin-top: .3rem; }
+.pulse-appearance-preset { display: block; padding-bottom: .85rem; border-bottom: 1px solid var(--border, #d4d4d8); }
 .pulse-appearance-effects { display: flex; align-items: center; gap: .65rem; min-height: 2rem; }
 .pulse-appearance-effects input { accent-color: var(--p2, #b94732); }
 .pulse-appearance-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
@@ -92,3 +93,65 @@
     [data-appearance-width="focused"] #main-content > * { max-width: 66rem; margin-inline: auto; }
     [data-appearance-width="wide"] #main-content .pulse-shell { max-width: none; }
 }
+
+[data-appearance-type="serif"] body { font-family: Georgia, Cambria, "Times New Roman", serif; }
+[data-appearance-type="serif"] :is(.pulse-title, .pulse-section-title, h1, h2) { letter-spacing: -.015em; }
+[data-appearance-type="mono"] body { font-family: Consolas, "Liberation Mono", monospace; }
+[data-appearance-header="static"] .pulse-topbar { position: relative; top: auto; }
+
+:root[data-appearance-backdrop="plain"] {
+    background: var(--bg);
+}
+[data-appearance-backdrop="plain"] #pulseParticles,
+[data-appearance-backdrop="grid"] #pulseParticles { display: none; }
+:root[data-appearance-backdrop="grid"] {
+    background-color: var(--bg);
+    background-image:
+        linear-gradient(to right, var(--border) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+    background-size: 30px 30px;
+    background-attachment: fixed;
+}
+:root[data-appearance-backdrop="glow"] {
+    background: radial-gradient(ellipse at 82% 5%, var(--glow) 0%, transparent 64%),
+        radial-gradient(ellipse at 14% 82%, var(--glow) 0%, transparent 50%), var(--bg);
+    background-attachment: fixed;
+}
+
+[data-appearance-surfaces="solid"] :is(#pulseSidebar, .pulse-topbar, .pulse-card, .pulse-stat, .pulse-row) {
+    background: var(--surface) !important;
+    border-color: var(--border) !important;
+    box-shadow: none !important;
+    backdrop-filter: none;
+}
+[data-appearance-surfaces="solid"] :is(.pulse-topbar, .pulse-card)::after { display: none; }
+[data-appearance-surfaces="solid"]:not([data-pulse-season]) .pulse-hero {
+    background: var(--surface) !important;
+    color: var(--text);
+    border-color: var(--border) !important;
+    box-shadow: none !important;
+}
+[data-appearance-surfaces="solid"]:not([data-pulse-season]) .pulse-hero :is(.pulse-kicker, .pulse-sub) {
+    color: var(--muted);
+}
+[data-appearance-surfaces="solid"]:not([data-pulse-season]) .pulse-hero::after { display: none; }
+[data-appearance-surfaces="glass"] :is(#pulseSidebar, .pulse-topbar, .pulse-card, .pulse-stat) {
+    background: color-mix(in srgb, var(--surface) 83%, var(--p) 5%, transparent) !important;
+    border-color: color-mix(in srgb, var(--border) 75%, var(--p) 25%) !important;
+    backdrop-filter: blur(12px);
+}
+
+[data-appearance-navigation="lined"] #pulseSidebar .pulse-nav-group {
+    border-bottom: 1px solid var(--border);
+    padding-block: .2rem;
+}
+[data-appearance-navigation="lined"] #pulseSidebar :is(nav a, .pulse-nav-group > summary) {
+    border-radius: .2rem !important;
+}
+[data-appearance-navigation="soft"] #pulseSidebar .pulse-nav-group {
+    background: var(--surface2);
+    border-radius: .8rem;
+    margin-bottom: .4rem;
+    padding: .2rem;
+}
+[data-appearance-navigation="soft"] #pulseSidebar .pulse-nav-group > summary { margin: 0; padding-block: .6rem; }
