@@ -809,6 +809,22 @@ class TeamMemberPermissionE2ETests(_PreviewE2EBase):
         self.assertEqual(page.locator(".pulse-card").first.evaluate("(el) => getComputedStyle(el).borderRadius"), "6.4px")
         self.assertEqual(errors, [])
 
+    def test_native_pointer_is_visible_in_the_appearance_dialog(self):
+        page, errors = self._page(viewport={"width": 1440, "height": 900})
+        self.assertEqual(page.goto(self._url("/me")).status, 200)
+        settings = page.get_by_role("button", name="Persönliche Einstellungen")
+        self.assertEqual(settings.evaluate("(el) => getComputedStyle(el).cursor"), "none")
+        settings.click()
+        dialog = page.get_by_role("dialog", name="Persönliche Einstellungen")
+        choice = dialog.get_by_label("Akzentfarbe")
+        choice.hover()
+        self.assertNotEqual(choice.evaluate("(el) => getComputedStyle(el).cursor"), "none")
+        self.assertEqual(page.locator("#pulseCustomCursor").evaluate("(el) => getComputedStyle(el).visibility"), "hidden")
+        page.keyboard.press("Escape")
+        self.assertFalse(dialog.is_visible())
+        self.assertEqual(settings.evaluate("(el) => getComputedStyle(el).cursor"), "none")
+        self.assertEqual(errors, [])
+
     def test_admin_pages_are_forbidden(self):
         page, _ = self._page()
         self.assertEqual(page.goto(self._url("/me")).status, 200)
