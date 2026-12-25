@@ -112,7 +112,7 @@ class AutoMusicTests(unittest.TestCase):
         self.path_patch = patch.object(self.cog, "_music_path", return_value=self.path)
         self.path_patch.start()
         self.addCleanup(self.path_patch.stop)
-        self.source_patch = patch.object(music.discord, "FFmpegPCMAudio", side_effect=lambda *args, **kwargs: SimpleNamespace())
+        self.source_patch = patch.object(music, "WaitingMusicSource", side_effect=lambda *args, **kwargs: SimpleNamespace())
         self.source_patch.start()
         self.addCleanup(self.source_patch.stop)
 
@@ -130,6 +130,38 @@ class AutoMusicTests(unittest.TestCase):
             self.assertEqual(client.play_calls, 2)
             self.assertEqual(client.source.pulse_waiting_path, seasonal_path)
             self.assertEqual(self.primary.connect_calls, 1)
+
+        asyncio.run(run())
+
+    def test_waiting_music_uses_an_opus_source_for_both_channels(self):
+        async def run():
+            self.secondary.members = [FakeMember()]
+            self.primary.members = [FakeMember()]
+            opus_source = SimpleNamespace(is_opus=lambda: True)
+            with patch.object(music, "WaitingMusicSource", return_value=opus_source) as factory:
+                await self.cog.reconcile(self.guild)
+                self.assertIs(self.primary.client.source, opus_source)
+                self.primary.members = []
+                await self.cog.reconcile(self.guild)
+                self.assertIs(self.primary.client.channel, self.secondary)
+                self.assertIs(self.primary.client.source, opus_source)
+            factory.assert_called_once()
+
+        asyncio.run(run())
+
+    def test_idle_player_recovers_when_its_looping_track_ends_without_an_error(self):
+        async def run():
+            self.primary.members = [FakeMember()]
+            with patch.object(self.cog, "_schedule_recovery") as schedule:
+                await self.cog.reconcile(self.guild)
+                client = self.primary.client
+                client.playing = False
+                client.after(None)
+                schedule.assert_called_once_with(self.guild.id)
+                schedule.reset_mock()
+                client.source = None
+                client.after(None)
+                schedule.assert_not_called()
 
         asyncio.run(run())
 

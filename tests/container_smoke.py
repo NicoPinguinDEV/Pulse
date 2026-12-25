@@ -69,6 +69,27 @@ def main() -> int:
         assert commit.get("sha") == expected_sha and commit.get("source") == "build", commit
 
     if os.getenv("PULSE_SMOKE_EXPECT_READONLY_CODE") == "1":
+        import array
+
+        from discord.opus import Decoder
+
+        from cogs.auto_channel_music import WaitingMusicSource
+
+        for name in ("waiting_christmas.mp3", "waiting_new_year.mp3", "waiting_lounge.mp3"):
+            source = WaitingMusicSource(CODE / "assets" / name)
+            try:
+                assert source.is_opus(), name
+                decoder = Decoder()
+                peak = 0
+                for _ in range(75):
+                    packet = source.read()
+                    assert packet, name
+                    samples = array.array("h", decoder.decode(packet))
+                    assert len(samples) == 1920, name  # 20 ms of 48 kHz stereo
+                    peak = max(peak, max(map(abs, samples)))
+                assert peak > 400, name
+            finally:
+                source.cleanup()
         try:
             (CODE / "pulse_smoke_probe.txt").write_text("x", encoding="utf-8")
         except OSError:
