@@ -82,7 +82,7 @@ def _base_head_html(title: str):
         '@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;'
         'animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}'
         '</style>\n'
-        f"<title>{ws.esc(title)}</title>\n" + HEAD_SCRIPT
+        f"<title>{ws.esc(title)}</title>\n" + HEAD_SCRIPT + ws.pulse_public_site.SEASONAL_ASSETS
     )
 
 
@@ -206,6 +206,7 @@ def render_page(title: str, ctx, page: str, body: str, extra_head: str = "") -> 
         {ws.get_sidebar_html(ctx.guild_name, page, ctx.user, ctx.perms)}
         <main id="main-content" tabindex="-1" class="flex-1 min-w-0 p-4 pt-16 md:p-8 md:pt-8">
             {toast}
+            <div class="pulse-shell" data-pulse-season-host></div>
             {body}
         </main>
     </body>

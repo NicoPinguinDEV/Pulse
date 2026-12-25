@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -111,6 +112,20 @@ class PublicBrowserTests(unittest.TestCase):
         self.assertEqual(page.context.cookies(), [])
         self.assertEqual(page.evaluate("localStorage.length + sessionStorage.length"), 0)
         self.assertEqual(page.locator(".consent").count(), 0)
+
+    def test_snow_toggle_works_under_the_public_content_security_policy(self):
+        page = self.open(375, 812)
+        page.clock.set_fixed_time(datetime(2026, 12, 25, 12, tzinfo=timezone.utc))
+        page.goto(self.base + "/", wait_until="load")
+        snow = page.get_by_role("button", name="Schneeflocken", exact=True)
+        self.assertEqual(snow.get_attribute("aria-pressed"), "true")
+        flake = page.locator(".pulse-season-particles span").first
+        self.assertGreater(float(flake.evaluate("el => getComputedStyle(el).animationDuration.slice(0, -1)")), 0)
+        snow.click()
+        page.goto(self.base + "/regelwerk", wait_until="load")
+        self.assertEqual(snow.get_attribute("aria-pressed"), "false")
+        self.assertEqual(page.locator(".pulse-season-particles").count(), 0)
+        self.assertEqual(page.problems, [])
 
     def test_phone_menu_works_with_the_keyboard(self):
         page = self.open(375, 812)
