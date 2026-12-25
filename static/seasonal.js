@@ -62,11 +62,11 @@
         for (let index = 0; index < count; index += 1) {
             const piece = document.createElement("span");
             piece.textContent = (snow ? flakes : confetti)[index % 4];
-            piece.style.setProperty("--x", `${(index + Math.random()) * 100 / count}%`);
+            piece.style.setProperty("--x", `${((index + Math.random()) * 100 / count).toFixed(1)}%`);
             piece.style.setProperty("--size", `${(8 + Math.random() * 12).toFixed(1)}px`);
             const duration = 14 + Math.random() * 13;
-            piece.style.setProperty("--duration", `${duration}s`);
-            piece.style.setProperty("--delay", `${-Math.random() * duration}s`);
+            piece.style.setProperty("--duration", `${duration.toFixed(1)}s`);
+            piece.style.setProperty("--delay", `${(-Math.random() * duration).toFixed(1)}s`);
             piece.style.setProperty("--drift", `${Math.round((Math.random() - 0.5) * 112)}px`);
             pieces.append(piece);
         }
