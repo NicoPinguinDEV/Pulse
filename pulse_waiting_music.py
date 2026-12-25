@@ -1,7 +1,7 @@
 """Shared audio selection for the support queue and automatic waiting-room music."""
-from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
+
+import discord
 
 import pulse_paths
 
@@ -14,27 +14,28 @@ def _playable(candidate: Path) -> Path | None:
         return None
 
 
-def configured_audio_path(cfg: dict, key: str) -> Path | None:
-    raw = str(cfg.get(key) or "").strip()
-    if not raw:
-        return None
-    return _playable(pulse_paths.DATA_DIR / raw)
-
-
-def waiting_music_path(cfg: dict, *, now: datetime | None = None) -> Path | None:
+def waiting_music_path(cfg: dict) -> Path | None:
     if not cfg.get("waiting_music_enabled"):
         return None
+    raw = str(cfg.get("waiting_music_path") or "").strip()
+    custom = _playable(pulse_paths.DATA_DIR / raw) if raw else None
+    return custom or _playable(pulse_paths.CODE_DIR / "assets" / "waiting_lounge.mp3")
 
-    berlin = ZoneInfo("Europe/Berlin")
-    local = now.astimezone(berlin) if now is not None else datetime.now(berlin)
-    date = (local.month, local.day)
-    assets = pulse_paths.CODE_DIR / "assets"
-    seasonal = None
-    if (12, 24) <= date <= (12, 30):
-        seasonal = _playable(assets / "waiting_christmas.mp3")
-    elif date in {(12, 31), (1, 1), (1, 2)}:
-        seasonal = _playable(assets / "waiting_new_year.mp3")
-    return (
-        seasonal or configured_audio_path(cfg, "waiting_music_path")
-        or _playable(assets / "waiting_lounge.mp3")
-    )
+
+class WaitingMusicSource(discord.FFmpegOpusAudio):
+    """Encode directly into Discord's 20 ms Opus packets in the FFmpeg process."""
+
+    def __init__(self, path: Path, *, loop: bool = True):
+        super().__init__(
+            str(path),
+            before_options="-stream_loop -1" if loop else None,
+            options="-map 0:a:0 -vn -frame_duration 20 -page_duration 20000",
+            bitrate=96,
+        )
+
+    def read(self) -> bytes:
+        packet = super().read()
+        # FFmpeg's Ogg stream starts with metadata packets, which aren't RTP audio.
+        while packet.startswith((b"OpusHead", b"OpusTags")):
+            packet = super().read()
+        return packet

@@ -90,30 +90,11 @@ def register(cctx, e, ws):
                 {select_field("checkin_channel_id","Check-in-/Bereitschafts-Kanal",text_channels,cfg.get("checkin_channel_id"),"Textkanal auswählen")}
                 <label class="block text-xs font-bold">Bereitschafts-Rolle<select name="duty_role_id" class="pulse-input mt-2">{"".join(duty_role_options)}</select><span class="pulse-section-sub mt-1">Nur Teammitglieder mit laufender Dashboard-Schicht erhalten diese Rolle.</span></label>
               </div></section>
-              <section class="pulse-card"><div class="pulse-card-h"><div><div class="pulse-section-title">⭐ Bewertungen & Wartemusik</div><div class="pulse-section-sub">Nach dem Support kann der Nutzer bewerten. Für die Wiedergabe benötigt Pulse FFmpeg.</div></div></div><div class="pulse-card-b grid md:grid-cols-2 gap-4">
+              <section id="waiting-music" class="pulse-card"><div class="pulse-card-h"><div><div class="pulse-section-title">⭐ Bewertungen & Wartemusik</div></div></div><div class="pulse-card-b grid md:grid-cols-2 gap-4">
                 <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="ratings_enabled" value="1" {"checked" if cfg.get("ratings_enabled", True) else ""}>Support-Bewertungen aktivieren</label>
                 <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="waiting_music_enabled" value="1" {"checked" if cfg.get("waiting_music_enabled") else ""}>Wartemusik aktivieren</label>
-                <label class="block text-xs font-bold md:col-span-2">Eigene Wartemusik (optional)<input type="file" name="waiting_music_file" accept=".mp3,.ogg,.wav,audio/mpeg,audio/ogg,audio/wav" class="pulse-input mt-2"><span class="pulse-section-sub mt-1">Außerhalb der Feiertage: {e(pro.os.path.basename(str(cfg.get('waiting_music_path') or 'Pulse-Lounge')))}</span></label>
-                <p class="pulse-section-sub md:col-span-2">Bei aktivierter Wartemusik spielt Pulse vom 24. bis 30. Dezember Weihnachtsmusik und vom 31. Dezember bis einschließlich 2. Januar Silvestermusik. Maßgeblich ist die Berliner Uhrzeit.</p>
-                <div class="pulse-card md:col-span-2">
-                  <div class="pulse-card-h"><div><div class="pulse-section-title">🔊 Eigene Support-Audios</div><div class="pulse-section-sub">Die beiden Audios werden separat gespeichert und über diesen Bildschirm geändert. Erlaubt: MP3, WAV, OGG, FLAC oder M4A · maximal 10 MB je Datei.</div></div></div>
-                  <div class="pulse-card-b grid md:grid-cols-2 gap-4">
-                    <div class="space-y-3">
-                      <div class="text-xs font-bold">🟢 Eröffnungsansage während der Supportzeiten</div>
-                      <div class="pulse-section-sub">Diese Eröffnungsansage wird pro Supportfall genau einmal abgespielt. Anschließend läuft die aktivierte Wartemusik automatisch in Schleife, bis der Supporter übernimmt oder der Bürger den Warteraum verlässt.</div>
-                      <div class="pulse-section-sub">Aktuell: <strong>{e(pro.os.path.basename(str(cfg.get('custom_opening_audio_path') or 'Keine eigene Audio')))}</strong></div>
-                      <label class="block text-xs font-bold">Eigene Audio hochladen<input type="file" name="custom_opening_audio_file" accept=".mp3,.wav,.ogg,.flac,.m4a,audio/*" class="pulse-input mt-2"></label>
-                      <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="remove_custom_opening_audio" value="1"> Eigene Audio entfernen und auf Standard zurücksetzen</label>
-                    </div>
-                    <div class="space-y-3">
-                      <div class="text-xs font-bold">🌙 Außerhalb der Supportzeiten</div>
-                      <div class="pulse-section-sub">Wird einmal im gemeinsamen Warteraum abgespielt. Ohne eigene Datei bleibt die integrierte deutsche Standardansage aktiv.</div>
-                      <div class="pulse-section-sub">Aktuell: <strong>{e(pro.os.path.basename(str(cfg.get('custom_after_hours_audio_path') or 'Deutsche Standardansage')))}</strong></div>
-                      <label class="block text-xs font-bold">Eigene Ansage hochladen<input type="file" name="custom_after_hours_audio_file" accept=".mp3,.wav,.ogg,.flac,.m4a,audio/*" class="pulse-input mt-2"></label>
-                      <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="remove_custom_after_hours_audio" value="1"> Eigene Ansage entfernen und Standardansage verwenden</label>
-                    </div>
-                  </div>
-                </div>
+                <label class="block text-xs font-bold md:col-span-2">Wartemusik-Datei<input type="file" name="waiting_music_file" accept=".mp3,.ogg,.wav,.flac,.m4a" class="pulse-input mt-2"><span class="pulse-section-sub mt-1">Aktuelle Auswahl: {e(cfg.get("waiting_music_filename") or pro.os.path.basename(str(cfg.get("waiting_music_path") or "Pulse-Lounge")))}</span></label>
+                <p class="pulse-section-sub md:col-span-2">Diese Datei läuft in allen Warteräumen in Schleife, auch außerhalb der Supportzeiten und an Feiertagen. Erlaubt sind MP3, WAV, OGG, FLAC und M4A bis 10 MB.</p>
                 <div class="pulse-alert md:col-span-2"><strong>Wichtig zu Discord-Rechten</strong><div class="text-slate-400 mt-1">Pulse benötigt Kanäle verwalten, Kanäle ansehen, Mitglieder verschieben, Nachrichten senden, Embeds, private Threads verwalten und für Wartemusik Verbinden/Sprechen. Die Bot-Rolle muss hoch genug sein, um Support-Rollen zu verwalten.</div></div>
               </div></section>
               <button class="pulse-btn primary w-full">⚙ Support-System speichern</button>
@@ -192,8 +173,6 @@ def register(cctx, e, ws):
             if not pro.re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", start) or not pro.re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", end):
                 return ws.back("/voice-support", "Öffnungszeiten müssen im Format HH:MM angegeben werden.", False)
             hours[day] = {"enabled": form.get(f"hours_{day}_enabled") == "1", "start": start, "end": end}
-        previous = pro.db.get_setting("voice_support_config", {})
-        previous = previous if isinstance(previous, dict) else {}
         def valid_audio_signature(extension, data):
             if extension == ".mp3":
                 return data.startswith(b"ID3") or (len(data) >= 2 and data[0] == 0xFF and (data[1] & 0xE0) == 0xE0)
@@ -207,85 +186,35 @@ def register(cctx, e, ws):
                 return len(data) >= 12 and data[4:8] == b"ftyp"
             return False
 
-        music_path = str(previous.get("waiting_music_path") or "")
-        waiting_music_upload = form.get("waiting_music_file")
-        waiting_music_data = None
-        if waiting_music_upload and getattr(waiting_music_upload, "filename", ""):
-            music_extension = pro.os.path.splitext(pro.os.path.basename(str(waiting_music_upload.filename)))[1].lower()
-            if music_extension not in {".mp3", ".ogg", ".wav"}:
-                return ws.back("/voice-support", "Die Wartemusik muss MP3, OGG oder WAV sein.", False)
-            waiting_music_data = await waiting_music_upload.read(8 * 1024 * 1024 + 1)
-            if len(waiting_music_data) > 8 * 1024 * 1024:
-                return ws.back("/voice-support", "Die Wartemusik-Datei darf maximal 8 MB groß sein.", False)
-            if len(waiting_music_data) < 100 or not valid_audio_signature(music_extension, waiting_music_data):
-                return ws.back("/voice-support", "Die Wartemusik ist leer, beschädigt oder passt nicht zur Dateiendung.", False)
-            music_path = pro.os.path.join("assets", "support_wait" + music_extension)
-
-        # Validate both custom clips before writing either one so a bad second upload
-        # never leaves a half-updated audio configuration.
-        audio_specs = (
-            ("opening", "custom_opening_audio_path", "custom_opening_audio_file", "remove_custom_opening_audio"),
-            ("after_hours", "custom_after_hours_audio_path", "custom_after_hours_audio_file", "remove_custom_after_hours_audio"),
-        )
-        new_audio_paths = {}
-        prepared_audio = []
-        removed_audio_paths = []
-        audio_dir = ws.VOICE_SUPPORT_AUDIO_DIR.resolve()
-
-        def safe_remove_owned_audio(raw_path, audio_type):
-            raw = str(raw_path or "").strip()
-            if not raw:
-                return
+        upload = form.get("waiting_music_file")
+        music_data = None
+        if upload and getattr(upload, "filename", ""):
+            filename = str(upload.filename).replace("\\", "/").rsplit("/", 1)[-1]
+            extension = pro.Path(filename).suffix.lower()
+            if extension not in ws.VOICE_SUPPORT_AUDIO_EXTENSIONS:
+                return ws.back("/voice-support", "Erlaubt sind MP3, WAV, OGG, FLAC und M4A.", False)
             try:
-                candidate = pro.Path(raw)
-                if not candidate.is_absolute():
-                    candidate = ws.DATA_DIR / candidate
-                candidate = candidate.resolve()
-                expected_prefix = f"{c.guild.id}_support_{audio_type}_"
-                if candidate.parent == audio_dir and candidate.name.startswith(expected_prefix) and candidate.is_file():
-                    candidate.unlink()
-            except (OSError, RuntimeError):
-                pass
+                music_data = await upload.read(ws.MAX_VOICE_SUPPORT_AUDIO_BYTES + 1)
+            except OSError:
+                return ws.back("/voice-support", "Die Wartemusik-Datei konnte nicht gelesen werden.", False)
+            if len(music_data) > ws.MAX_VOICE_SUPPORT_AUDIO_BYTES:
+                return ws.back("/voice-support", "Die Wartemusik-Datei darf maximal 10 MB groß sein.", False)
+            if len(music_data) < 100 or not valid_audio_signature(extension, music_data):
+                return ws.back("/voice-support", "Die Wartemusik ist leer, beschädigt oder passt nicht zur Dateiendung.", False)
 
-        for audio_type, config_key, upload_key, remove_key in audio_specs:
-            old_path = str(previous.get(config_key) or "").strip()
-            upload = form.get(upload_key)
-            if upload and getattr(upload, "filename", ""):
-                extension = pro.os.path.splitext(pro.os.path.basename(str(upload.filename)))[1].lower()
-                if extension not in ws.VOICE_SUPPORT_AUDIO_EXTENSIONS:
-                    return ws.back("/voice-support", "Audioformat nicht unterstützt. Erlaubt sind MP3, WAV, OGG, FLAC und M4A.", False)
-                data = await upload.read(ws.MAX_VOICE_SUPPORT_AUDIO_BYTES + 1)
-                if len(data) > ws.MAX_VOICE_SUPPORT_AUDIO_BYTES:
-                    return ws.back("/voice-support", "Eine Support-Audio darf maximal 10 MB groß sein.", False)
-                if len(data) < 100 or not valid_audio_signature(extension, data):
-                    return ws.back("/voice-support", "Eine Audio-Datei ist leer, beschädigt oder passt nicht zu ihrer Dateiendung.", False)
-                prepared_audio.append((audio_type, config_key, old_path, extension, data))
-                new_audio_paths[config_key] = ""
-            elif form.get(remove_key) == "1":
-                new_audio_paths[config_key] = ""
-                if old_path:
-                    removed_audio_paths.append((old_path, audio_type))
-            else:
-                new_audio_paths[config_key] = old_path
-
-        written_audio_paths = []
+        previous = pro.db.get_setting("voice_support_config", {})
+        previous = previous if isinstance(previous, dict) else {}
+        new_music = None
+        temporary = None
         try:
-            if waiting_music_data is not None:
-                asset_dir = pro.Path(ws.DATA_DIR) / "assets"  # Phase 13: uploaded waiting music = runtime data
-                asset_dir.mkdir(parents=True, exist_ok=True)
-                (pro.Path(ws.DATA_DIR) / music_path).write_bytes(waiting_music_data)
-
-            audio_dir.mkdir(parents=True, exist_ok=True)
-            for audio_type, config_key, old_path, extension, data in prepared_audio:
-                target = audio_dir / f"{c.guild.id}_support_{audio_type}_{pro.uuid.uuid4().hex[:8]}{extension}"
-                temporary = target.with_name(target.name + ".uploading")
-                temporary.write_bytes(data)
+            if music_data is not None:
+                audio_dir = ws.VOICE_SUPPORT_AUDIO_DIR
+                audio_dir.mkdir(parents=True, exist_ok=True)
+                target = audio_dir / f"{c.guild.id}_waiting_{pro.uuid.uuid4().hex}{extension}"
+                temporary = target.with_suffix(".uploading")
+                temporary.write_bytes(music_data)
                 pro.os.replace(temporary, target)
-                relative_path = target.resolve().relative_to(pro.Path(ws.DATA_DIR).resolve()).as_posix()
-                new_audio_paths[config_key] = relative_path
-                written_audio_paths.append((relative_path, audio_type))
-                if old_path:
-                    removed_audio_paths.append((old_path, audio_type))
+                new_music = target
 
             config = {
                 **previous,
@@ -300,24 +229,30 @@ def register(cctx, e, ws):
                 "duty_role_id": duty_role.id if duty_role else 0, "duty_message_enabled": duty_message_enabled,
                 "ratings_enabled": form.get("ratings_enabled") == "1",
                 "waiting_music_enabled": form.get("waiting_music_enabled") == "1",
-                "waiting_music_path": music_path,
             }
             for obsolete_key in ("channel_prefix", "category_id", "use_existing_channels"):
                 config.pop(obsolete_key, None)
-            for config_key, stored_path in new_audio_paths.items():
-                if stored_path:
-                    config[config_key] = stored_path
-                else:
-                    config.pop(config_key, None)
+            if new_music is not None:
+                config["waiting_music_path"] = new_music.relative_to(ws.DATA_DIR).as_posix()
+                config["waiting_music_filename"] = filename[:180]
             pro.db.set_setting("voice_support_config", config)
         except Exception as exc:
-            for new_path, audio_type in written_audio_paths:
-                safe_remove_owned_audio(new_path, audio_type)
+            for path in (temporary, new_music):
+                if path is not None:
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
             print(f"⚠️ Voice-Support Konfiguration konnte nicht gespeichert werden: {type(exc).__name__}: {exc}")
             return ws.back("/voice-support", "Die Konfiguration oder Audiodatei konnte nicht gespeichert werden. Bitte erneut versuchen.", False)
 
-        for old_path, audio_type in removed_audio_paths:
-            safe_remove_owned_audio(old_path, audio_type)
+        if new_music is not None and previous.get("waiting_music_path"):
+            try:
+                old_music = (ws.DATA_DIR / str(previous["waiting_music_path"])).resolve()
+                if old_music.parent == ws.VOICE_SUPPORT_AUDIO_DIR.resolve() and old_music.name.startswith(f"{c.guild.id}_waiting_"):
+                    old_music.unlink(missing_ok=True)
+            except (OSError, RuntimeError):
+                pass
         ws.log_audit(c.user.get("global_name") or c.user.get("username"), c.user["id"], "Voice-Support Konfiguration gespeichert", f"Aktiv={enabled}; Bereitschaft={duty_mode}; Warteraum={waiting.id if isinstance(waiting, pro.discord.VoiceChannel) else 0}")
         bot = getattr(request.app.state, "bot", None)
         cog = bot.get_cog("VoiceSupport") if bot else None
