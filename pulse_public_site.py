@@ -32,7 +32,10 @@ import pulse_public_legal as legal
 from pulse_team_roles import TEAM_ROLE_GROUPS, discord_role_sort_key, team_role_group
 
 ROOT = Path(__file__).resolve().parent
-STATIC_FILES = {"public.css": "text/css", "public.js": "text/javascript"}
+STATIC_FILES = {
+    "public.css": "text/css", "public.js": "text/javascript",
+    "seasonal.css": "text/css", "seasonal.js": "text/javascript",
+}
 KNOWLEDGE_FILE = ROOT / "support_knowledge.md"
 CONSENT_VERSION = 1
 # {"id", "label", "purpose", "provider"} per optional service; empty means no consent banner.
@@ -72,6 +75,12 @@ def asset_version(name: str) -> str:
         return hashlib.sha256((ROOT / "static" / name).read_bytes()).hexdigest()[:10]
     except OSError:
         return "0"
+
+
+SEASONAL_ASSETS = (
+    f'<link rel="stylesheet" href="/static/seasonal.css?v={asset_version("seasonal.css")}">'
+    f'<script src="/static/seasonal.js?v={asset_version("seasonal.js")}" defer></script>'
+)
 
 
 def _cached(key: str, loader):
@@ -254,6 +263,7 @@ def page(title: str, description: str, body: str, *, path: str) -> str:
 <link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="/static/public.css?v={asset_version('public.css')}">
 <script src="/static/public.js?v={asset_version('public.js')}" defer></script>
+{SEASONAL_ASSETS}
 </head>
 <body>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
@@ -266,7 +276,7 @@ def page(title: str, description: str, body: str, *, path: str) -> str:
     <nav aria-label="Menü">{links}{_discord_button("", "Discord beitreten")}<a href="/team-login">Anmelden</a></nav>
   </details>
 </header>
-<main id="inhalt">{body}</main>
+<main id="inhalt" data-pulse-season-host>{body}</main>
 <footer class="foot">
   <div>
     <p class="brand">BOCHUM <span>RP</span></p>
