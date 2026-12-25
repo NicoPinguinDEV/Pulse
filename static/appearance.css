@@ -45,15 +45,22 @@
     --glow: color-mix(in srgb, var(--appearance-bright) 20%, transparent);
 }
 :root.dark[data-appearance-accent]:not([data-appearance-accent="pulse"]) { --p: var(--appearance-bright); }
-[data-appearance-accent]:not([data-appearance-accent="pulse"]) :is(.pulse-brand-mark, .pulse-btn.primary) {
-    background: var(--p2);
-    box-shadow: 0 6px 20px var(--glow);
+[data-appearance-accent]:not([data-appearance-accent="pulse"]) :is(.pulse-brand-mark, .pulse-btn.primary, .pulse-legacy .primary) {
+    background: var(--p2) !important;
+    border-color: var(--glow) !important;
+    box-shadow: 0 6px 20px var(--glow) !important;
 }
-[data-appearance-accent]:not([data-appearance-accent="pulse"]) #pulseSidebar .nav-active {
-    color: var(--p);
-    background: var(--glow);
-    border-color: var(--glow);
-    box-shadow: none;
+[data-appearance-accent]:not([data-appearance-accent="pulse"]) :is(.pulse-btn.primary, .pulse-legacy .primary):hover {
+    background: color-mix(in srgb, var(--p2) 85%, black) !important;
+}
+[data-appearance-accent]:not([data-appearance-accent="pulse"]) #pulseSidebar nav .nav-active {
+    color: var(--p) !important;
+    background: var(--glow) !important;
+    border-color: var(--glow) !important;
+    box-shadow: none !important;
+}
+[data-appearance-accent]:not([data-appearance-accent="pulse"]) #pulseSidebar nav .nav-active::before {
+    box-shadow: 0 0 10px var(--glow);
 }
 [data-appearance-accent]:not([data-appearance-accent="pulse"]) :is(.pulse-card:hover, .pulse-input:focus) {
     border-color: var(--p);
