@@ -1,0 +1,87 @@
+.pulse-appearance {
+    width: min(36rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    color: var(--text, #18181b);
+    background: var(--surface, #fff);
+    border: 1px solid var(--border, #d4d4d8);
+    border-radius: 1.25rem;
+    box-shadow: 0 24px 80px rgb(0 0 0 / 35%);
+}
+
+.pulse-appearance::backdrop { background: rgb(8 11 19 / 66%); }
+.pulse-appearance-head, .pulse-appearance-body { padding: 1rem 1.25rem; }
+.pulse-appearance-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    border-bottom: 1px solid var(--border, #d4d4d8);
+}
+.pulse-appearance-head h2 { font-size: 1.15rem; font-weight: 800; }
+.pulse-appearance-head button { flex: 0 0 auto; }
+.pulse-appearance-body { display: grid; gap: 1rem; }
+.pulse-appearance-body p { color: var(--muted, #52525b); font-size: .83rem; }
+.pulse-appearance-body p:empty { display: none; }
+.pulse-appearance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.pulse-appearance-grid label, .pulse-appearance-effects { font-size: .85rem; font-weight: 650; }
+.pulse-appearance-grid select { display: block; width: 100%; margin-top: .3rem; }
+.pulse-appearance-effects { display: flex; align-items: center; gap: .65rem; min-height: 2rem; }
+.pulse-appearance-effects input { accent-color: var(--p2, #b94732); }
+.pulse-appearance-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+
+@media (max-width: 430px) {
+    .pulse-appearance-grid { grid-template-columns: 1fr; }
+    .pulse-appearance-actions > * { width: 100%; }
+}
+
+:root[data-appearance-accent="ocean"] { --p: #175caa; --p2: #114987; --appearance-bright: #83b9ff; }
+:root[data-appearance-accent="forest"] { --p: #236947; --p2: #195137; --appearance-bright: #88d9ad; }
+:root[data-appearance-accent="violet"] { --p: #6939a0; --p2: #522884; --appearance-bright: #cbadff; }
+:root[data-appearance-accent]:not([data-appearance-accent="pulse"]) {
+    --p3: var(--appearance-bright);
+    --glow: color-mix(in srgb, var(--appearance-bright) 20%, transparent);
+}
+:root.dark[data-appearance-accent]:not([data-appearance-accent="pulse"]) { --p: var(--appearance-bright); }
+[data-appearance-accent]:not([data-appearance-accent="pulse"]) :is(.pulse-brand-mark, .pulse-btn.primary) {
+    background: var(--p2);
+    box-shadow: 0 6px 20px var(--glow);
+}
+[data-appearance-accent]:not([data-appearance-accent="pulse"]) #pulseSidebar .nav-active {
+    color: var(--p);
+    background: var(--glow);
+    border-color: var(--glow);
+    box-shadow: none;
+}
+[data-appearance-accent]:not([data-appearance-accent="pulse"]) :is(.pulse-card:hover, .pulse-input:focus) {
+    border-color: var(--p);
+}
+[data-appearance-accent]:not([data-appearance-accent="pulse"]) .pulse-topbar::after {
+    background: var(--p);
+    box-shadow: none;
+}
+:root[data-appearance-accent]:not([data-appearance-accent="pulse"]):not([data-pulse-season]) .pulse-hero {
+    background: linear-gradient(120deg, #172031, var(--p2)) !important;
+    border-color: var(--glow) !important;
+}
+[data-appearance-accent]:not([data-appearance-accent="pulse"]):not([data-pulse-season]) .pulse-hero::before {
+    background: linear-gradient(90deg, transparent, var(--appearance-bright), transparent);
+}
+[data-appearance-accent]:not([data-appearance-accent="pulse"]):not([data-pulse-season]) .pulse-hero::after {
+    background: radial-gradient(circle, var(--glow), transparent 70%) !important;
+    box-shadow: none !important;
+}
+[data-appearance-accent]:not([data-appearance-accent="pulse"]):not([data-pulse-season]) .pulse-hero .pulse-kicker {
+    color: var(--appearance-bright);
+}
+
+[data-appearance-cards="flat"] :is(.pulse-card, .pulse-stat, .pulse-topbar, .pulse-hero),
+[data-appearance-cards="flat"] .pulse-appearance { border-radius: .4rem; box-shadow: none !important; }
+[data-appearance-density="compact"] :is(.pulse-card-h, .pulse-card-b, .pulse-stat) { padding: .65rem .8rem; }
+[data-appearance-density="compact"] :is(.pulse-grid, .pulse-two, .pulse-stat-grid) { gap: .65rem; }
+@media (min-width: 768px) {
+    [data-appearance-width="focused"] #main-content > * { max-width: 66rem; margin-inline: auto; }
+    [data-appearance-width="wide"] #main-content .pulse-shell { max-width: none; }
+}

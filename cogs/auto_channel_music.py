@@ -5,11 +5,11 @@ import asyncio
 from pathlib import Path
 
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 
 import pulse_ids
-import pulse_paths
 from cogs.voice_support import get_config as get_voice_support_config
+from pulse_waiting_music import waiting_music_path
 
 
 PRIMARY_CHANNEL_ID = pulse_ids.AUTO_MUSIC_PRIMARY_CHANNEL_ID
@@ -47,28 +47,7 @@ class AutoChannelMusic(commands.Cog):
         self._missing_audio_logged = False
 
     def _music_path(self) -> Path | None:
-        """Reuse the Voice-Support upload and its established enable/path configuration."""
-        cfg = get_voice_support_config()
-        if not cfg.get("waiting_music_enabled"):
-            return None
-
-        # Delegate to the existing resolver when the support cog is present.
-        support_cog = self.bot.get_cog("VoiceSupport") if hasattr(self.bot, "get_cog") else None
-        resolver = getattr(support_cog, "_configured_audio_path", None)
-        if callable(resolver):
-            return resolver(cfg, "waiting_music_path")
-
-        raw = str(cfg.get("waiting_music_path") or "").strip()
-        if not raw:
-            return None
-        candidate = Path(raw)
-        if not candidate.is_absolute():
-            candidate = pulse_paths.DATA_DIR / candidate
-        try:
-            candidate = candidate.resolve()
-            return candidate if candidate.is_file() and candidate.stat().st_size > 0 else None
-        except (OSError, RuntimeError):
-            return None
+        return waiting_music_path(get_voice_support_config())
 
     def _voice_client(self, guild_id: int):
         return next(
@@ -238,15 +217,19 @@ class AutoChannelMusic(commands.Cog):
                 return
             self._managed_voice_clients[guild_id] = voice_client
 
-        if voice_client.is_playing() or voice_client.is_paused():
-            return
-
         try:
+            if voice_client.is_playing() or voice_client.is_paused():
+                current_path = getattr(getattr(voice_client, "source", None), "pulse_waiting_path", audio_path)
+                if current_path == audio_path:
+                    return
+                voice_client.stop()
+
             source = discord.FFmpegPCMAudio(
                 str(audio_path),
                 before_options="-stream_loop -1",
                 options="-vn",
             )
+            source.pulse_waiting_path = audio_path
 
             def after_playback(error):
                 if error:
@@ -307,7 +290,18 @@ class AutoChannelMusic(commands.Cog):
         for guild in list(getattr(self.bot, "guilds", []) or []):
             await self.reconcile(guild)
 
+    async def cog_load(self):
+        self.refresh_music_selection.start()
+
+    @tasks.loop(seconds=30)
+    async def refresh_music_selection(self):
+        for guild_id in tuple(self._managed_voice_clients):
+            guild = self.bot.get_guild(guild_id)
+            if guild is not None:
+                await self.reconcile(guild)
+
     def cog_unload(self):
+        self.refresh_music_selection.cancel()
         for task in tuple(self._recovery_tasks.values()):
             task.cancel()
         self._recovery_tasks.clear()

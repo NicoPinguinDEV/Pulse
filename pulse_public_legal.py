@@ -297,6 +297,7 @@ STORAGE = (
     ("Formularentwürfe, Scrollposition", "Session Storage", "Stellt das Dashboard nach dem Speichern wieder her", "Bis zum Schließen des Tabs"),
     ("theme, pulse.sidebar.collapsed", "Local Storage", "Merkt sich Darstellung und Seitenleiste im Dashboard", "Bis zum Löschen"),
     ("pulse:seasonal-effects", "Local Storage", "Merkt sich nach dem Umschalten, ob Schneeflocken und Konfetti angezeigt werden", "Bis zum Löschen"),
+    ("pulse:appearance:<Kontokennung>", "Local Storage", "Speichert Design und saisonale Effekte pro Dashboard-Konto in diesem Browser", "Bis zum Löschen"),
 )
 
 
