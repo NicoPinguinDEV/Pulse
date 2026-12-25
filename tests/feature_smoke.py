@@ -1067,12 +1067,8 @@ def main() -> None:
     assert "🎫 {m['ticket_cases_completed']} erledigt · {m['ticket_cases_active']} offen" in web
     assert 'value="reset_support_case_period"' in web
     assert '"reset_support_case_period": "can_promote"' in web
-    assert 'name="custom_opening_audio_file"' in pro
-    assert 'name="custom_after_hours_audio_file"' in pro
-    assert 'name="remove_custom_opening_audio"' in pro
-    assert 'name="remove_custom_after_hours_audio"' in pro
-    assert 'custom_opening_audio_path' in pro and 'custom_after_hours_audio_path' in pro
-    assert 'valid_audio_signature(music_extension, waiting_music_data)' in pro
+    assert 'name="waiting_music_file"' in pro
+    assert 'valid_audio_signature(extension, music_data)' in pro
 
     # The native Pulse ticket flow provisions panels in the six specified channels,
     # logs opened/claimed tickets, and exposes the management page on the Pulse site.
@@ -1271,17 +1267,13 @@ def main() -> None:
     ok, errors, _ = validate_workflow_json(__import__("json").dumps(valid_workflow))
     assert not ok and errors
 
-    # The configured opening announcement runs once per case; selected waiting music loops afterwards.
+    # The shared waiting room repeats the selected track.
     voice_audio_tree = parse("cogs/voice_support.py")
     voice_audio_fn = next(node for node in ast.walk(voice_audio_tree) if isinstance(node, ast.AsyncFunctionDef) and node.name == "_start_waiting_audio")
     voice_audio_source = ast.get_source_segment(read("cogs/voice_support.py"), voice_audio_fn) or ""
-    assert 'self._configured_audio_path(cfg, "custom_opening_audio_path")' in voice_audio_source
     assert "audio_path = waiting_music_path(cfg)" in voice_audio_source
-    assert "opening_audio_played" in voice_audio_source
-    assert "mark_opening_audio = True" in voice_audio_source
     assert "after=after_playback" in voice_audio_source
     assert "async def _continue_waiting_audio(self, guild_id: int, room_id: int, previous_case_id: str):" in read("cogs/voice_support.py")
-    assert "Anschließend läuft die aktivierte Wartemusik automatisch in Schleife" in read("pulse_pro.py")
 
     # Voice Support starts queue audio immediately, recovers idle voice clients,
     # and maintains a persistent live status embed in the notification channel.
