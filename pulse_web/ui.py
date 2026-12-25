@@ -42,17 +42,12 @@ else:
 HEAD_SCRIPT = TAILWIND_TAG + """
 <script>
     // Phase 12: the black/red design is the primary look; light stays available via the theme switch.
-    if (localStorage.theme !== 'light') {
-        document.documentElement.classList.add('dark');
-    } else {
-        document.documentElement.classList.remove('dark');
-    }
+    let pulseInitialTheme = 'dark';
+    try { pulseInitialTheme = localStorage.getItem('theme'); } catch (_) {}
+    document.documentElement.classList.toggle('dark', pulseInitialTheme !== 'light');
     function toggleTheme() {
-        if (document.documentElement.classList.contains('dark')) {
-            document.documentElement.classList.remove('dark'); localStorage.theme = 'light';
-        } else {
-            document.documentElement.classList.add('dark'); localStorage.theme = 'dark';
-        }
+        const dark = document.documentElement.classList.toggle('dark');
+        try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (_) {}
     }
     function toggleSidebar() {
         const s = document.getElementById('sidebar'), b = document.getElementById('sidebarBackdrop');
@@ -67,10 +62,58 @@ HEAD_SCRIPT = TAILWIND_TAG + """
 </script>
 """ + SCROLL_RESTORE_SCRIPT
 
+APPEARANCE_ASSETS = (
+    f'<link rel="stylesheet" href="/static/appearance.css?v={ws.pulse_public_site.asset_version("appearance.css")}">'
+    f'<script src="/static/appearance.js?v={ws.pulse_public_site.asset_version("appearance.js")}" defer></script>'
+)
+
+
+def _appearance_dialog(user_id):
+    return f"""
+    <dialog id="pulseAppearance" class="pulse-appearance" aria-labelledby="pulseAppearanceTitle"
+            data-account="{ws.esc(user_id or 'guest')}">
+        <form method="dialog" class="pulse-appearance-head" data-no-scroll-restore="true">
+            <h2 id="pulseAppearanceTitle">Persönliche Einstellungen</h2>
+            <button type="submit" class="pulse-icon-btn" aria-label="Einstellungen schließen" autofocus>✕</button>
+        </form>
+        <div class="pulse-appearance-body">
+            <p>Änderungen werden sofort in diesem Browser für dein Konto gespeichert.</p>
+            <div class="pulse-appearance-grid">
+                <label>Helligkeit<select class="pulse-input" name="theme">
+                    <option value="dark">Dunkel</option><option value="light">Hell</option>
+                    <option value="system">Systemeinstellung</option>
+                </select></label>
+                <label>Akzentfarbe<select class="pulse-input" name="accent">
+                    <option value="pulse">Pulse-Koralle</option><option value="ocean">Ozeanblau</option>
+                    <option value="forest">Waldgrün</option><option value="violet">Violett</option>
+                </select></label>
+                <label>Kartenstil<select class="pulse-input" name="cards">
+                    <option value="classic">Abgerundet</option><option value="flat">Geradlinig</option>
+                </select></label>
+                <label>Seitenbreite<select class="pulse-input" name="width">
+                    <option value="standard">Standard</option><option value="focused">Zentriert</option>
+                    <option value="wide">Gesamte Breite</option>
+                </select></label>
+                <label>Abstände<select class="pulse-input" name="density">
+                    <option value="standard">Normal</option><option value="compact">Kompakt</option>
+                </select></label>
+            </div>
+            <label class="pulse-appearance-effects">
+                <input type="checkbox" name="effects" checked> Schneeflocken und Konfetti anzeigen
+            </label>
+            <p>Saisonale Animationen berücksichtigen die Bewegungseinstellung deines Geräts.</p>
+            <div class="pulse-appearance-actions">
+                <a class="pulse-btn ghost" href="/me/layouts">Startseiten-Module anordnen</a>
+                <button type="button" class="pulse-btn ghost" data-appearance-reset>Design zurücksetzen</button>
+            </div>
+            <p role="status" data-appearance-status></p>
+        </div>
+    </dialog>"""
+
 
 def get_head_html(title: str):
     extra = ws._shell_hooks.get("head_extra")
-    return ws._base_head_html(title) + (extra(title) if extra is not None else "")
+    return ws._base_head_html(title) + (extra(title) if extra is not None else "") + APPEARANCE_ASSETS + ws.pulse_public_site.SEASONAL_ASSETS
 
 
 def _base_head_html(title: str):
@@ -82,14 +125,14 @@ def _base_head_html(title: str):
         '@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;'
         'animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}'
         '</style>\n'
-        f"<title>{ws.esc(title)}</title>\n" + HEAD_SCRIPT + ws.pulse_public_site.SEASONAL_ASSETS
+        f"<title>{ws.esc(title)}</title>\n" + HEAD_SCRIPT
     )
 
 
 def get_sidebar_html(guild_name, current_page="dashboard", current_user=None, perms=None):
     renderer = ws._shell_hooks.get("sidebar")
     if renderer is not None:
-        return renderer(guild_name, current_page, current_user, perms)
+        return renderer(guild_name, current_page, current_user, perms) + _appearance_dialog((current_user or {}).get("id"))
     perms = perms or {}
     user_name = ws.esc(current_user.get("global_name", "Team Mitglied")) if current_user else "Gast"
     avatar_id = current_user.get("avatar") if current_user else None
@@ -162,13 +205,7 @@ def get_sidebar_html(guild_name, current_page="dashboard", current_user=None, pe
             <nav class="space-y-1 text-xs">{nav}</nav>
         </div>
         <div class="border-t border-slate-200 dark:border-slate-800/80 pt-4 px-1 space-y-3 mt-6">
-            <button onclick="toggleTheme()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium transition shadow-sm">
-                <span class="flex items-center gap-2">
-                    <span class="dark:hidden">🌙 Dark Mode</span>
-                    <span class="hidden dark:inline">☀️ Light Mode</span>
-                </span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-mono">Umschalten</span>
-            </button>
+            <button type="button" data-appearance-open aria-haspopup="dialog" class="pulse-btn ghost w-full">Persönliche Einstellungen</button>
             <div class="flex items-center justify-between pt-1">
                 <div class="flex items-center gap-2.5 truncate">
                     <img src="{avatar_url}" alt="" class="w-7 h-7 rounded-full border border-slate-200 dark:border-slate-700 object-cover">
@@ -178,7 +215,7 @@ def get_sidebar_html(guild_name, current_page="dashboard", current_user=None, pe
             </div>
         </div>
     </aside>
-    """
+    """ + _appearance_dialog(user_id)
 
 
 def render_page(title: str, ctx, page: str, body: str, extra_head: str = "") -> str:

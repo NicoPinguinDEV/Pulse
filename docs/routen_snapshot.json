@@ -120,6 +120,8 @@
  "GET /sicherheit -> pulse_public_site.register.<locals>.add_page.<locals>.handler",
  "GET /sitemap.xml -> pulse_public_site.register.<locals>.sitemap",
  "GET /social -> pulse_social_dashboard.register.<locals>.social_page",
+ "GET /static/appearance.css -> pulse_public_site.register.<locals>.add_static.<locals>.handler",
+ "GET /static/appearance.js -> pulse_public_site.register.<locals>.add_static.<locals>.handler",
  "GET /static/public.css -> pulse_public_site.register.<locals>.add_static.<locals>.handler",
  "GET /static/public.js -> pulse_public_site.register.<locals>.add_static.<locals>.handler",
  "GET /static/pulse.css -> pulse_web.ui.static_pulse_css",
