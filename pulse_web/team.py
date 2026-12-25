@@ -17,9 +17,6 @@ async def team_list_page(request: ws.Request, user_session: str = ws.Cookie(None
     active = shifts_db["active_shifts"]
     loas = ws.get_loas()
     team_db = ws.load_json(ws.DATA_FILE, {})
-    voice_audio_cfg = ws.pulse_db.get_setting("voice_support_config", {})
-    if not isinstance(voice_audio_cfg, dict):
-        voice_audio_cfg = {}
     support_period_start = ws.pulse_db.get_support_case_period_start()
     voice_support_counts = ws.pulse_db.voice_support_case_counts(support_period_start, guild.id)
     voice_active_counts = ws.active_voice_support_case_counts(guild.id)
@@ -304,76 +301,10 @@ async def team_list_page(request: ws.Request, user_session: str = ws.Cookie(None
             hire_panel = f'<section class="{ws.CARD} p-4 mb-6 text-sm text-amber-600">⚠️ Es sind keine gültigen Teamrollen konfiguriert. Bitte zuerst die Teamrollen in den Einstellungen festlegen.</section>'
 
 
-    voice_audio_editor = ""
-    if ctx.perms.get("can_promote") or ctx.perms.get("is_admin"):
-        def audio_status(config_key, fallback_text):
-            raw_path = str(voice_audio_cfg.get(config_key) or "").strip()
-            if not raw_path:
-                if config_key == "custom_opening_audio_path" and voice_audio_cfg.get("waiting_music_enabled") and voice_audio_cfg.get("waiting_music_path"):
-                    return "ℹ️ Keine eigene Datei. Die bisher konfigurierte Wartemusik bleibt als Rückfalloption aktiv."
-                return fallback_text
-            try:
-                candidate = ws.Path(raw_path)
-                if not candidate.is_absolute():
-                    candidate = ws.DATA_DIR / candidate
-                candidate = candidate.resolve()
-                if candidate.is_file():
-                    return f"✅ Eigene Audiodatei aktiv: {ws.esc(candidate.name)} · {round(candidate.stat().st_size / 1024, 1)} KB"
-            except (OSError, RuntimeError):
-                pass
-            return "⚠️ Der gespeicherte Audiopfad ist nicht verfügbar. Bitte lade die Datei erneut hoch."
-
-        def audio_remove_form(audio_type, config_key):
-            if not str(voice_audio_cfg.get(config_key) or "").strip():
-                return ""
-            return f"""
-                <form action="/team/voice-support/audio" method="post" onsubmit="return confirm('Eigene Audio wirklich entfernen?')">
-                    <input type="hidden" name="audio_type" value="{audio_type}">
-                    <input type="hidden" name="audio_action" value="remove">
-                    <button class="px-3 py-2 rounded-xl text-xs font-semibold border border-rose-500/30 bg-rose-500/5 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10">Eigene Audio entfernen</button>
-                </form>"""
-
-        opening_audio_status = audio_status(
-            "custom_opening_audio_path",
-            "⚪ Keine eigene Audio eingerichtet. Während der Supportzeiten wird dann keine eigene Wartemeldung abgespielt."
-        )
-        after_hours_audio_status = audio_status(
-            "custom_after_hours_audio_path",
-            "✅ Eingebaute deutsche Standardansage aktiv."
-        )
-        voice_audio_editor = f"""
-        <section id="voice-audio" class="{ws.CARD} p-5 md:p-6 mb-6 space-y-4">
-            <div>
-                <h2 class="text-base font-bold text-slate-900 dark:text-white">🔊 Voice-Support-Audios</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Eigene Audiodateien direkt hier verwalten. Änderungen werden gespeichert und vom Voice-Support ohne Änderung an den Öffnungszeiten verwendet. Erlaubt: MP3, WAV, OGG, FLAC oder M4A · maximal {ws.MAX_VOICE_SUPPORT_AUDIO_BYTES // (1024 * 1024)} MB.</p>
-            </div>
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
-                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">🟢 Während der Supportzeiten</h3>
-                    <p class="text-xs text-slate-500">Wird im privaten Support-Sprachraum wiederholt, solange der Bürger auf einen Supporter wartet. Sobald ein Teamler übernimmt, stoppt die Wiedergabe.</p>
-                    <p class="text-xs font-semibold">{opening_audio_status}</p>
-                    <form action="/team/voice-support/audio" method="post" enctype="multipart/form-data" class="space-y-3">
-                        <input type="hidden" name="audio_type" value="opening">
-                        <input type="hidden" name="audio_action" value="upload">
-                        <input type="file" name="audio_file" aria-label="Audiodatei wählen" accept=".mp3,.wav,.ogg,.flac,.m4a,audio/*" required class="block w-full text-xs text-slate-600 dark:text-slate-300">
-                        <button class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Audio während Supportzeiten speichern</button>
-                    </form>
-                    {audio_remove_form("opening", "custom_opening_audio_path")}
-                </div>
-                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
-                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">🌙 Außerhalb der Supportzeiten</h3>
-                    <p class="text-xs text-slate-500">Wird einmal im gemeinsamen Warteraum abgespielt, wenn ein neuer Supportfall außerhalb der Öffnungszeiten aufgenommen wird. Ohne eigene Datei bleibt die deutsche Standardansage aktiv.</p>
-                    <p class="text-xs font-semibold">{after_hours_audio_status}</p>
-                    <form action="/team/voice-support/audio" method="post" enctype="multipart/form-data" class="space-y-3">
-                        <input type="hidden" name="audio_type" value="after_hours">
-                        <input type="hidden" name="audio_action" value="upload">
-                        <input type="file" name="audio_file" aria-label="Audiodatei wählen" accept=".mp3,.wav,.ogg,.flac,.m4a,audio/*" required class="block w-full text-xs text-slate-600 dark:text-slate-300">
-                        <button class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Audio außerhalb Supportzeiten speichern</button>
-                    </form>
-                    {audio_remove_form("after_hours", "custom_after_hours_audio_path")}
-                </div>
-            </div>
-        </section>"""
+    voice_audio_link = (
+        '<a id="voice-audio" href="/voice-support#waiting-music" class="pulse-btn ghost mb-4">Wartemusik im Sprach-Support</a>'
+        if ctx.perms.get("can_promote") or ctx.perms.get("is_admin") else ""
+    )
 
     body = f"""
     <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6">
@@ -392,6 +323,6 @@ async def team_list_page(request: ws.Request, user_session: str = ws.Cookie(None
         </div>
     </div>
     {hire_panel}
-    {voice_audio_editor}
+    {voice_audio_link}
     <div class="space-y-3">{rows_html or f"<div class='text-center py-12 text-slate-400 text-sm {ws.CARD}'>Keine Teammitglieder gefunden. Team-Rollen kannst du unter Einstellungen festlegen.</div>"}</div>"""
     return ws.render_page("Teamliste", ctx, "team", body, head)

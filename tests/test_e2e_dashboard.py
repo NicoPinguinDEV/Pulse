@@ -207,6 +207,27 @@ class SeasonalDesignE2ETests(_PreviewE2EBase):
 
 
 class DashboardSaveE2ETests(_PreviewE2EBase):
+    def test_voice_support_saves_one_waiting_music_file(self):
+        page, errors = self._page()
+        self.assertEqual(page.goto(self._url("/voice-support")).status, 200)
+        settings = page.locator('form[action="/voice-support/save"]')
+        self.assertEqual(settings.locator('input[type="file"]').count(), 1)
+        self.assertIn("auch außerhalb der Supportzeiten", page.locator("#waiting-music").inner_text())
+
+        upload = settings.locator('input[name="waiting_music_file"]')
+        upload.set_input_files(str(ROOT / "assets" / "waiting_lounge.mp3"))
+        with page.expect_navigation():
+            settings.get_by_role("button", name="Support-System speichern").click()
+        self.assertIn("gespeichert", self._toast(page, "status"))
+        self.assertIn("waiting_lounge.mp3", page.locator("#waiting-music").inner_text())
+
+        upload.set_input_files({"name": "kaputt.mp3", "mimeType": "audio/mpeg", "buffer": b"not audio" * 25})
+        with page.expect_navigation():
+            settings.get_by_role("button", name="Support-System speichern").click()
+        self.assertIn("beschädigt", self._toast(page, "alert"))
+        self.assertIn("waiting_lounge.mp3", page.locator("#waiting-music").inner_text())
+        self.assertEqual(errors, [])
+
     def _goal_input(self, page):
         # Aktiver Handler: pulse_pro überschreibt /settings, Formular postet an /settings/pro-goal
         return page.locator('form[action="/settings/pro-goal"] input[name="weekly_goal"]')
