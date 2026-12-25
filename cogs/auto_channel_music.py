@@ -9,6 +9,7 @@ from discord.ext import commands, tasks
 
 import pulse_ids
 from cogs.voice_support import get_config as get_voice_support_config
+from pulse_jobs import tracked
 from pulse_waiting_music import waiting_music_path
 
 
@@ -294,6 +295,7 @@ class AutoChannelMusic(commands.Cog):
         self.refresh_music_selection.start()
 
     @tasks.loop(seconds=30)
+    @tracked("Warteraum-Musikauswahl", 30, pausable=False)
     async def refresh_music_selection(self):
         for guild_id in tuple(self._managed_voice_clients):
             guild = self.bot.get_guild(guild_id)
