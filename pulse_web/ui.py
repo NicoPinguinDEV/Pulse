@@ -113,7 +113,7 @@ def _appearance_dialog(user_id):
 
 def get_head_html(title: str):
     extra = ws._shell_hooks.get("head_extra")
-    return ws._base_head_html(title) + (extra(title) if extra is not None else "") + APPEARANCE_ASSETS + ws.pulse_public_site.SEASONAL_ASSETS
+    return ws._base_head_html(title) + (extra(title) if extra is not None else "")
 
 
 def _base_head_html(title: str):
@@ -125,7 +125,7 @@ def _base_head_html(title: str):
         '@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;'
         'animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}'
         '</style>\n'
-        f"<title>{ws.esc(title)}</title>\n" + HEAD_SCRIPT
+        f"<title>{ws.esc(title)}</title>\n" + HEAD_SCRIPT + APPEARANCE_ASSETS + ws.pulse_public_site.SEASONAL_ASSETS
     )
 
 
