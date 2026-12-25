@@ -19,8 +19,8 @@ from discord.ext import commands, tasks
 import pulse_db as db
 from pulse_jobs import tracked
 from pulse_voice_support_utils import DEFAULT_HOURS, DAYS, DAY_NAMES, shift_is_online, support_open_now
+from pulse_waiting_music import configured_audio_path, waiting_music_path
 import pulse_ids as _pulse_ids  # A-09: fixed Discord IDs live in one place
-import pulse_paths
 
 CONFIG_KEY = "voice_support_config"
 CASES_KEY = "voice_support_cases"
@@ -1039,17 +1039,7 @@ class VoiceSupport(commands.Cog):
 
     def _configured_audio_path(self, cfg: dict, key: str) -> Path | None:
         """Resolve a configured audio file without relying on the browser-supplied filename."""
-        raw = str(cfg.get(key) or "").strip()
-        if not raw:
-            return None
-        candidate = Path(raw)
-        if not candidate.is_absolute():
-            candidate = pulse_paths.DATA_DIR / candidate  # Phase 13: uploaded audio lives in the data directory
-        try:
-            candidate = candidate.resolve()
-            return candidate if candidate.is_file() and candidate.stat().st_size > 0 else None
-        except (OSError, RuntimeError):
-            return None
+        return configured_audio_path(cfg, key)
 
     def _after_hours_audio_path(self) -> Path | None:
         """Decode the bundled spoken notice once, keeping runtime audio outside the repo."""
@@ -1111,10 +1101,7 @@ class VoiceSupport(commands.Cog):
                 audio_path = opening_path
                 mark_opening_audio = True
             else:
-                audio_path = (
-                    self._configured_audio_path(cfg, "waiting_music_path")
-                    if cfg.get("waiting_music_enabled") else None
-                )
+                audio_path = waiting_music_path(cfg)
 
         if audio_path is None:
             if not is_after_hours and (

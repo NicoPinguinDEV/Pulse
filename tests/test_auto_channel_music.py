@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -39,7 +40,8 @@ class FakeVoiceClient:
     def is_paused(self):
         return False
 
-    def play(self, _source, *, after=None):
+    def play(self, source, *, after=None):
+        self.source = source
         self.playing = True
         self.play_calls += 1
         self.after = after
@@ -102,15 +104,34 @@ class AutoMusicTests(unittest.TestCase):
         self.bot.get_guild = lambda guild_id: self.guild if guild_id == 1 else None
         self.bot.guilds = [self.guild]
         self.cog = music.AutoChannelMusic(self.bot)
-        self.path = Path("/tmp/pulse-test-track.mp3")
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "pulse-test-track.mp3"
         self.path.touch()
         self.addCleanup(self.path.unlink, missing_ok=True)
         self.path_patch = patch.object(self.cog, "_music_path", return_value=self.path)
         self.path_patch.start()
         self.addCleanup(self.path_patch.stop)
-        self.source_patch = patch.object(music.discord, "FFmpegPCMAudio", return_value=object())
+        self.source_patch = patch.object(music.discord, "FFmpegPCMAudio", side_effect=lambda *args, **kwargs: SimpleNamespace())
         self.source_patch.start()
         self.addCleanup(self.source_patch.stop)
+
+    def test_calendar_refresh_switches_the_track_on_the_existing_connection(self):
+        async def run():
+            self.primary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            client = self.primary.client
+            self.assertEqual(client.play_calls, 1)
+
+            seasonal_path = self.path.with_name("seasonal.mp3")
+            with patch.object(self.cog, "_music_path", return_value=seasonal_path):
+                await self.cog.refresh_music_selection()
+                await self.cog.refresh_music_selection()
+            self.assertEqual(client.play_calls, 2)
+            self.assertEqual(client.source.pulse_waiting_path, seasonal_path)
+            self.assertEqual(self.primary.connect_calls, 1)
+
+        asyncio.run(run())
 
     def test_selects_primary_when_both_channels_are_occupied(self):
         self.primary.members = [FakeMember()]

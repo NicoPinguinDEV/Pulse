@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parent
 STATIC_FILES = {
     "public.css": "text/css", "public.js": "text/javascript",
     "seasonal.css": "text/css", "seasonal.js": "text/javascript",
+    "appearance.css": "text/css", "appearance.js": "text/javascript",
 }
 KNOWLEDGE_FILE = ROOT / "support_knowledge.md"
 CONSENT_VERSION = 1
