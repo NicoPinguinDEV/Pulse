@@ -2,13 +2,9 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import binascii
 import re
-import tempfile
 import uuid
 from datetime import datetime
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import discord
@@ -19,7 +15,7 @@ from discord.ext import commands, tasks
 import pulse_db as db
 from pulse_jobs import tracked
 from pulse_voice_support_utils import DEFAULT_HOURS, DAYS, DAY_NAMES, shift_is_online, support_open_now
-from pulse_waiting_music import configured_audio_path, waiting_music_path
+from pulse_waiting_music import WaitingMusicSource, waiting_music_path
 import pulse_ids as _pulse_ids  # A-09: fixed Discord IDs live in one place
 
 CONFIG_KEY = "voice_support_config"
@@ -206,7 +202,6 @@ class VoiceSupport(commands.Cog):
         self._duty_status_lock = asyncio.Lock()
         self._case_action_locks: dict[str, asyncio.Lock] = {}
         self._music_warning_logged = False
-        self._after_hours_audio_warning_logged = False
         self.duty_status_loop.start()
         self.music_loop.start()
 
@@ -1037,29 +1032,6 @@ class VoiceSupport(commands.Cog):
             except (discord.Forbidden, discord.HTTPException):
                 pass
 
-    def _configured_audio_path(self, cfg: dict, key: str) -> Path | None:
-        """Resolve a configured audio file without relying on the browser-supplied filename."""
-        return configured_audio_path(cfg, key)
-
-    def _after_hours_audio_path(self) -> Path | None:
-        """Decode the bundled spoken notice once, keeping runtime audio outside the repo."""
-        cached = Path(tempfile.gettempdir()) / "pulse_voice_support_after_hours_v1.mp3"
-        try:
-            if cached.is_file() and cached.stat().st_size > 1024:
-                return cached
-            source = Path(__file__).resolve().parents[1] / "assets" / "voice_support_after_hours.mp3.b64"
-            encoded = source.read_text(encoding="ascii").strip()
-            audio_bytes = base64.b64decode(encoded, validate=True)
-            if len(audio_bytes) <= 1024:
-                raise ValueError("Audiodatei ist leer oder unvollständig")
-            cached.write_bytes(audio_bytes)
-            return cached
-        except (OSError, ValueError, binascii.Error) as exc:
-            if not self._after_hours_audio_warning_logged:
-                print(f"⚠️ Voice-Support: Außerhalb-Öffnungszeiten-Ansage nicht verfügbar: {exc}")
-                self._after_hours_audio_warning_logged = True
-            return None
-
     async def _failure_dm(self, member: discord.Member):
         try:
             await member.send("Deine Supportanfrage konnte nicht aufgenommen werden. Bitte versuche es erneut oder öffne ein Ticket.")
@@ -1067,7 +1039,7 @@ class VoiceSupport(commands.Cog):
             pass
 
     async def _start_waiting_audio(self, case: dict, cfg: dict) -> bool:
-        """Play an opening announcement once, then keep the selected music looping."""
+        """Play the shared waiting music until the member leaves or support picks up."""
         if not isinstance(case, dict) or case.get("staff_joined"):
             return False
         guild = self.bot.get_guild(channel_id(case.get("guild_id")))
@@ -1083,33 +1055,11 @@ class VoiceSupport(commands.Cog):
         if not any(member.id == user_id for member in channel.members):
             return False
 
-        is_after_hours = bool(case.get("outside_opening_hours"))
-        mark_after_hours_notice = is_after_hours and not case.get("after_hours_notice_played")
-        mark_opening_audio = False
-        if is_after_hours:
-            if not mark_after_hours_notice:
-                # Outside opening hours, play only the one-time spoken notice.
-                return False
-            audio_path = (
-                self._configured_audio_path(cfg, "custom_after_hours_audio_path")
-                or self._after_hours_audio_path()
-            )
-        else:
-            # The configured opening clip is an intro, never the repeating music.
-            opening_path = self._configured_audio_path(cfg, "custom_opening_audio_path")
-            if opening_path and not case.get("opening_audio_played"):
-                audio_path = opening_path
-                mark_opening_audio = True
-            else:
-                audio_path = waiting_music_path(cfg)
-
+        audio_path = waiting_music_path(cfg)
         if audio_path is None:
-            if not is_after_hours and (
-                cfg.get("waiting_music_enabled") or cfg.get("custom_opening_audio_path")
-            ):
-                if not self._music_warning_logged:
-                    print("⚠️ Voice-Support: Eine konfigurierte Wartemusik-/Eröffnungs-Audiodatei fehlt oder ist leer.")
-                    self._music_warning_logged = True
+            if cfg.get("waiting_music_enabled") and not self._music_warning_logged:
+                print("⚠️ Voice-Support: Die Wartemusik fehlt oder ist leer.")
+                self._music_warning_logged = True
             return False
 
         auto_music = None
@@ -1156,68 +1106,51 @@ class VoiceSupport(commands.Cog):
                 await cancel_pending_handoff()
                 return False
 
-            after_playback = None
-            if not is_after_hours:
-                loop = self.bot.loop
-                guild_id = guild.id
-                voice_room_id = channel.id
-                case_id = str(case.get("case_id", ""))
+            loop = self.bot.loop
+            guild_id = guild.id
+            voice_room_id = channel.id
+            case_id = str(case.get("case_id", ""))
 
-                def after_playback(error):
-                    # Discord calls this callback from its audio-player thread.
-                    # Only chain audio after clean completion; the 8-second loop
-                    # remains responsible for retrying playback errors.
-                    if error:
-                        print(f"⚠️ Voice-Support: Audio-Wiedergabe beendet mit Fehler: {type(error).__name__}: {error}")
-                        return
+            def after_playback(error):
+                # Discord calls this callback from its audio-player thread.
+                # Only chain audio after clean completion; the 8-second loop
+                # remains responsible for retrying playback errors.
+                if error:
+                    print(f"⚠️ Voice-Support: Audio-Wiedergabe beendet mit Fehler: {type(error).__name__}: {error}")
+                    return
 
-                    def schedule_next():
-                        from pulse_tasks import spawn  # P-07: keep a reference, log failures
-                        spawn(self._continue_waiting_audio(guild_id, voice_room_id, case_id),
-                              name="voice-support-audio", loop=loop)
+                def schedule_next():
+                    from pulse_tasks import spawn  # P-07: keep a reference, log failures
+                    spawn(self._continue_waiting_audio(guild_id, voice_room_id, case_id),
+                          name="voice-support-audio", loop=loop)
 
-                    try:
-                        loop.call_soon_threadsafe(schedule_next)
-                    except RuntimeError:
-                        pass
+                try:
+                    loop.call_soon_threadsafe(schedule_next)
+                except RuntimeError:
+                    pass
 
-            voice_client.play(
-                discord.FFmpegPCMAudio(str(audio_path), options="-vn"),
-                after=after_playback,
-            )
+            source = WaitingMusicSource(audio_path, loop=False)
+            try:
+                voice_client.play(source, after=after_playback)
+            except Exception:
+                source.cleanup()
+                raise
             if handoff_pending:
                 complete_handoff = getattr(auto_music, "complete_voice_support_handoff", None)
                 if callable(complete_handoff):
                     complete_handoff(guild.id, voice_client)
                 handoff_pending = False
-            if mark_after_hours_notice or mark_opening_audio:
-                case_key, latest, latest_cases = self._find_case_by_id(str(case.get("case_id", "")))
-                if case_key is not None and isinstance(latest, dict):
-                    if mark_after_hours_notice:
-                        latest["after_hours_notice_played"] = True
-                        latest["after_hours_notice_played_at"] = datetime.now(ZoneInfo("Europe/Berlin")).isoformat(timespec="seconds")
-                    if mark_opening_audio:
-                        latest["opening_audio_played"] = True
-                        latest["opening_audio_played_at"] = datetime.now(ZoneInfo("Europe/Berlin")).isoformat(timespec="seconds")
-                    latest_cases[case_key] = latest
-                    db.set_setting(CASES_KEY, latest_cases)
-            audio_label = (
-                "Ansage außerhalb der Öffnungszeiten" if mark_after_hours_notice
-                else "Eröffnungsansage" if mark_opening_audio
-                else "Wartemusik"
-            )
-            print(f"🎧 Voice-Support: {audio_label} gestartet · Kanal {channel.id} · Fall {case.get('case_id')}")
+            print(f"🎧 Voice-Support: Wartemusik gestartet · Kanal {channel.id} · Fall {case.get('case_id')}")
             return True
         except (discord.ClientException, discord.Forbidden, discord.HTTPException, RuntimeError, OSError) as exc:
             await cancel_pending_handoff()
-            warning_flag = "_after_hours_audio_warning_logged" if is_after_hours else "_music_warning_logged"
-            if not getattr(self, warning_flag):
+            if not self._music_warning_logged:
                 print(f"⚠️ Voice-Support: Audio konnte in Warteraum {channel.id} nicht gestartet werden: {type(exc).__name__}: {exc}")
-                setattr(self, warning_flag, True)
+                self._music_warning_logged = True
             return False
 
     async def _continue_waiting_audio(self, guild_id: int, room_id: int, previous_case_id: str):
-        """Advance from intro to looping music, including when a queue member leaves."""
+        """Repeat the selected track while a waiting member is still present."""
         cfg = get_config()
         guild = self.bot.get_guild(channel_id(guild_id))
         channel = guild.get_channel(channel_id(room_id)) if guild else None
@@ -1241,34 +1174,8 @@ class VoiceSupport(commands.Cog):
                 continue
             candidates.append(item)
 
-        # Play any newly-arrived user's intro once before returning to the music.
-        opening_path = self._configured_audio_path(cfg, "custom_opening_audio_path")
-        pending_notices = [
-            item for item in candidates
-            if item.get("outside_opening_hours") and not item.get("after_hours_notice_played")
-        ]
-        pending_openings = [
-            item for item in candidates
-            if not item.get("outside_opening_hours")
-            and opening_path
-            and not item.get("opening_audio_played")
-        ]
-        previous = next(
-            (item for item in candidates if str(item.get("case_id", "")) == str(previous_case_id)),
-            None,
-        )
-        ordered = []
-        seen_ids = set()
-        for item in [*pending_notices, *pending_openings, previous, *candidates]:
-            if not isinstance(item, dict):
-                continue
-            item_id = str(item.get("case_id", ""))
-            if not item_id or item_id in seen_ids:
-                continue
-            seen_ids.add(item_id)
-            ordered.append(item)
-
-        for item in ordered:
+        candidates.sort(key=lambda item: str(item.get("case_id", "")) != previous_case_id)
+        for item in candidates:
             if await self._start_waiting_audio(item, cfg):
                 return
 
@@ -1314,7 +1221,6 @@ class VoiceSupport(commands.Cog):
             "original_overwrites": [],
             "staff_joined": False,
             "outside_opening_hours": bool(outside_opening_hours),
-            "after_hours_notice_played": False,
             "waiting_room_id": waiting_room.id,
             "waiting_in_shared_room": True,
             "private_channel_id": 0,
@@ -1685,18 +1591,6 @@ class VoiceSupport(commands.Cog):
 
         cases = list(get_cases().values())
 
-        # Pending after-hours notices have priority over optional waiting music.
-        for case in cases:
-            if (
-                not isinstance(case, dict)
-                or case.get("staff_joined")
-                or not case.get("outside_opening_hours")
-                or case.get("after_hours_notice_played")
-            ):
-                continue
-            if await self._start_waiting_audio(case, cfg):
-                return
-
         # Once every citizen has either left or been picked up, disconnect from
         # the shared waiting room so the bot does not remain there indefinitely.
         waiting_room_id = channel_id(cfg.get("waiting_room_channel_id"))
@@ -1721,10 +1615,8 @@ class VoiceSupport(commands.Cog):
                     except (discord.ClientException, discord.HTTPException):
                         pass
 
-        # During opening hours the configured waiting-music file loops in the
-        # shared waiting room; custom opening audio is not used as queue music.
         for case in cases:
-            if not isinstance(case, dict) or case.get("staff_joined") or case.get("outside_opening_hours"):
+            if not isinstance(case, dict) or case.get("staff_joined"):
                 continue
             if await self._start_waiting_audio(case, cfg):
                 return

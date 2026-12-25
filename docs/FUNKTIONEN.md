@@ -69,7 +69,7 @@ Die bestehenden Discord-Ticketkanäle und Interaktionen bleiben nutzbar. Für da
 
 Der Voice-Support bündelt wartende Fälle in einem gemeinsamen Warteraum. Der Live-Status kann Öffnungszeiten, Warteschlange, laufende Gespräche und Bereitschaft anzeigen. Ein Supportfall kann übernommen, übertragen oder beendet werden; temporäre Sprachrechte und die Bereinigung nach dem Verlassen gehören zum Ablauf.
 
-Eine konfigurierte Wartemusik kann während der Wartezeit wiedergegeben werden. Eröffnungs- und Schließungsansagen werden passend zum Supportfall bzw. zur Supportzeit gesteuert. Abschlussinformationen werden protokolliert.
+Eine gemeinsame Audiodatei legt die Wartemusik für den Sprach-Support und die automatischen Warteräume fest. Bei aktivierter Wartemusik läuft sie auch außerhalb der Supportzeiten und an Feiertagen in Schleife. Ohne eigene Datei spielt Pulse die mitgelieferte Lounge-Musik. Abschlussinformationen werden protokolliert.
 
 Teammitglieder mit der konfigurierten Supportrolle können wartende Fälle auch außerhalb einer aktiven Dienstschicht übernehmen. Für die Fallübernahme müssen sie weiterhin einem geeigneten Support-Sprachkanal beitreten.
 

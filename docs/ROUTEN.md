@@ -38,7 +38,7 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | GET | `/melonly` | `melonly_page` | pulse_pro_routes/system.py:164 | `pulse_pro.register.<locals>.melonly_page` |
 | GET | `/melonly` | `melonly_alias` | pulse_web/dashboard_melonly.py:10 | `pulse_pro.register.<locals>.melonly_page` |
 | GET | `/member/{user_id}` | `member_v5` | pulse_pro_routes/system.py:154 | `pulse_pro.register.<locals>.member_v5` |
-| GET | `/member/{user_id}` | `member_detail` | pulse_web/team_voice.py:280 | `pulse_pro.register.<locals>.member_v5` |
+| GET | `/member/{user_id}` | `member_detail` | pulse_web/team_voice.py:173 | `pulse_pro.register.<locals>.member_v5` |
 | GET | `/promotions` | `promotions_page` | pulse_pro_routes/system.py:184 | `pulse_pro.register.<locals>.promotions_page` |
 | POST | `/promotions/create` | `create_promotion` | pulse_pro_routes/system.py:185 | `pulse_pro.register.<locals>.create_promotion` |
 | POST | `/promotions/decide` | `decide_promotion` | pulse_pro_routes/system.py:186 | `pulse_pro.register.<locals>.decide_promotion` |
@@ -762,8 +762,8 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | POST | `/team/voice-support/audio` | `pulse_web.team.manage_voice_support_audio` | pulse_web/team_voice.py:8 | can_promote |
 | POST | `/team/{user_id}/entwicklung/neu` | `pulse_teamakte_pages.register.<locals>.goal_create` | pulse_teamakte_pages.py:323 | — (öffentlich/keine erkennbare Prüfung) |
 | POST | `/team/{user_id}/entwicklung/{goal_id}/status` | `pulse_teamakte_pages.register.<locals>.goal_status` | pulse_teamakte_pages.py:335 | — (öffentlich/keine erkennbare Prüfung) |
-| GET | `/team/{user_id}/roles` | `pulse_web.team.team_role_manager` | pulse_web/team_voice.py:125 | can_promote (+ is_admin) |
-| POST | `/team/{user_id}/roles` | `pulse_web.team.team_role_manager_save` | pulse_web/team_voice.py:156 | can_promote (+ is_admin) |
+| GET | `/team/{user_id}/roles` | `pulse_web.team.team_role_manager` | pulse_web/team_voice.py:18 | can_promote (+ is_admin) |
+| POST | `/team/{user_id}/roles` | `pulse_web.team.team_role_manager_save` | pulse_web/team_voice.py:49 | can_promote (+ is_admin) |
 
 ### `/team-login` (1)
 
@@ -960,7 +960,7 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
 | GET | `/voice-support` | `pulse_pro.register.<locals>.voice_support_v5` | pulse_pro_routes/voice.py:11 | can_view_dashboard (+ can_manage_tickets, can_promote, is_admin) |
-| POST | `/voice-support/save` | `pulse_pro.register.<locals>.voice_support_save` | pulse_pro_routes/voice.py:156 | Admin |
+| POST | `/voice-support/save` | `pulse_pro.register.<locals>.voice_support_save` | pulse_pro_routes/voice.py:137 | Admin |
 
 ### `/vorlagen` (7)
 

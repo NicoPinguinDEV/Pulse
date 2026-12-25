@@ -10,7 +10,7 @@ from discord.ext import commands, tasks
 import pulse_ids
 from cogs.voice_support import get_config as get_voice_support_config
 from pulse_jobs import tracked
-from pulse_waiting_music import waiting_music_path
+from pulse_waiting_music import WaitingMusicSource, waiting_music_path
 
 
 PRIMARY_CHANNEL_ID = pulse_ids.AUTO_MUSIC_PRIMARY_CHANNEL_ID
@@ -31,25 +31,6 @@ def select_priority_channel(guild):
     if secondary is not None and has_human_members(secondary):
         return secondary
     return None
-
-
-class WaitingMusicSource(discord.FFmpegOpusAudio):
-    """Encode directly into Discord's 20 ms Opus packets in the FFmpeg process."""
-
-    def __init__(self, path: Path):
-        super().__init__(
-            str(path),
-            before_options="-stream_loop -1",
-            options="-map 0:a:0 -vn -frame_duration 20 -page_duration 20000",
-            bitrate=96,
-        )
-
-    def read(self) -> bytes:
-        packet = super().read()
-        # FFmpeg's Ogg stream starts with metadata packets, which aren't RTP audio.
-        while packet.startswith((b"OpusHead", b"OpusTags")):
-            packet = super().read()
-        return packet
 
 
 class AutoChannelMusic(commands.Cog):
