@@ -78,6 +78,13 @@ def _appearance_dialog(user_id):
         </form>
         <div class="pulse-appearance-body">
             <p>Änderungen werden sofort in diesem Browser für dein Konto gespeichert.</p>
+            <label class="pulse-appearance-preset">Designvorlage<select class="pulse-input" data-appearance-preset>
+                <option value="">Individuell</option>
+                <option value="pulse">Pulse Original</option>
+                <option value="studio">Studio · hell und ruhig</option>
+                <option value="terminal">Terminal · kompakt und geradlinig</option>
+                <option value="aurora">Aurora · dunkel mit Glasflächen</option>
+            </select></label>
             <div class="pulse-appearance-grid">
                 <label>Helligkeit<select class="pulse-input" name="theme">
                     <option value="dark">Dunkel</option><option value="light">Hell</option>
@@ -96,6 +103,29 @@ def _appearance_dialog(user_id):
                 </select></label>
                 <label>Abstände<select class="pulse-input" name="density">
                     <option value="standard">Normal</option><option value="compact">Kompakt</option>
+                </select></label>
+                <label>Mauszeiger<select class="pulse-input" name="cursor">
+                    <option value="system">Normaler Mauszeiger</option><option value="ring">Pulse-Ring</option>
+                    <option value="dot">Pulse-Punkt</option>
+                </select></label>
+                <label>Schriftstil<select class="pulse-input" name="type">
+                    <option value="sans">Serifenlos</option><option value="serif">Serif</option>
+                    <option value="mono">Monospace</option>
+                </select></label>
+                <label>Flächen<select class="pulse-input" name="surfaces">
+                    <option value="standard">Pulse Original</option><option value="solid">Matt</option>
+                    <option value="glass">Glas</option>
+                </select></label>
+                <label>Hintergrund<select class="pulse-input" name="backdrop">
+                    <option value="standard">Pulse Original</option><option value="plain">Einfarbig</option>
+                    <option value="grid">Feines Raster</option><option value="glow">Farbverlauf</option>
+                </select></label>
+                <label>Navigation<select class="pulse-input" name="navigation">
+                    <option value="standard">Pulse Original</option><option value="lined">Mit Trennlinien</option>
+                    <option value="soft">Weich abgesetzt</option>
+                </select></label>
+                <label>Kopfzeile<select class="pulse-input" name="header">
+                    <option value="sticky">Beim Scrollen sichtbar</option><option value="static">Scrollt mit</option>
                 </select></label>
             </div>
             <label class="pulse-appearance-effects">

@@ -19,6 +19,7 @@ import pulse_paths
 import pulse_sqlite
 from pulse_embed_design import color as pulse_color, footer_text as pulse_footer_text
 from pulse_interactions import PulseView
+from pulse_nickname_utils import automatic_role_prefix, split_absence_suffix, strip_pulse_prefixes
 from pulse_team_roles import discord_role_sort_key
 import pulse_ids
 
@@ -42,6 +43,26 @@ def normalize_roblox_username(value: object) -> str:
     if not USERNAME_PATTERN.fullmatch(username):
         raise ValueError("Der Roblox-Benutzername muss 3–20 Zeichen haben und darf nur Buchstaben, Zahlen und Unterstriche enthalten.")
     return username
+
+
+def notruf_hamburg_commands(username: object, display_name: object, role_name: object) -> tuple[str, str]:
+    username = normalize_roblox_username(username)
+    nickname, _ = split_absence_suffix(display_name)
+    parts = [part.strip() for part in (nickname or "").split("|", 2)]
+    if len(parts) > 1 and parts[0].casefold() == "borp":
+        parts.pop(0)
+    nickname = strip_pulse_prefixes(parts[0]) or username
+    rank = automatic_role_prefix(role_name).removesuffix(" ✗")
+    # One line per command, with no characters that can end its Discord code block.
+    nickname = " ".join(nickname.replace("`", "").split()) or username
+    rank = " ".join(rank.replace("`", "").replace("|", " ").split()) or "Team"
+    return f"/nametag set {username} BORP | {nickname} | {rank} | OOC", f"/fly {username}"
+
+
+def _role_id(role_id: int) -> int:
+    import webserver
+
+    return webserver.resolve_backup_role_id(role_id)
 
 
 def _utc_now() -> str:
@@ -151,6 +172,40 @@ class RobloxTeamRosterCog(commands.Cog):
             _safe_int(getattr(role, "id", 0)) == LEADERSHIP_ROLE_ID
             for role in (getattr(member, "roles", None) or ())
         )
+
+    @classmethod
+    def is_eligible_for_ic_rights(cls, member: object) -> bool:
+        if not cls.is_team_member(member):
+            return False
+        blocked_roles = {pulse_ids.WARN_IC_LOCK_ROLE_ID, _role_id(pulse_ids.WARN_IC_LOCK_ROLE_ID)}
+        return all(_safe_int(getattr(role, "id", 0)) not in blocked_roles for role in member.roles)
+
+    async def _notify_leadership(self, guild, member, username: str, *, registered: bool = False) -> None:
+        role = guild.get_role(_role_id(LEADERSHIP_ROLE_ID))
+        if role is None:
+            return
+        eligible = self.is_eligible_for_ic_rights(member)
+        name = discord.utils.escape_markdown(str(member.display_name))
+        if registered:
+            detail = "Teammitglied ohne IC-Sperre. Der Bedarf kann jetzt geprüft werden." if eligible else "Aktuell nicht zur Vergabe von IC-Rechten berechtigt."
+            text = f"**Neuer Eintrag in der IC-Rechteliste**\n{name} · Roblox: `{username}`\n{detail}"
+        elif eligible:
+            text = f"**IC-Rechte können jetzt vergeben werden**\n{name} · Roblox: `{username}`\nDer Eintrag hat aktuell keine IC-Sperre."
+        else:
+            return
+        channel = self.channel
+        if channel is not None and channel.guild.id == guild.id:
+            text += f"\n[IC-Rechteliste öffnen](https://discord.com/channels/{guild.id}/{channel.id})"
+        failures = 0
+        for recipient in role.members:
+            if recipient.bot:
+                continue
+            try:
+                await recipient.send(text, allowed_mentions=discord.AllowedMentions.none())
+            except discord.HTTPException:
+                failures += 1
+        if failures:
+            print(f"⚠️ IC-Rechteliste: {failures} Direktnachrichten an die Führungsebene konnten nicht zugestellt werden.")
 
     @staticmethod
     def _role_snapshot(member: object, role: object | None) -> tuple[int | None, str, int]:
@@ -270,9 +325,9 @@ class RobloxTeamRosterCog(commands.Cog):
                 """
                 UPDATE roblox_team_roster
                 SET ic_rights_status = ?, updated_at = ?
-                WHERE guild_id = ? AND user_id = ?
+                WHERE guild_id = ? AND user_id = ? AND ic_rights_status <> ?
                 """,
-                (status, _utc_now(), int(guild_id), int(user_id)),
+                (status, _utc_now(), int(guild_id), int(user_id), status),
             )
             conn.commit()
             return cursor.rowcount == 1
@@ -484,11 +539,50 @@ class RobloxTeamRosterCog(commands.Cog):
         return embed
 
     def _configure_page_buttons(self, guild: discord.Guild) -> None:
-        total = len(self.get_entries(guild.id))
-        pages = max(1, math.ceil(total / PAGE_SIZE))
+        rows = self._sort_entries(guild, self.get_entries(guild.id))
+        pages = max(1, math.ceil(len(rows) / PAGE_SIZE))
         self.view.page = max(0, min(self.view.page, pages - 1))
         self.view.previous_button.disabled = self.view.page <= 0
         self.view.next_button.disabled = self.view.page >= pages - 1
+        start = self.view.page * PAGE_SIZE
+        options = [
+            discord.SelectOption(
+                label=str(row["discord_name"])[:100],
+                description=f'Roblox: {row["roblox_username"]}'[:100],
+                value=str(row["user_id"]),
+            )
+            for row in rows[start:start + PAGE_SIZE]
+        ]
+        self.view.commands_select.disabled = not options
+        self.view.commands_select.options = options or [discord.SelectOption(label="Keine Einträge", value="none")]
+
+    async def _show_commands(self, interaction: discord.Interaction, user_id: int) -> None:
+        guild = interaction.guild
+        if guild is None or not (self.is_team_member(interaction.user) or self.is_leadership_member(interaction.user)):
+            await interaction.response.send_message("❌ Diese Befehle sind für Teammitglieder.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        entry = self.get_entry(guild.id, user_id)
+        member = guild.get_member(user_id) if entry else None
+        if entry and member is None:
+            try:
+                member = await guild.fetch_member(user_id)
+            except discord.HTTPException:
+                pass
+        role = self.team_role_for(member) if member is not None else None
+        if entry is None or role is None or not self.is_eligible_for_ic_rights(member):
+            await interaction.followup.send("Für diesen Eintrag können aktuell keine IC-Rechte vorbereitet werden.", ephemeral=True)
+            return
+        try:
+            nametag, fly = notruf_hamburg_commands(entry["roblox_username"], member.display_name, role.name)
+        except ValueError:
+            await interaction.followup.send("Der gespeicherte Roblox-Name ist ungültig.", ephemeral=True)
+            return
+        await interaction.followup.send(
+            f"**Nametag**\n```\n{nametag}\n```\n**Fly**\n```\n{fly}\n```",
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     async def ensure_panel(self) -> None:
         if self._panel_ready:
@@ -610,7 +704,8 @@ class RobloxTeamRosterCog(commands.Cog):
         if status not in {IC_RIGHTS_AVAILABLE, IC_RIGHTS_NEEDED}:
             await interaction.response.send_message("❌ Ungültige Auswahl.", ephemeral=True)
             return
-        if not self.get_entry(interaction.guild.id, interaction.user.id):
+        entry = self.get_entry(interaction.guild.id, interaction.user.id)
+        if entry is None:
             await interaction.response.send_message(
                 "ℹ️ Trage zuerst deinen Roblox-Benutzernamen ein. Danach kannst du hier deinen IC-Rechte-Status auswählen.",
                 ephemeral=True,
@@ -625,7 +720,11 @@ class RobloxTeamRosterCog(commands.Cog):
                 ephemeral=True,
             )
         else:
-            await interaction.followup.send("❌ Dein Eintrag konnte nicht aktualisiert werden.", ephemeral=True)
+            latest = self.get_entry(interaction.guild.id, interaction.user.id)
+            message = "ℹ️ Dieser Status ist schon gespeichert." if latest else "❌ Dein Eintrag konnte nicht aktualisiert werden."
+            await interaction.followup.send(message, ephemeral=True)
+        if changed and status == IC_RIGHTS_NEEDED:
+            await self._notify_leadership(interaction.guild, interaction.user, entry["roblox_username"])
 
     async def _open_remove_entry(self, interaction: discord.Interaction) -> None:
         if interaction.guild is None:
@@ -669,7 +768,8 @@ class RobloxTeamRosterCog(commands.Cog):
     async def on_member_update(self, before: discord.Member, after: discord.Member):
         if before.roles == after.roles and before.display_name == after.display_name:
             return
-        if self.get_entry(after.guild.id, after.id) is None:
+        entry = self.get_entry(after.guild.id, after.id)
+        if entry is None:
             return
         if self.is_team_member(after):
             self.update_member_snapshot(
@@ -679,6 +779,13 @@ class RobloxTeamRosterCog(commands.Cog):
             # Losing team roles must never erase the IC-rights record.
             self.update_member_snapshot(after.guild.id, after, None)
         await self.refresh_panel()
+        if (
+            before.roles != after.roles
+            and entry["ic_rights_status"] != IC_RIGHTS_AVAILABLE
+            and self.is_eligible_for_ic_rights(after)
+            and not self.is_eligible_for_ic_rights(before)
+        ):
+            await self._notify_leadership(after.guild, after, entry["roblox_username"])
 
     async def _sync_guild_team_roles(self, guild: discord.Guild, reason: str) -> None:
         """Recalculate role snapshots for every saved member after hierarchy changes."""
@@ -881,6 +988,8 @@ class RobloxUsernameModal(discord.ui.Modal):
                 else "✅ Dein Roblox-Benutzername wurde aktualisiert.",
                 ephemeral=True,
             )
+            if not self.editing:
+                await self.cog._notify_leadership(interaction.guild, interaction.user, username, registered=True)
         except (sqlite3.Error, OSError) as exc:
             print(f"⚠️ Roblox-Namensliste: Speichern fehlgeschlagen ({type(exc).__name__}).")
             await interaction.followup.send("❌ Dein Eintrag konnte wegen eines Speicherfehlers nicht gesichert werden. Bitte versuche es erneut.", ephemeral=True)
@@ -903,6 +1012,21 @@ class ICRightsSelect(discord.ui.Select):
 
     async def callback(self, interaction: discord.Interaction):
         await self.cog._set_ic_rights(interaction, self.values[0])
+
+
+class ICCommandsSelect(discord.ui.Select):
+    def __init__(self, cog: RobloxTeamRosterCog):
+        self.cog = cog
+        super().__init__(
+            placeholder="Person für Notruf-Hamburg-Befehle auswählen",
+            options=[discord.SelectOption(label="Keine Einträge", value="none")],
+            disabled=True,
+            custom_id="pulse_roblox_roster:ic_commands",
+            row=3,
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.cog._show_commands(interaction, _safe_int(self.values[0]))
 
 
 class RobloxRosterView(PulseView):
@@ -960,6 +1084,8 @@ class RobloxRosterView(PulseView):
         )
         self.remove_button.callback = self._remove_entry_callback
         self.add_item(self.remove_button)
+        self.commands_select = ICCommandsSelect(cog)
+        self.add_item(self.commands_select)
 
     async def _register_callback(self, interaction: discord.Interaction):
         await self.cog._open_register(interaction)
