@@ -3,10 +3,10 @@
 Automatisch erzeugt von `python tools/route_map.py` aus dem laufenden FastAPI-Objekt (nicht von Hand bearbeiten).
 Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, `admin_ctx`, `perm=`) – Hinweis, kein Beweis.
 
-- **Effektive Routen (Methode × Pfad):** 501
+- **Effektive Routen (Methode × Pfad):** 503
 - **Doppelt registriert:** 1 → `GET /ultimate`
 - **Im Quelltext registriert, zur Laufzeit verdrängt:** 5
-- **Ohne erkennbare Prüfung:** 58 (Login/OAuth/Health/Bewerbungsportal/öffentliche Seiten – einzeln prüfen)
+- **Ohne erkennbare Prüfung:** 60 (Login/OAuth/Health/Bewerbungsportal/öffentliche Seiten – einzeln prüfen)
 
 > Achtung `remove_and_add` (`pulse_pro.py`): ersetzt nur die angegebenen HTTP-Methoden; andere Methoden desselben Pfads bleiben erhalten.
 
@@ -597,6 +597,8 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | GET | `/static/public.css` | `pulse_public_site.register.<locals>.add_static.<locals>.handler` | pulse_public_site.py:836 | — (öffentlich/keine erkennbare Prüfung) |
 | GET | `/static/public.js` | `pulse_public_site.register.<locals>.add_static.<locals>.handler` | pulse_public_site.py:836 | — (öffentlich/keine erkennbare Prüfung) |
 | GET | `/static/pulse.css` | `pulse_web.ui.static_pulse_css` | pulse_web/ui.py:687 | — (öffentlich/keine erkennbare Prüfung) |
+| GET | `/static/seasonal.css` | `pulse_public_site.register.<locals>.add_static.<locals>.handler` | pulse_public_site.py:849 | — (öffentlich/keine erkennbare Prüfung) |
+| GET | `/static/seasonal.js` | `pulse_public_site.register.<locals>.add_static.<locals>.handler` | pulse_public_site.py:849 | — (öffentlich/keine erkennbare Prüfung) |
 
 ### `/stats` (1)
 

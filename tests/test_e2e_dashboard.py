@@ -164,6 +164,48 @@ class _PreviewE2EBase(unittest.TestCase):
         return page.locator(f'#toast[role="{role}"]').inner_text()
 
 
+class SeasonalDesignE2ETests(_PreviewE2EBase):
+    def test_snow_toggle_persists_and_berlin_midnight_changes_the_design(self):
+        page, errors = self._page(timezone_id="America/Los_Angeles")
+        # December 30 in Berlin, still afternoon in the browser's timezone.
+        page.clock.install(time=datetime(2026, 12, 30, 22, 58, 50, tzinfo=timezone.utc))
+        self.assertEqual(page.goto(self._url("/dashboard")).status, 200)
+        snow = page.get_by_role("button", name="Schneeflocken", exact=True)
+        self.assertEqual(snow.get_attribute("aria-pressed"), "true")
+        particles = page.locator(".pulse-season-particles")
+        self.assertEqual(particles.locator("span").count(), 24)
+        self.assertFalse(page.evaluate("window.PulseParticles.stats().running"))
+        snow.click()
+        self.assertEqual(snow.get_attribute("aria-pressed"), "false")
+        self.assertEqual(particles.count(), 0)
+        page.reload()
+        self.assertEqual(snow.get_attribute("aria-pressed"), "false")
+
+        page.clock.fast_forward(85_000)
+        page.get_by_text("Guten Rutsch!", exact=True).wait_for()
+        confetti = page.get_by_role("button", name="Konfetti", exact=True)
+        self.assertEqual(confetti.get_attribute("aria-pressed"), "false")
+        confetti.click()
+        self.assertEqual(confetti.get_attribute("aria-pressed"), "true")
+        self.assertEqual(particles.locator("span").count(), 24)
+        self.assertEqual(errors, [])
+
+    def test_new_year_mobile_reduced_motion_and_return_to_regular_design(self):
+        page, errors = self._page(viewport={"width": 375, "height": 812}, is_mobile=True, reduced_motion="reduce")
+        page.clock.set_fixed_time(datetime(2026, 12, 31, 23, 30, tzinfo=timezone.utc))
+        self.assertEqual(page.goto(self._url("/dashboard")).status, 200)
+        page.get_by_text("Frohes neues Jahr!", exact=True).wait_for()
+        self.assertTrue(page.get_by_role("button", name="Konfetti", exact=True).is_disabled())
+        self.assertEqual(page.locator(".pulse-season-particles").count(), 0)
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 1)
+
+        page.clock.set_fixed_time(datetime(2027, 1, 1, 23, 30, tzinfo=timezone.utc))
+        page.reload()
+        self.assertEqual(page.locator(".pulse-season-banner").count(), 0)
+        self.assertIsNone(page.locator("html").get_attribute("data-pulse-season"))
+        self.assertEqual(errors, [])
+
+
 class DashboardSaveE2ETests(_PreviewE2EBase):
     def _goal_input(self, page):
         # Aktiver Handler: pulse_pro überschreibt /settings, Formular postet an /settings/pro-goal

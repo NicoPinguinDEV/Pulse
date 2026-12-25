@@ -123,6 +123,8 @@
  "GET /static/public.css -> pulse_public_site.register.<locals>.add_static.<locals>.handler",
  "GET /static/public.js -> pulse_public_site.register.<locals>.add_static.<locals>.handler",
  "GET /static/pulse.css -> pulse_web.ui.static_pulse_css",
+ "GET /static/seasonal.css -> pulse_public_site.register.<locals>.add_static.<locals>.handler",
+ "GET /static/seasonal.js -> pulse_public_site.register.<locals>.add_static.<locals>.handler",
  "GET /stats -> pulse_pro.register.<locals>.stats_v5",
  "GET /status -> pulse_phase7.register.<locals>.public_status_page",
  "GET /status.json -> pulse_phase7.register.<locals>.public_status_json",

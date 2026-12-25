@@ -133,6 +133,7 @@ PUBLIC_GET = {"/", "/favicon.ico", "/callback", "/apply", "/health", "/healthz",
               "/recovery/authorize",  # Public, voluntary Discord OAuth consent page; eligibility is checked at callback
               "/team-login", "/regelwerk", "/faq", "/fraktionen", "/news", "/team-vorstellung", "/nutzungsbedingungen",
               "/impressum", "/datenschutz", "/cookies", "/sicherheit", "/static/public.css", "/static/public.js",
+              "/static/seasonal.css", "/static/seasonal.js",
               "/status", "/status.json"}  # F-08: public status page on purpose (404 while off, no personal data)
 PUBLIC_GET_PREFIXES = ("/news/",)  # Published news detail pages; missing IDs correctly return 404.
 # Write routes that are public on purpose: the application portal (own session check inside) and the

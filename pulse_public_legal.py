@@ -296,6 +296,7 @@ STORAGE = (
     ("Bewerbungsentwurf", "Local Storage", "Bewahrt einen nicht abgesendeten Entwurf lokal im Browser auf; manuell löschbar", "Nach 30 Tagen ohne Änderung abgelaufen; Entfernung beim nächsten Formularaufruf; nach Absenden entfernt"),
     ("Formularentwürfe, Scrollposition", "Session Storage", "Stellt das Dashboard nach dem Speichern wieder her", "Bis zum Schließen des Tabs"),
     ("theme, pulse.sidebar.collapsed", "Local Storage", "Merkt sich Darstellung und Seitenleiste im Dashboard", "Bis zum Löschen"),
+    ("pulse:seasonal-effects", "Local Storage", "Merkt sich nach dem Umschalten, ob Schneeflocken und Konfetti angezeigt werden", "Bis zum Löschen"),
 )
 
 
