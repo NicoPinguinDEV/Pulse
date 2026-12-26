@@ -45,9 +45,11 @@
 
     function updateEffects() {
         const preference = root.dataset.appearanceEffects;
-        const enabled = (preference ? preference === "on" : effectsEnabled) && !reducedMotion.matches;
-        button.disabled = reducedMotion.matches;
-        if (button.disabled) button.title = "Dein Gerät hat reduzierte Bewegung aktiviert.";
+        const motionDisabled = root.dataset.appearanceMotion === "off";
+        button.disabled = motionDisabled || reducedMotion.matches;
+        const enabled = (preference ? preference === "on" : effectsEnabled) && !button.disabled;
+        if (motionDisabled) button.title = "Animationen sind in deinen persönlichen Einstellungen ausgeschaltet.";
+        else if (reducedMotion.matches) button.title = "Dein Gerät hat reduzierte Bewegung aktiviert.";
         else button.removeAttribute("title");
         button.setAttribute("aria-pressed", String(enabled));
         if (!phase || !enabled) {
@@ -76,8 +78,8 @@
     }
 
     function refresh() {
-        const nextPhase = currentPhase();
-        if (nextPhase === phase) return;
+        const nextPhase = root.dataset.appearanceSurfaces === "paper" ? "" : currentPhase();
+        if (nextPhase === phase) return false;
         phase = nextPhase;
         if (phase) {
             const snow = phase === "christmas";
@@ -93,6 +95,7 @@
         }
         document.dispatchEvent(new Event("pulse:season-change"));
         updateEffects();
+        return true;
     }
 
     button.addEventListener("click", () => {
@@ -104,7 +107,9 @@
         try { localStorage.setItem(storageKey, effectsEnabled ? "on" : "off"); } catch (_) {}
         updateEffects();
     });
-    document.addEventListener("pulse:appearance-change", updateEffects);
+    document.addEventListener("pulse:appearance-change", () => {
+        if (!refresh()) updateEffects();
+    });
     window.addEventListener("storage", event => {
         if (event.key !== storageKey) return;
         effectsEnabled = event.newValue !== "off";

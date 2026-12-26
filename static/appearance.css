@@ -41,6 +41,7 @@
 :root[data-appearance-accent="ocean"] { --p: #175caa; --p2: #114987; --appearance-bright: #83b9ff; }
 :root[data-appearance-accent="forest"] { --p: #236947; --p2: #195137; --appearance-bright: #88d9ad; }
 :root[data-appearance-accent="violet"] { --p: #6939a0; --p2: #522884; --appearance-bright: #cbadff; }
+:root[data-appearance-accent="ink"] { --p: #191919; --p2: #191919; --appearance-bright: #eee; }
 :root[data-appearance-accent]:not([data-appearance-accent="pulse"]) {
     --p3: var(--appearance-bright);
     --glow: color-mix(in srgb, var(--appearance-bright) 20%, transparent);
@@ -103,7 +104,8 @@
     background: var(--bg);
 }
 [data-appearance-backdrop="plain"] #pulseParticles,
-[data-appearance-backdrop="grid"] #pulseParticles { display: none; }
+[data-appearance-backdrop="grid"] #pulseParticles,
+[data-appearance-motion="off"] #pulseParticles { display: none; }
 :root[data-appearance-backdrop="grid"] {
     background-color: var(--bg);
     background-image:
@@ -155,3 +157,67 @@
     padding: .2rem;
 }
 [data-appearance-navigation="soft"] #pulseSidebar .pulse-nav-group > summary { margin: 0; padding-block: .6rem; }
+
+:root[data-appearance-motion="off"],
+[data-appearance-motion="off"] *,
+[data-appearance-motion="off"] *::before,
+[data-appearance-motion="off"] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+}
+
+:root[data-appearance-surfaces="paper"] {
+    --bg: #fff;
+    --surface: #fff;
+    --surface2: #fff;
+    --surface3: #f3f3f3;
+    --border: #aaa;
+    --text: #000;
+    --muted: #000;
+    --shadow: none;
+    --glow: transparent;
+}
+[data-appearance-surfaces="paper"] body {
+    background: transparent !important;
+    background-image: none !important;
+}
+[data-appearance-surfaces="paper"] body,
+[data-appearance-surfaces="paper"] body :where(*):not(svg, svg *) {
+    color: #000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+}
+[data-appearance-surfaces="paper"] :is(#pulseSidebar, #pulseMobileBtn, .pulse-topbar, .pulse-card, .pulse-stat,
+    .pulse-hero, .pulse-hero-box, .pulse-row, .pulse-pill, .pulse-alert, .pulse-input,
+    .pulse-modal, .pulse-appearance, .pulse-legacy :is(.card, .hero, .row),
+    main :is(button, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea, pre),
+    [class*="bg-slate-"], [class*="bg-indigo-"], [class*="bg-violet-"], [class*="bg-emerald-"],
+    [class*="bg-rose-"], [class*="bg-amber-"], .pulse-btn, .pulse-icon-btn, .pulse-brand-mark) {
+    background: #fff !important;
+    color: #000 !important;
+    border-color: var(--border) !important;
+    box-shadow: none !important;
+    backdrop-filter: none;
+}
+[data-appearance-surfaces="paper"] :is(.pulse-hero, .pulse-card, .pulse-stat, .pulse-topbar)::before,
+[data-appearance-surfaces="paper"] :is(.pulse-hero, .pulse-card, .pulse-stat, .pulse-topbar)::after,
+[data-appearance-surfaces="paper"] #pulseSidebar nav .nav-active::before { display: none; }
+:root[data-appearance-surfaces="paper"] #pulseSidebar nav .nav-active,
+:root[data-appearance-surfaces="paper"] #pulseSidebar .pulse-area-switch a.on {
+    background: #eee !important;
+    color: #000 !important;
+    border-color: #777 !important;
+    box-shadow: none !important;
+    text-decoration: underline;
+}
+[data-appearance-surfaces="paper"] :is(.pulse-progress, .pulse-legacy .progress) {
+    background: #fff !important;
+    border-color: var(--border) !important;
+}
+[data-appearance-surfaces="paper"] :is(.pulse-progress > span, .pulse-legacy .progress > div) {
+    background: #333 !important;
+    box-shadow: none !important;
+}
+[data-appearance-surfaces="paper"] main a[href]:not(.pulse-btn) { text-decoration: underline; }
+[data-appearance-surfaces="paper"] :focus-visible { outline-color: #000 !important; }
