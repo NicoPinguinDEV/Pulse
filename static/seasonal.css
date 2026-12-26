@@ -12,10 +12,6 @@
     --season-glow: rgb(255 199 102 / 28%);
 }
 
-[data-pulse-season] #pulseParticles {
-    visibility: hidden;
-}
-
 .pulse-season-banner {
     position: relative;
     isolation: isolate;
