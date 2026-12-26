@@ -14,7 +14,7 @@
         theme: "dark", accent: "pulse", cards: "classic", width: "standard",
         density: "standard", effects: true,
         cursor: "ring", type: "sans", surfaces: "standard", backdrop: "standard",
-        navigation: "standard", header: "sticky",
+        navigation: "standard", header: "sticky", motion: "on",
     };
     const presets = {
         pulse: defaults,
@@ -30,6 +30,11 @@
         aurora: {
             ...defaults, accent: "violet", width: "wide", cursor: "dot", surfaces: "glass",
             backdrop: "glow", navigation: "soft",
+        },
+        paper: {
+            ...defaults, theme: "light", accent: "ink", cards: "flat", effects: false,
+            cursor: "system", type: "serif", surfaces: "paper", backdrop: "plain",
+            navigation: "lined", header: "static", motion: "off",
         },
     };
     let preferences;

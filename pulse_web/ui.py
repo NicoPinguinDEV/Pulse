@@ -84,6 +84,7 @@ def _appearance_dialog(user_id):
                 <option value="studio">Studio · hell und ruhig</option>
                 <option value="terminal">Terminal · kompakt und geradlinig</option>
                 <option value="aurora">Aurora · dunkel mit Glasflächen</option>
+                <option value="paper">Klassisch weiß · schlicht und ohne Animationen</option>
             </select></label>
             <div class="pulse-appearance-grid">
                 <label>Helligkeit<select class="pulse-input" name="theme">
@@ -92,7 +93,7 @@ def _appearance_dialog(user_id):
                 </select></label>
                 <label>Akzentfarbe<select class="pulse-input" name="accent">
                     <option value="pulse">Pulse-Koralle</option><option value="ocean">Ozeanblau</option>
-                    <option value="forest">Waldgrün</option><option value="violet">Violett</option>
+                    <option value="forest">Waldgrün</option><option value="violet">Violett</option><option value="ink">Schwarz</option>
                 </select></label>
                 <label>Kartenstil<select class="pulse-input" name="cards">
                     <option value="classic">Abgerundet</option><option value="flat">Geradlinig</option>
@@ -115,6 +116,7 @@ def _appearance_dialog(user_id):
                 <label>Flächen<select class="pulse-input" name="surfaces">
                     <option value="standard">Pulse Original</option><option value="solid">Matt</option>
                     <option value="glass">Glas</option>
+                    <option value="paper">Schlicht weiß</option>
                 </select></label>
                 <label>Hintergrund<select class="pulse-input" name="backdrop">
                     <option value="standard">Pulse Original</option><option value="plain">Einfarbig</option>
@@ -127,11 +129,14 @@ def _appearance_dialog(user_id):
                 <label>Kopfzeile<select class="pulse-input" name="header">
                     <option value="sticky">Beim Scrollen sichtbar</option><option value="static">Scrollt mit</option>
                 </select></label>
+                <label>Animationen<select class="pulse-input" name="motion">
+                    <option value="on">An</option><option value="off">Aus</option>
+                </select></label>
             </div>
             <label class="pulse-appearance-effects">
                 <input type="checkbox" name="effects" checked> Schneeflocken und Konfetti anzeigen
             </label>
-            <p>Saisonale Animationen berücksichtigen die Bewegungseinstellung deines Geräts.</p>
+            <p>Animationen berücksichtigen die Bewegungseinstellung deines Geräts.</p>
             <div class="pulse-appearance-actions">
                 <a class="pulse-btn ghost" href="/me/layouts">Startseiten-Module anordnen</a>
                 <button type="button" class="pulse-btn ghost" data-appearance-reset>Design zurücksetzen</button>
