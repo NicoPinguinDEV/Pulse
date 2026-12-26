@@ -846,6 +846,34 @@ class TeamMemberPermissionE2ETests(_PreviewE2EBase):
         self.assertEqual(settings.evaluate("(el) => getComputedStyle(el).cursor"), "none")
         self.assertEqual(errors, [])
 
+    def test_full_design_preset_and_independent_cursor_are_saved(self):
+        page, errors = self._page(viewport={"width": 1440, "height": 900})
+        self.assertEqual(page.goto(self._url("/me")).status, 200)
+        settings = page.get_by_role("button", name="Persönliche Einstellungen")
+        settings.click()
+        dialog = page.get_by_role("dialog", name="Persönliche Einstellungen")
+        preset = dialog.get_by_label("Designvorlage")
+        preset.select_option("studio")
+        self.assertEqual(dialog.get_by_label("Mauszeiger").input_value(), "system")
+        self.assertIn("Georgia", page.locator("body").evaluate("(el) => getComputedStyle(el).fontFamily"))
+        self.assertEqual(page.locator("html").get_attribute("data-appearance-navigation"), "soft")
+        dialog.get_by_label("Mauszeiger").select_option("dot")
+        self.assertEqual(preset.input_value(), "")
+        self.assertEqual(dialog.get_by_label("Schriftstil").input_value(), "serif")
+        dialog.get_by_role("button", name="Einstellungen schließen").click()
+        self.assertEqual(page.locator("#pulseCustomCursor .pulse-cursor-ring").evaluate(
+            "(el) => getComputedStyle(el).display"), "none")
+
+        page.reload()
+        self.assertEqual(page.locator("html").get_attribute("data-appearance-cursor"), "dot")
+        self.assertEqual(page.locator("html").get_attribute("data-appearance-type"), "serif")
+        settings.click()
+        preset.select_option("terminal")
+        dialog.get_by_role("button", name="Einstellungen schließen").click()
+        self.assertIn("Consolas", page.locator("body").evaluate("(el) => getComputedStyle(el).fontFamily"))
+        self.assertNotEqual(settings.evaluate("(el) => getComputedStyle(el).cursor"), "none")
+        self.assertEqual(errors, [])
+
     def test_admin_pages_are_forbidden(self):
         page, _ = self._page()
         self.assertEqual(page.goto(self._url("/me")).status, 200)
