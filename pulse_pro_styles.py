@@ -209,14 +209,16 @@ PULSE_INTERACTION_CSS = r"""
 /* Phase 16.0 – cursor-first interaction layer. The existing red/black Pulse tokens remain authoritative. */
 @media (pointer:fine) and (hover:hover) and (prefers-reduced-motion:no-preference) {
   /* The custom cursor lives outside the browser's modal top layer. */
-  body.pulse-cursor-enabled:where(:not(:has(dialog:modal))),
-  body.pulse-cursor-enabled:where(:not(:has(dialog:modal))) *{cursor:none!important}
-  body.pulse-cursor-enabled input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=file]),
-  body.pulse-cursor-enabled textarea,body.pulse-cursor-enabled [contenteditable="true"]{cursor:text!important}
+  :where(html:not([data-appearance-cursor="system"])) body.pulse-cursor-enabled:where(:not(:has(dialog:modal))),
+  :where(html:not([data-appearance-cursor="system"])) body.pulse-cursor-enabled:where(:not(:has(dialog:modal))) *{cursor:none!important}
+  :where(html:not([data-appearance-cursor="system"])) body.pulse-cursor-enabled input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=file]),
+  :where(html:not([data-appearance-cursor="system"])) body.pulse-cursor-enabled :is(textarea,[contenteditable="true"]){cursor:text!important}
 }
 #pulseCustomCursor{--pulse-cursor-x:-100px;--pulse-cursor-y:-100px;position:fixed;inset:0;z-index:10000;pointer-events:none;opacity:0;contain:layout style;transition:opacity .14s ease}
 #pulseCustomCursor.is-visible{opacity:1}
 body:has(dialog:modal) #pulseCustomCursor{visibility:hidden}
+[data-appearance-cursor="system"] #pulseCustomCursor{display:none}
+[data-appearance-cursor="dot"] #pulseCustomCursor .pulse-cursor-ring{display:none}
 #pulseCustomCursor .pulse-cursor-ring,#pulseCustomCursor .pulse-cursor-dot{position:absolute;left:var(--pulse-cursor-x);top:var(--pulse-cursor-y);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%)}
 #pulseCustomCursor .pulse-cursor-ring{width:34px;height:34px;border:1px solid rgba(255,148,123,.68);background:rgba(255,118,92,.035);box-shadow:0 0 0 1px rgba(255,118,92,.045),0 0 22px rgba(255,118,92,.12);transition:left .13s cubic-bezier(.2,.8,.2,1),top .13s cubic-bezier(.2,.8,.2,1),width .18s ease,height .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}
 #pulseCustomCursor .pulse-cursor-dot{width:5px;height:5px;background:#FF947B;box-shadow:0 0 12px rgba(255,148,123,.72)}

@@ -7,11 +7,30 @@
     const root = document.documentElement;
     const key = `pulse:appearance:${dialog.dataset.account}`;
     const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
-    const fields = [...dialog.querySelectorAll("select, input[type=checkbox]")];
+    const fields = [...dialog.querySelectorAll("select[name], input[type=checkbox]")];
+    const preset = dialog.querySelector("[data-appearance-preset]");
     const status = dialog.querySelector("[data-appearance-status]");
     const defaults = {
         theme: "dark", accent: "pulse", cards: "classic", width: "standard",
         density: "standard", effects: true,
+        cursor: "ring", type: "sans", surfaces: "standard", backdrop: "standard",
+        navigation: "standard", header: "sticky",
+    };
+    const presets = {
+        pulse: defaults,
+        studio: {
+            ...defaults, theme: "light", accent: "ocean", width: "focused", effects: false,
+            cursor: "system", type: "serif", surfaces: "solid", backdrop: "plain",
+            navigation: "soft", header: "static",
+        },
+        terminal: {
+            ...defaults, accent: "forest", cards: "flat", width: "wide", density: "compact", effects: false,
+            cursor: "system", type: "mono", surfaces: "solid", backdrop: "grid", navigation: "lined",
+        },
+        aurora: {
+            ...defaults, accent: "violet", width: "wide", cursor: "dot", surfaces: "glass",
+            backdrop: "glow", navigation: "soft",
+        },
     };
     let preferences;
 
@@ -34,15 +53,19 @@
             const value = preferences[field.name];
             if (field.type === "checkbox") {
                 field.checked = value !== false;
+                preferences[field.name] = field.checked;
                 continue;
             }
             field.value = value;
             if (!field.value) field.value = defaults[field.name];
+            preferences[field.name] = field.value;
             root.dataset[`appearance${field.name[0].toUpperCase()}${field.name.slice(1)}`] = field.value;
         }
         const theme = root.dataset.appearanceTheme;
         root.classList.toggle("dark", theme === "dark" || (theme === "system" && systemDark.matches));
         root.dataset.appearanceEffects = dialog.querySelector("[name=effects]").checked ? "on" : "off";
+        preset.value = Object.keys(presets).find(name =>
+            fields.every(field => preferences[field.name] === presets[name][field.name])) || "";
         document.dispatchEvent(new Event("pulse:appearance-change"));
     }
 
@@ -65,6 +88,14 @@
             save();
         });
     }
+    preset.addEventListener("change", () => {
+        if (!Object.hasOwn(presets, preset.value)) {
+            render();
+            return;
+        }
+        preferences = { ...presets[preset.value] };
+        save();
+    });
     dialog.querySelector("[data-appearance-reset]").addEventListener("click", () => {
         preferences = { ...defaults };
         save();

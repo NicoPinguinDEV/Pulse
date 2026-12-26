@@ -154,19 +154,21 @@ PARTICLE_JS = r"""
     if(!cv||!cv.isConnected){destroy();return;}  // canvas removed/replaced: release everything
     step(t); draw(t); raf=requestAnimationFrame(frame);
   }
-  function start(){if(running||RM.matches||document.documentElement.dataset.pulseSeason||document.visibilityState==='hidden')return; running=true; raf=requestAnimationFrame(frame);}
+  function backgroundHidden(){const data=document.documentElement.dataset;return data.pulseSeason||data.appearanceBackdrop==='plain'||data.appearanceBackdrop==='grid';}
+  function start(){if(running||RM.matches||backgroundHidden()||document.visibilityState==='hidden')return; running=true; raf=requestAnimationFrame(frame);}
   function stop(){running=false; cancelAnimationFrame(raf); raf=0;}
   function onMove(e){if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen')return; mouse.x=e.clientX; mouse.y=e.clientY; mouse.on=true;}
   function onOut(e){if(!e.relatedTarget)mouse.on=false;}
   function onResize(){if(!resizeQ)resizeQ=requestAnimationFrame(resize);}
   function onVis(){document.visibilityState==='hidden'?stop():start();}
   function onMotion(){if(RM.matches){stop(); mouse.on=false; draw(0);} else start();}
-  function onSeason(){document.documentElement.dataset.pulseSeason?stop():start();}
+  function onSeason(){backgroundHidden()?stop():start();}
   function destroy(){
     stop(); cancelAnimationFrame(resizeQ);
     window.removeEventListener('pointermove',onMove); document.removeEventListener('pointerout',onOut);
     window.removeEventListener('resize',onResize); document.removeEventListener('visibilitychange',onVis);
     document.removeEventListener('pulse:season-change',onSeason);
+    document.removeEventListener('pulse:appearance-change',onSeason);
     if(RM.removeEventListener)RM.removeEventListener('change',onMotion);
     if(cv&&cv.isConnected)cv.remove(); cv=ctx=null; parts=[]; window.PulseParticles=null;
   }
@@ -178,6 +180,7 @@ PARTICLE_JS = r"""
     window.addEventListener('pointermove',onMove,{passive:true}); document.addEventListener('pointerout',onOut,{passive:true});
     window.addEventListener('resize',onResize,{passive:true}); document.addEventListener('visibilitychange',onVis);
     document.addEventListener('pulse:season-change',onSeason);
+    document.addEventListener('pulse:appearance-change',onSeason);
     if(RM.addEventListener)RM.addEventListener('change',onMotion);
     draw(0); start();
   }
@@ -220,6 +223,7 @@ PULSE_INTERACTION_JS = r"""
     document.body.classList.toggle("pulse-cursor-hover",!!interactive&&!textEntry);
   }
   function move(event){
+    if(document.documentElement.dataset.appearanceCursor==="system")return;
     if(event.pointerType&&event.pointerType!=="mouse"){
       root.classList.remove("is-visible");
       setHover(null);
