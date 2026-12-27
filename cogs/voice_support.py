@@ -1048,6 +1048,9 @@ class VoiceSupport(commands.Cog):
             channel_id(case.get("waiting_room_id") or cfg.get("waiting_room_channel_id"))
             if shared_wait else channel_id(case.get("channel_id"))
         )
+        auto_music = self._auto_music_cog()
+        if auto_music and guild and auto_music.manages_waiting_room(guild.id, room_id, cfg):
+            return False
         channel = guild.get_channel(room_id) if guild else None
         if not isinstance(channel, discord.VoiceChannel):
             return False
@@ -1062,11 +1065,7 @@ class VoiceSupport(commands.Cog):
                 self._music_warning_logged = True
             return False
 
-        auto_music = None
         handoff_pending = False
-        get_cog = getattr(self.bot, "get_cog", None)
-        if callable(get_cog):
-            auto_music = get_cog("AutoChannelMusic")
         handoff = getattr(auto_music, "yield_to_voice_support", None)
         if callable(handoff):
             handoff_pending = await handoff(guild.id)
@@ -1152,6 +1151,9 @@ class VoiceSupport(commands.Cog):
     async def _continue_waiting_audio(self, guild_id: int, room_id: int, previous_case_id: str):
         """Repeat the selected track while a waiting member is still present."""
         cfg = get_config()
+        auto_music = self._auto_music_cog()
+        if auto_music and auto_music.manages_waiting_room(guild_id, room_id, cfg):
+            return
         guild = self.bot.get_guild(channel_id(guild_id))
         channel = guild.get_channel(channel_id(room_id)) if guild else None
         if not cfg.get("active") or not isinstance(channel, discord.VoiceChannel):
@@ -1553,9 +1555,16 @@ class VoiceSupport(commands.Cog):
     async def _closed_music(self, channel_id_: int):
         await self._disconnect_music(channel_id_)
 
+    def _auto_music_cog(self):
+        get_cog = getattr(self.bot, "get_cog", None)
+        return get_cog("AutoChannelMusic") if callable(get_cog) else None
+
     async def _disconnect_music(self, channel_id_: int):
         for client in list(self.bot.voice_clients):
             if client.channel and client.channel.id == channel_id_:
+                auto_music = self._auto_music_cog()
+                if auto_music and auto_music.manages_waiting_room(client.guild.id, channel_id_, get_config()):
+                    continue
                 try:
                     if client.is_playing():
                         client.stop()
@@ -1595,6 +1604,8 @@ class VoiceSupport(commands.Cog):
         # the shared waiting room so the bot does not remain there indefinitely.
         waiting_room_id = channel_id(cfg.get("waiting_room_channel_id"))
         support_guild_id = channel_id(cfg.get("guild_id"))
+        auto_music = self._auto_music_cog()
+        auto_managed = auto_music and auto_music.manages_waiting_room(support_guild_id, waiting_room_id, cfg)
         active_shared_wait = any(
             isinstance(item, dict)
             and item.get("waiting_in_shared_room")
@@ -1602,7 +1613,7 @@ class VoiceSupport(commands.Cog):
             and channel_id(item.get("guild_id")) == support_guild_id
             for item in cases
         )
-        if waiting_room_id and support_guild_id and not active_shared_wait:
+        if waiting_room_id and support_guild_id and not active_shared_wait and not auto_managed:
             for voice_client in list(self.bot.voice_clients):
                 if (
                     voice_client.guild.id == support_guild_id

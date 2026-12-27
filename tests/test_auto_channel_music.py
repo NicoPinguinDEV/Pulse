@@ -104,6 +104,9 @@ class AutoMusicTests(unittest.TestCase):
         self.bot.get_guild = lambda guild_id: self.guild if guild_id == 1 else None
         self.bot.guilds = [self.guild]
         self.cog = music.AutoChannelMusic(self.bot)
+        config_patch = patch.object(music, "get_voice_support_config", return_value={})
+        config_patch.start()
+        self.addCleanup(config_patch.stop)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.path = Path(temp.name) / "pulse-test-track.mp3"
@@ -277,6 +280,23 @@ class AutoMusicTests(unittest.TestCase):
         self.assertEqual(old_client.disconnect_calls, 1)
         self.assertEqual(self.primary.connect_calls, 1)
         self.assertEqual(self.primary.client.play_calls, 1)
+
+    def test_move_without_discord_confirmation_reconnects_to_support(self):
+        async def scenario():
+            self.secondary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            client = self.secondary.client
+
+            async def ignored_move(_target):
+                pass
+
+            client.move_to = ignored_move
+            self.primary.members = [FakeMember()]
+            await self.cog.reconcile(self.guild)
+            self.assertFalse(client.connected)
+            self.assertTrue(self.primary.client.is_playing())
+
+        asyncio.run(scenario())
 
     def test_disconnects_when_both_channels_become_empty(self):
         async def scenario():
