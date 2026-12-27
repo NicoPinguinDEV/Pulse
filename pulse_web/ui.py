@@ -73,75 +73,149 @@ def _appearance_dialog(user_id):
     <dialog id="pulseAppearance" class="pulse-appearance" aria-labelledby="pulseAppearanceTitle"
             data-account="{ws.esc(user_id or 'guest')}">
         <form method="dialog" class="pulse-appearance-head" data-no-scroll-restore="true">
-            <h2 id="pulseAppearanceTitle">Persönliche Einstellungen</h2>
+            <div class="pulse-appearance-heading">
+                <span class="pulse-appearance-mark" aria-hidden="true">P</span>
+                <h2 id="pulseAppearanceTitle">Persönliche Einstellungen</h2>
+            </div>
             <button type="submit" class="pulse-icon-btn" aria-label="Einstellungen schließen" autofocus>✕</button>
         </form>
-        <div class="pulse-appearance-body">
-            <p>Änderungen werden sofort in diesem Browser für dein Konto gespeichert.</p>
-            <label class="pulse-appearance-preset">Designvorlage<select class="pulse-input" data-appearance-preset>
-                <option value="">Individuell</option>
-                <option value="pulse">Pulse Original</option>
-                <option value="studio">Studio · hell und ruhig</option>
-                <option value="terminal">Terminal · kompakt und geradlinig</option>
-                <option value="aurora">Aurora · dunkel mit Glasflächen</option>
-                <option value="paper">Klassisch weiß · schlicht und ohne Animationen</option>
-            </select></label>
-            <div class="pulse-appearance-grid">
-                <label>Helligkeit<select class="pulse-input" name="theme">
-                    <option value="dark">Dunkel</option><option value="light">Hell</option>
-                    <option value="system">Systemeinstellung</option>
-                </select></label>
-                <label>Akzentfarbe<select class="pulse-input" name="accent">
-                    <option value="pulse">Pulse-Koralle</option><option value="ocean">Ozeanblau</option>
-                    <option value="forest">Waldgrün</option><option value="violet">Violett</option><option value="ink">Schwarz</option>
-                </select></label>
-                <label>Kartenstil<select class="pulse-input" name="cards">
-                    <option value="classic">Abgerundet</option><option value="flat">Geradlinig</option>
-                </select></label>
-                <label>Seitenbreite<select class="pulse-input" name="width">
-                    <option value="standard">Standard</option><option value="focused">Zentriert</option>
-                    <option value="wide">Gesamte Breite</option>
-                </select></label>
-                <label>Abstände<select class="pulse-input" name="density">
-                    <option value="standard">Normal</option><option value="compact">Kompakt</option>
-                </select></label>
-                <label>Mauszeiger<select class="pulse-input" name="cursor">
-                    <option value="system">Normaler Mauszeiger</option><option value="ring">Pulse-Ring</option>
-                    <option value="dot">Pulse-Punkt</option>
-                </select></label>
-                <label>Schriftstil<select class="pulse-input" name="type">
-                    <option value="sans">Serifenlos</option><option value="serif">Serif</option>
-                    <option value="mono">Monospace</option>
-                </select></label>
-                <label>Flächen<select class="pulse-input" name="surfaces">
-                    <option value="standard">Pulse Original</option><option value="solid">Matt</option>
-                    <option value="glass">Glas</option>
-                    <option value="paper">Schlicht weiß</option>
-                </select></label>
-                <label>Hintergrund<select class="pulse-input" name="backdrop">
-                    <option value="standard">Pulse Original</option><option value="plain">Einfarbig</option>
-                    <option value="grid">Feines Raster</option><option value="glow">Farbverlauf</option>
-                </select></label>
-                <label>Navigation<select class="pulse-input" name="navigation">
-                    <option value="standard">Pulse Original</option><option value="lined">Mit Trennlinien</option>
-                    <option value="soft">Weich abgesetzt</option>
-                </select></label>
-                <label>Kopfzeile<select class="pulse-input" name="header">
-                    <option value="sticky">Beim Scrollen sichtbar</option><option value="static">Scrollt mit</option>
-                </select></label>
-                <label>Animationen<select class="pulse-input" name="motion">
-                    <option value="on">An</option><option value="off">Aus</option>
-                </select></label>
+        <div class="pulse-appearance-scroll">
+            <div class="pulse-appearance-body">
+                <nav class="pulse-appearance-nav" aria-label="Einstellungsbereiche">
+                    <a href="#pulseAppearance-presets">Vorlagen</a>
+                    <a href="#pulseAppearance-design">Design</a>
+                    <a href="#pulseAppearance-layout">Layout</a>
+                    <a href="#pulseAppearance-effects">Zeiger und Effekte</a>
+                    <a href="#pulseAppearance-home">Startseite</a>
+                </nav>
+                <aside class="pulse-appearance-preview" aria-labelledby="pulseAppearancePreviewTitle">
+                    <div class="pulse-appearance-preview-head">
+                        <h3 id="pulseAppearancePreviewTitle">Live-Vorschau</h3>
+                        <div class="pulse-appearance-switch" role="group" aria-label="Design vergleichen">
+                            <button type="button" data-appearance-view="before" aria-pressed="false">Vorher</button>
+                            <button type="button" data-appearance-view="current" aria-pressed="true">Aktuell</button>
+                        </div>
+                    </div>
+                    <div class="pulse-appearance-demo" data-appearance-demo aria-hidden="true">
+                        <div class="pulse-demo-bar"><strong>P</strong> Pulse TeamOS <span>Mein Pulse</span></div>
+                        <div class="pulse-demo-shell">
+                            <div class="pulse-demo-nav"><b>Übersicht</b><span>Inbox</span><span>Team</span></div>
+                            <div class="pulse-demo-content">
+                                <div class="pulse-demo-hero"><span>Mein Pulse</span><strong>Willkommen zurück</strong></div>
+                                <div class="pulse-demo-cards">
+                                    <div><span>Wochenziel</span><strong>4 von 5 h</strong><i></i></div>
+                                    <div><span>Inbox</span><strong>3 offen</strong></div>
+                                </div>
+                            </div>
+                        </div>
+                        <span class="pulse-demo-effect">✦</span>
+                        <span class="pulse-demo-cursor">↖</span>
+                    </div>
+                    <p class="pulse-appearance-preview-detail" data-appearance-preview-detail></p>
+                </aside>
+                <div class="pulse-appearance-controls">
+                    <label class="pulse-appearance-search">Einstellungen suchen
+                        <input class="pulse-input" type="search" data-appearance-search placeholder="z. B. Akzentfarbe">
+                    </label>
+                    <p class="pulse-appearance-note">Änderungen werden in diesem Browser für dein Konto gespeichert.</p>
+                    <p role="status" data-appearance-status></p>
+                    <p data-appearance-no-results hidden>Keine passenden Einstellungen gefunden.</p>
+                    <section id="pulseAppearance-presets" class="pulse-appearance-section" data-appearance-section tabindex="-1">
+                        <h3>Vorlagen</h3>
+                        <label class="pulse-appearance-preset">Designvorlage<select class="pulse-input" data-appearance-preset>
+                            <option value="">Individuell</option>
+                            <option value="pulse">Pulse Original</option>
+                            <option value="studio">Studio · hell und ruhig</option>
+                            <option value="terminal">Terminal · kompakt und geradlinig</option>
+                            <option value="aurora">Aurora · dunkel mit Glasflächen</option>
+                            <option value="paper">Klassisch weiß · schlicht und ohne Animationen</option>
+                        </select></label>
+                        <div class="pulse-appearance-template-row" data-appearance-saved-template hidden>
+                            <label>Eigene Vorlagen
+                                <select class="pulse-input" data-appearance-templates>
+                                    <option value="">Vorlage auswählen</option>
+                                </select>
+                            </label>
+                            <button type="button" class="pulse-btn ghost" data-appearance-template-delete disabled>Löschen</button>
+                        </div>
+                        <form class="pulse-appearance-template-row" data-appearance-template-form data-no-scroll-restore="true">
+                            <label>Name für die aktuelle Auswahl
+                                <input class="pulse-input" name="templateName" maxlength="40" required placeholder="z. B. Dunkel und kompakt">
+                            </label>
+                            <button type="submit" class="pulse-btn ghost">Vorlage speichern</button>
+                        </form>
+                        <button type="button" class="pulse-btn ghost" data-appearance-reset>Design zurücksetzen</button>
+                    </section>
+                    <section id="pulseAppearance-design" class="pulse-appearance-section" data-appearance-section tabindex="-1">
+                        <h3>Design</h3>
+                        <div class="pulse-appearance-grid">
+                            <label>Helligkeit<select class="pulse-input" name="theme">
+                                <option value="dark">Dunkel</option><option value="light">Hell</option>
+                                <option value="system">Systemeinstellung</option>
+                            </select></label>
+                            <label>Akzentfarbe<select class="pulse-input" name="accent">
+                                <option value="pulse">Pulse-Koralle</option><option value="ocean">Ozeanblau</option>
+                                <option value="forest">Waldgrün</option><option value="violet">Violett</option><option value="ink">Schwarz</option>
+                            </select></label>
+                            <label>Schriftstil<select class="pulse-input" name="type">
+                                <option value="sans">Serifenlos</option><option value="serif">Serif</option>
+                                <option value="mono">Monospace</option>
+                            </select></label>
+                            <label>Flächen<select class="pulse-input" name="surfaces">
+                                <option value="standard">Pulse Original</option><option value="solid">Matt</option>
+                                <option value="glass">Glas</option>
+                                <option value="paper">Schlicht weiß</option>
+                            </select></label>
+                            <label>Hintergrund<select class="pulse-input" name="backdrop">
+                                <option value="standard">Pulse Original</option><option value="plain">Einfarbig</option>
+                                <option value="grid">Feines Raster</option><option value="glow">Farbverlauf</option>
+                            </select></label>
+                        </div>
+                    </section>
+                    <section id="pulseAppearance-layout" class="pulse-appearance-section" data-appearance-section tabindex="-1">
+                        <h3>Layout</h3>
+                        <div class="pulse-appearance-grid">
+                            <label>Kartenstil<select class="pulse-input" name="cards">
+                                <option value="classic">Abgerundet</option><option value="flat">Geradlinig</option>
+                            </select></label>
+                            <label>Seitenbreite<select class="pulse-input" name="width">
+                                <option value="standard">Standard</option><option value="focused">Zentriert</option>
+                                <option value="wide">Gesamte Breite</option>
+                            </select></label>
+                            <label>Abstände<select class="pulse-input" name="density">
+                                <option value="standard">Normal</option><option value="compact">Kompakt</option>
+                            </select></label>
+                            <label>Navigation<select class="pulse-input" name="navigation">
+                                <option value="standard">Pulse Original</option><option value="lined">Mit Trennlinien</option>
+                                <option value="soft">Weich abgesetzt</option>
+                            </select></label>
+                            <label>Kopfzeile<select class="pulse-input" name="header">
+                                <option value="sticky">Beim Scrollen sichtbar</option><option value="static">Scrollt mit</option>
+                            </select></label>
+                        </div>
+                    </section>
+                    <section id="pulseAppearance-effects" class="pulse-appearance-section" data-appearance-section tabindex="-1">
+                        <h3>Zeiger und Effekte</h3>
+                        <div class="pulse-appearance-grid">
+                            <label>Mauszeiger<select class="pulse-input" name="cursor">
+                                <option value="system">Normaler Mauszeiger</option><option value="ring">Pulse-Ring</option>
+                                <option value="dot">Pulse-Punkt</option>
+                            </select></label>
+                            <label>Animationen<select class="pulse-input" name="motion">
+                                <option value="on">An</option><option value="off">Aus</option>
+                            </select></label>
+                        </div>
+                        <label class="pulse-appearance-effects">
+                            <input type="checkbox" name="effects" checked> Schneeflocken und Konfetti anzeigen
+                        </label>
+                        <p>Animationen berücksichtigen die Bewegungseinstellung deines Geräts.</p>
+                    </section>
+                    <section id="pulseAppearance-home" class="pulse-appearance-section" data-appearance-section tabindex="-1">
+                        <h3>Startseite</h3>
+                        <a class="pulse-btn ghost" href="/me/layouts">Startseiten-Module anordnen</a>
+                    </section>
+                </div>
             </div>
-            <label class="pulse-appearance-effects">
-                <input type="checkbox" name="effects" checked> Schneeflocken und Konfetti anzeigen
-            </label>
-            <p>Animationen berücksichtigen die Bewegungseinstellung deines Geräts.</p>
-            <div class="pulse-appearance-actions">
-                <a class="pulse-btn ghost" href="/me/layouts">Startseiten-Module anordnen</a>
-                <button type="button" class="pulse-btn ghost" data-appearance-reset>Design zurücksetzen</button>
-            </div>
-            <p role="status" data-appearance-status></p>
         </div>
     </dialog>"""
 
