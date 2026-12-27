@@ -80,7 +80,7 @@ class FakeVoiceChannel(discord.VoiceChannel):
         self.connect_error = None
         self.client = None
 
-    async def connect(self, self_deaf=True):
+    async def connect(self, *, cls=discord.VoiceClient, self_deaf=True):
         self.connect_calls += 1
         await asyncio.sleep(0)
         if self.connect_error:

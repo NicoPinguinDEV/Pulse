@@ -14,6 +14,7 @@ from pulse_discord_style import card_info, edit_styled, is_v2, layout_from_embed
 from discord.ext import commands, tasks
 import pulse_db as db
 from pulse_jobs import tracked
+from pulse_voice_client import PulseVoiceClient
 from pulse_voice_support_utils import DEFAULT_HOURS, DAYS, DAY_NAMES, shift_is_online, support_open_now
 from pulse_waiting_music import WaitingMusicSource, waiting_music_path
 import pulse_ids as _pulse_ids  # A-09: fixed Discord IDs live in one place
@@ -1097,7 +1098,7 @@ class VoiceSupport(commands.Cog):
                 await voice_client.disconnect(force=True)
                 voice_client = None
             if voice_client is None:
-                voice_client = await channel.connect(self_deaf=True)
+                voice_client = await channel.connect(cls=PulseVoiceClient, self_deaf=True)
             if not voice_client.channel or voice_client.channel.id != channel.id:
                 await cancel_pending_handoff()
                 return False

@@ -143,7 +143,7 @@ class VoiceSupportReconnectTests(unittest.TestCase):
         start = source.index("async def _start_waiting_audio")
         method = source[start:source.index("async def _continue_waiting_audio")]
         check = method.index("not voice_client.is_connected()")
-        self.assertLess(check, method.index("await channel.connect(self_deaf=True)"))
+        self.assertLess(check, method.index("await channel.connect(cls=PulseVoiceClient, self_deaf=True)"))
         self.assertLess(check, method.index("voice_client.play("))
 
 
