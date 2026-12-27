@@ -19,36 +19,36 @@
   },
   "sidebar": {
     "admin_area": {
-      "length": 16106,
-      "sha256": "5de42438cc2747b8599259febef3e7060ef36b574f1461bafc4dad0229c489a8"
+      "length": 22011,
+      "sha256": "4bdb96cbd514c2620aac36920967a9b9286efcb5250cdc52edb517cc2ae1b4d5"
     },
     "admin_dashboard": {
-      "length": 16724,
-      "sha256": "c047f591c46b2288f5d1ed6b3665a07f0a231c1ddf96ed53d98eb4b764c3c277"
+      "length": 22629,
+      "sha256": "f8c1dbd0d38bc8036a3a21f6126b47e1b715e5220e898cec891c4ff4cbc982a2"
     },
     "admin_server_area": {
-      "length": 16106,
-      "sha256": "eaa8d88e797994b4d8ca8783220d39e61279b7f6ccd6b967e68d80488c4e96b3"
+      "length": 22011,
+      "sha256": "4b00bb47fc8cb65f3d1752d204485248632315ed9002079292937ed61d463c32"
     },
     "guest": {
-      "length": 14961,
-      "sha256": "2955d0f378e3e6b9ea1442bfdc77ead8ffc1d0394e71e8ff383695050c30235d"
+      "length": 20866,
+      "sha256": "c3f1337e5d1c2111393ff0c958201e68b9a31ffc2b1efdcc86bcb1b7e5b8d0a6"
     },
     "leader_advanced": {
-      "length": 16607,
-      "sha256": "f2cb56826844452a15ac218a630482aa423e26f4a469178775adb5ab27bf47d0"
+      "length": 22512,
+      "sha256": "c9ee08107433dd8122ae894b391691ddf2f9945735c99016fed7284ab15a4328"
     },
     "leader_factions": {
-      "length": 16630,
-      "sha256": "412ad3ee182f45c46f8359323d5f0a903a49906f628f17798b781a22ff10fb17"
+      "length": 22535,
+      "sha256": "af7cb5182a057252a3f4229d57c49594f10bd7edb457912b62bf29a54c6ea6e7"
     },
     "teamler_inbox_unread": {
-      "length": 15356,
-      "sha256": "fb34bf14c80354e2ec498e3a1f9900a7ba5da4edfddaf727472a986769bd966b"
+      "length": 21261,
+      "sha256": "e043fd9b8156195368b34b85732b744dca0d67837a6417fd8f7d2dc37669a2c8"
     },
     "teamler_me": {
-      "length": 15245,
-      "sha256": "58053e543667fa7693a2664023cea587e2864243406f264f388e508251ed058d"
+      "length": 21150,
+      "sha256": "c3ed6dc643b8fc73a63f413fc7247f665522fd6deee6aac4b61227ba93566abe"
     }
   }
 }
