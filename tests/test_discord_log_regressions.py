@@ -85,7 +85,7 @@ class DiscordLogRegressionTests(unittest.TestCase):
         loop = get_method(source, "music_loop")
         self.assertIn("await voice_client.disconnect(force=True)", audio)
         self.assertIn("if voice_client.is_playing():", audio)
-        self.assertIn("await channel.connect(self_deaf=True)", audio)
+        self.assertIn("await channel.connect(cls=PulseVoiceClient, self_deaf=True)", audio)
         self.assertIn("voice_client.play(", audio)
         self.assertIn("WaitingMusicSource(audio_path, loop=False)", audio)
         self.assertIn("await self._start_waiting_audio(saved_case, cfg)", open_case)

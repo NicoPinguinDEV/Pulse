@@ -10,6 +10,7 @@ from discord.ext import commands, tasks
 import pulse_ids
 from cogs.voice_support import channel_id, get_config as get_voice_support_config
 from pulse_jobs import tracked
+from pulse_voice_client import PulseVoiceClient
 from pulse_waiting_music import WaitingMusicSource, waiting_music_path
 
 
@@ -207,7 +208,7 @@ class AutoChannelMusic(commands.Cog):
 
         if voice_client is None:
             try:
-                voice_client = await target.connect(self_deaf=True)
+                voice_client = await target.connect(cls=PulseVoiceClient, self_deaf=True)
             except (discord.ClientException, discord.Forbidden, discord.HTTPException,
                     asyncio.TimeoutError, OSError, RuntimeError) as exc:
                 print(f"⚠️ Auto-Musik: Verbindung mit Kanal {target.id} fehlgeschlagen ({type(exc).__name__}): {exc}")
