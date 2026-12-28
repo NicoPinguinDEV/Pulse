@@ -15,7 +15,7 @@ def register(app):
         ok,count=suite.audit_ok()
         q=request.query_params.get("q","").lower()
         sp=pulse_lists.params(request.query_params); lp=pulse_lists.params(request.query_params,"l")
-        rows,meta=pulse_lists.paginate(suite.audit_rows(q),sp["page"],sp["per"])
+        rows,meta=pulse_lists.paginate(suite.audit_rows(q, perms=ctx.perms),sp["page"],sp["per"])
         listing=''.join(
             f'<div class=event><b>{suite.esc(x["occurred_at"])}</b> · <b>{suite.esc(x["action"])}</b>'
             f'<div class=tiny>👤 {suite.esc(x["target_name"])} · 🛡 {suite.esc(x["actor_name"])} · 🆔 {suite.esc(x["request_id"])}</div>'
@@ -26,7 +26,7 @@ def register(app):
         # Several legacy dashboard routes write to audit_logs.json while newer
         # modules use the hash-chained suite_audit table. Show both stores so
         # older management actions are not hidden from the central Audit Center.
-        legacy_rows,lmeta=pulse_lists.paginate(suite.legacy_audit_rows(q),lp["page"],lp["per"])
+        legacy_rows,lmeta=pulse_lists.paginate(suite.legacy_audit_rows(q, perms=ctx.perms),lp["page"],lp["per"])
         keep={"q":q,"page":meta["page"],"lpage":lmeta["page"]}
         legacy_listing=''.join(
             f'<div class=event><b>{suite.esc(x.get("timestamp","—"))}</b> · <b>{suite.esc(x.get("action","Aktion"))}</b>'
@@ -54,9 +54,9 @@ def register(app):
         ctx=suite.auth(request,user_session,manager=True)
         import pulse_lists
         q=request.query_params.get("q","").lower()
-        rows=[(x.get("occurred_at"),"Suite",x.get("action"),x.get("actor_name"),x.get("target_name"),x.get("details"),x.get("request_id")) for x in suite.audit_rows(q)]
-        rows+=[(x.get("timestamp"),"Legacy",x.get("action"),x.get("actor"),"",x.get("details"),"") for x in suite.legacy_audit_rows(q)]
-        suite.audit(ctx.guild.id,ctx.user["id"],ctx.user.get("global_name",""),"audit","Audit-Export","audit_exported",q or "alle")
+        rows=[(x.get("occurred_at"),"Suite",x.get("action"),x.get("actor_name"),x.get("target_name"),x.get("details"),x.get("request_id")) for x in suite.audit_rows(q, perms=ctx.perms)]
+        rows+=[(x.get("timestamp"),"Legacy",x.get("action"),x.get("actor"),"",x.get("details"),"") for x in suite.legacy_audit_rows(q, perms=ctx.perms)]
+        suite.audit(ctx.guild.id,ctx.user["id"],ctx.user.get("global_name",""),"audit","Audit-Export","audit_exported","gefiltert" if q else "alle")
         return pulse_lists.csv_response(f"pulse_audit_{suite.datetime.now().strftime('%Y-%m-%d')}.csv",
                                         ["Zeit","Quelle","Aktion","Ausgeführt von","Betroffen","Details","Vorgang"],rows)
 

@@ -81,18 +81,31 @@ class PollTests(BusTestCase):
     def test_legacy_record_event_rows_are_delivered_too(self):
         cursor = bus.poll(ADMIN)["cursor"]
         pulse_db.record_event("ticket_closed", "ticket", "T9", "7", "Mod", {"reason": "x"})
-        got = bus.poll(TICKET, cursor)["events"]
+        got = bus.poll(ADMIN, cursor)["events"]
         self.assertEqual([(e["domain"], e["target_id"]) for e in got], [("ticket", "T9")])
 
     def test_viewer_never_sees_hidden_events_but_cursor_moves_on(self):
         cursor = bus.poll(ADMIN)["cursor"]
         ev.emit("privacy", "received", target_id="P1", payload={"secret": "Name"})
-        ev.emit("ticket", "closed", target_id="T1")
-        got = bus.poll(TICKET, cursor)
+        ev.emit("task", "closed", target_id="T1")
+        task_viewer = {"can_manage_tasks": True}
+        got = bus.poll(task_viewer, cursor)
         self.assertEqual([e["target_id"] for e in got["events"]], ["T1"])
         self.assertGreater(got["cursor"], cursor)
-        self.assertEqual(bus.poll(TICKET, got["cursor"])["events"], [])
+        self.assertEqual(bus.poll(task_viewer, got["cursor"])["events"], [])
         self.assertEqual(bus.poll(NOBODY, cursor)["events"], [])
+
+    def test_ticket_visibility_requires_a_verified_ticket(self):
+        cursor = bus.poll(ADMIN)["cursor"]
+        allowed = pulse_db.create_ticket(101, 1, 21, "Test", "support")
+        denied = pulse_db.create_ticket(102, 2, 22, "Test", "support")
+        for ticket_id in (allowed, denied, "missing"):
+            ev.emit("ticket", "closed", target_type="ticket", target_id=ticket_id)
+        self.assertEqual(bus.poll(TICKET, cursor)["events"], [])
+        for perms in (TICKET, ADMIN):
+            data = bus.poll(perms, cursor, ticket_visible=lambda ticket: ticket["guild_id"] == "1")
+            self.assertEqual([event["target_id"] for event in data["events"]], [allowed])
+            self.assertGreater(data["cursor"], data["events"][0]["seq"])
 
     def test_public_view_has_no_payload_or_actor(self):
         cursor = bus.poll(ADMIN)["cursor"]
@@ -121,7 +134,7 @@ class PollTests(BusTestCase):
 
 
 class StreamTests(BusTestCase):
-    def run_stream(self, perms, cursor, script, *, max_seconds=5.0):
+    def run_stream(self, perms, cursor, script, *, max_seconds=5.0, refresh_access=None):
         """Drive the generator with a fake clock; ``script(step)`` may write events between steps."""
         state = {"t": 0.0, "step": 0}
 
@@ -139,7 +152,7 @@ class StreamTests(BusTestCase):
         async def collect():
             frames = []
             async for frame in bus.stream(perms, cursor, never_disconnected, max_seconds=max_seconds,
-                                          interval=1.0, sleep=sleep, clock=clock):
+                                          interval=1.0, sleep=sleep, clock=clock, refresh_access=refresh_access):
                 frames.append(frame)
             return frames
         return asyncio.run(collect())
@@ -148,7 +161,7 @@ class StreamTests(BusTestCase):
         def script(step):
             if step == 2:
                 ev.emit("ticket", "closed", target_id="T1")
-        frames = self.run_stream(TICKET, None, script)
+        frames = self.run_stream(ADMIN, None, script)
         text = "".join(frames)
         self.assertTrue(text.startswith("retry: 3000"))
         self.assertIn("event: ready", text)
@@ -160,7 +173,7 @@ class StreamTests(BusTestCase):
         def script(step):
             if step == 3:
                 pulse_db.record_event("ticket_closed", "ticket", "T7", "7", "Mod", {})
-        text = "".join(self.run_stream(TICKET, None, script))
+        text = "".join(self.run_stream(ADMIN, None, script))
         self.assertIn('"target_id":"T7"', text)
 
     def test_stream_hides_events_and_emits_heartbeat(self):
@@ -176,9 +189,23 @@ class StreamTests(BusTestCase):
         cursor = bus.poll(ADMIN)["cursor"]
         ev.emit("ticket", "closed", target_id="T1")
         ev.emit("ticket", "closed", target_id="T2")
-        text = "".join(self.run_stream(TICKET, cursor, lambda step: None, max_seconds=2.0))
+        text = "".join(self.run_stream(ADMIN, cursor, lambda step: None, max_seconds=2.0))
         self.assertEqual(text.count('"target_id":"T1"'), 1)
         self.assertEqual(text.count('"target_id":"T2"'), 1)
+
+    def test_stream_rechecks_permissions_and_ends_on_session_revocation(self):
+        access = [(ADMIN, None), (NOBODY, None), None]
+
+        def script(step):
+            if step == 1:
+                ev.emit("task", "completed", target_id="restricted-after-role-change")
+
+        frames = self.run_stream(ADMIN, None, script, refresh_access=lambda: access.pop(0))
+        text = "".join(frames)
+        self.assertIn("event: ready", text)
+        self.assertNotIn("restricted-after-role-change", text)
+        self.assertNotIn("event: expired", text)
+        self.assertEqual(access, [])
 
     def test_stream_stops_when_client_disconnects(self):
         async def run():

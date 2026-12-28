@@ -18,7 +18,7 @@ def register(app):
                 "SELECT id,name,created_at,revoked_at,scopes,expires_at,last_used_at FROM ultimate_api_keys ORDER BY created_at DESC"
             ).fetchall()]
         rows = "".join(
-            ultimate.card(f"<div class=row><div><b>{esc(k['name'])}</b><div class='tiny'>erstellt {esc(k['created_at'])} · Bereiche: {esc(k['scopes'] or 'alle (älterer Schlüssel)')} · {('gültig bis ' + esc(k['expires_at'][:10])) if k['expires_at'] else 'unbefristet'} · zuletzt benutzt: {esc(k['last_used_at'] or 'nie')}</div></div><span class='pill'>{'widerrufen' if k['revoked_at'] else ('abgelaufen' if k['expires_at'] and k['expires_at'] <= iso() else 'aktiv')}</span></div>{'' if k['revoked_at'] else f"<form method='post' action='/ultimate/system/api-key/{k['id']}/revoke'><button class='btn danger'>Widerrufen</button></form>"}")
+            ultimate.card(f"<div class=row><div><b>{esc(k['name'])}</b><div class='tiny'>erstellt {esc(k['created_at'])} · Bereiche: {esc(k['scopes'] or 'alle (älterer Schlüssel)')} · {('gültig bis ' + esc(k['expires_at'][:10])) if k['expires_at'] else 'unbefristet'} · zuletzt benutzt: {esc(k['last_used_at'] or 'nie')}</div></div><span class='pill'>{'widerrufen' if k['revoked_at'] else ('abgelaufen' if k['expires_at'] and k['expires_at'] <= iso() else 'aktiv')}</span></div>{'' if k['revoked_at'] or not ctx.perms.get('is_admin') else f"<form method='post' action='/ultimate/system/api-key/{k['id']}/revoke'><button class='btn danger'>Widerrufen</button></form>"}")
             for k in keys
         ) or ultimate.card("<div class='tiny'>Keine API-Keys.</div>")
         body = f"<div class='grid g2'>{rows}</div><div style='margin-top:13px'><a class='btn primary' href='/ultimate/system'>← System</a></div>"
@@ -26,7 +26,9 @@ def register(app):
 
     @app.post("/ultimate/system/api-key/{key_id}/revoke")
     async def ultimate_api_key_revoke(request: Request, key_id: str, user_session: str = ultimate.Cookie(None)):
-        ctx = ultimate.ctx_auth(request, user_session, manager=True)
+        import webserver
+
+        ctx = webserver.auth(request, user_session, perm=None, admin=True)
         with ultimate.cx() as c:
             c.execute("UPDATE ultimate_api_keys SET revoked_at=? WHERE id=? AND revoked_at IS NULL", (ultimate.iso(), key_id))
         ultimate.audit(ctx, "API-Key widerrufen", key_id)
