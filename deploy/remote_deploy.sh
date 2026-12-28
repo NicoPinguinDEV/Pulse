@@ -62,7 +62,22 @@ if [ "$MAIN_SHA" != "$SHA" ]; then
   fi
   exit 0
 fi
-git merge-base --is-ancestor "$PREV" "$SHA" || { echo "Abbruch: würde den VPS auf einen älteren Commit zurücksetzen."; exit 1; }
+# One-time removal of historical runtime files from the Pulse repository. The
+# old anchor must be reachable only from the installed history. The exact
+# deployed tree is the boundary: a non-fast-forward change of code is denied.
+HISTORY_REWRITE_ANCHOR=1167e2872e423efdf23a0288d17b844d812dc2ee
+history_rewrite=false
+if ! git merge-base --is-ancestor "$PREV" "$SHA"; then
+  old_tree="$(git rev-parse --verify "${PREV}^{tree}")"
+  new_tree="$(git rev-parse --verify "${SHA}^{tree}")"
+  if [ -z "$old_tree" ] || [ "$old_tree" != "$new_tree" ] \
+    || ! git merge-base --is-ancestor "$HISTORY_REWRITE_ANCHOR" "$PREV" \
+    || git merge-base --is-ancestor "$HISTORY_REWRITE_ANCHOR" "$SHA"; then
+    echo "Abbruch: kein Fast-Forward und kein freigegebener Historienwechsel mit identischem Dateiinhalt."
+    exit 1
+  fi
+  history_rewrite=true
+fi
 
 # O-08: use the root-owned verifier installed during the one-time bootstrap or a prior
 # verified boot update. Never execute a verifier supplied by the candidate commit itself.
@@ -104,6 +119,27 @@ health_ok() {
 p = os.getenv('SERVER_PORT', '25095')
 sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{p}/healthz', timeout=8).status == 200 else 1)" >/dev/null 2>&1
 }
+
+if [ "$history_rewrite" = true ]; then
+  running_sha="$(docker compose exec -T pulse printenv PULSE_GIT_SHA </dev/null)"
+  if [ "$running_sha" != "$PREV" ] || ! health_ok; then
+    echo "::error::Historienwechsel abgebrochen: Container-SHA oder Healthcheck stimmt nicht."
+    exit 1
+  fi
+  git fetch --quiet origin main
+  if [ "$(git rev-parse origin/main)" != "$SHA" ] || ! git diff --quiet || ! git diff --cached --quiet; then
+    echo "::error::Historienwechsel abgebrochen: main oder der Arbeitsbaum hat sich geändert."
+    exit 1
+  fi
+  git update-ref -m 'Pulse: geprüfte Git-Historie übernehmen' HEAD "$SHA" "$PREV"
+  if [ "$(git rev-parse HEAD)" != "$SHA" ] || ! git merge-base --is-ancestor HEAD origin/main || ! health_ok; then
+    echo "::error::Historienwechsel fehlgeschlagen: stelle die bisherige Checkout-SHA wieder her."
+    git update-ref -m 'Pulse: Historienwechsel zurücknehmen' HEAD "$PREV" "$SHA"
+    exit 1
+  fi
+  echo "Historienwechsel erfolgreich: Checkout $SHA ist gesund, Fast-Forward bestätigt."
+  exit 0
+fi
 
 wait_healthy() {
   local waited=0
