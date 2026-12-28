@@ -65,7 +65,7 @@ HOME_SHIFT_HEAD = """
   border: 1px solid rgba(255,255,255,.35); border-radius: 50%; background: #20232a;
 }
 .me-shift-avatar img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
-.me-shift-avatar:hover, .me-shift-avatar:focus-visible, .me-shift-avatar[aria-expanded="true"] { border-color: #ff947b; }
+.me-shift-avatar:hover, .me-shift-avatar:focus-visible, .me-shift-avatar[aria-expanded="true"] { border-color: var(--p); }
 .me-shift-dot {
   position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px;
   border: 2px solid #20232a; background: #66d9a1; border-radius: 50%;

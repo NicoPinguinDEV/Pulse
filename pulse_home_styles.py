@@ -109,7 +109,7 @@ HOME_LAYOUT_HEAD = """
   background: var(--surface2);
   overflow: hidden;
 }
-.me-day-track > span { width: 100%; background: linear-gradient(0deg, #9f4030, #ff947b); }
+.me-day-track > span { width: 100%; background: linear-gradient(0deg, #911a30, var(--p3)); }
 .me-day.is-today :is(.me-day-duration, .me-day-label) { color: var(--p); }
 @media (max-width: 1120px) {
   .me-dashboard-grid.has-history {

@@ -88,7 +88,7 @@ PARTICLE_JS = r"""
   function makeSprite(){  // pre-rendered glow instead of canvas shadows (cheap drawImage per particle)
     const s=document.createElement('canvas'); s.width=s.height=64; const g=s.getContext('2d');
     const r=g.createRadialGradient(32,32,0,32,32,32);
-    r.addColorStop(0,'rgba(255,148,123,1)'); r.addColorStop(.18,'rgba(255,118,92,.85)'); r.addColorStop(.45,'rgba(255,118,92,.22)'); r.addColorStop(1,'rgba(255,118,92,0)');
+    r.addColorStop(0,'rgba(255,104,121,1)'); r.addColorStop(.18,'rgba(240,49,76,.85)'); r.addColorStop(.45,'rgba(240,49,76,.22)'); r.addColorStop(1,'rgba(240,49,76,0)');
     g.fillStyle=r; g.fillRect(0,0,64,64); return s;
   }
   function count(){
@@ -145,7 +145,7 @@ PARTICLE_JS = r"""
     for(const p of parts){
       const tw=.75+.25*Math.sin(t*.0012+p.ph), al=(dark?.52:.32)*p.z*tw;
       if(p.s>1.3){ctx.globalAlpha=al*(dark?.7:.30); const g=p.s*7; ctx.drawImage(sprite,p.x-g/2,p.y-g/2,g,g);}
-      ctx.globalAlpha=Math.min(1,al+.2); ctx.fillStyle=p.dark?(dark?'#8D3224':'#8D3224'):(dark?'#FF765C':'#B94732');
+      ctx.globalAlpha=Math.min(1,al+.2); ctx.fillStyle=p.dark?'#911A30':(dark?'#F0314C':'#B21C32');
       ctx.beginPath(); ctx.arc(p.x,p.y,p.s,0,6.283); ctx.fill();
     }
     ctx.globalAlpha=1;
@@ -154,7 +154,7 @@ PARTICLE_JS = r"""
     if(!cv||!cv.isConnected){destroy();return;}  // canvas removed/replaced: release everything
     step(t); draw(t); raf=requestAnimationFrame(frame);
   }
-  function backgroundHidden(){const data=document.documentElement.dataset;return data.appearanceMotion==='off'||data.appearanceBackdrop==='plain'||data.appearanceBackdrop==='grid';}
+  function backgroundHidden(){const data=document.documentElement.dataset;return data.appearanceMotion==='off'||data.appearanceParticles==='off';}
   function start(){if(running||RM.matches||backgroundHidden()||document.visibilityState==='hidden')return; running=true; raf=requestAnimationFrame(frame);}
   function stop(){running=false; cancelAnimationFrame(raf); raf=0;}
   function onMove(e){if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen')return; mouse.x=e.clientX; mouse.y=e.clientY; mouse.on=true;}

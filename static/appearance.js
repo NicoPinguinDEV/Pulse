@@ -8,34 +8,13 @@
     const key = `pulse:appearance:${dialog.dataset.account}`;
     const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
     const fields = [...dialog.querySelectorAll("select[name], input[name=effects]")];
-    const preset = dialog.querySelector("[data-appearance-preset]");
     const status = dialog.querySelector("[data-appearance-status]");
     const defaults = {
         theme: "dark", accent: "pulse", cards: "classic", width: "standard",
         density: "standard", effects: true,
-        cursor: "ring", type: "sans", surfaces: "standard", backdrop: "standard",
-        navigation: "standard", header: "sticky", motion: "on",
-    };
-    const presets = {
-        pulse: defaults,
-        studio: {
-            ...defaults, theme: "light", accent: "ocean", width: "focused", effects: false,
-            cursor: "system", type: "serif", surfaces: "solid", backdrop: "plain",
-            navigation: "soft", header: "static",
-        },
-        terminal: {
-            ...defaults, accent: "forest", cards: "flat", width: "wide", density: "compact", effects: false,
-            cursor: "system", type: "mono", surfaces: "solid", backdrop: "grid", navigation: "lined",
-        },
-        aurora: {
-            ...defaults, accent: "violet", width: "wide", cursor: "dot", surfaces: "glass",
-            backdrop: "glow", navigation: "soft",
-        },
-        paper: {
-            ...defaults, theme: "light", accent: "ink", cards: "flat", effects: false,
-            cursor: "system", type: "serif", surfaces: "paper", backdrop: "plain",
-            navigation: "lined", header: "static", motion: "off",
-        },
+        cursor: "ring", type: "sans", backdrop: "standard",
+        cardSurface: "standard", sidebarSurface: "standard", headerSurface: "standard", bannerSurface: "standard",
+        navigation: "standard", header: "sticky", sidebar: "left", motion: "on", particles: "on",
     };
     const scroll = dialog.querySelector(".pulse-appearance-scroll");
     const nav = dialog.querySelector(".pulse-appearance-nav");
@@ -147,10 +126,26 @@
         try {
             initial.theme = localStorage.getItem("theme") === "light" ? "light" : "dark";
             initial.effects = localStorage.getItem("pulse:seasonal-effects") !== "off";
-            return { ...initial, ...JSON.parse(localStorage.getItem(key)) };
+            return normalizeDesign(JSON.parse(localStorage.getItem(key)), initial);
         } catch (_) {
             return initial;
         }
+    }
+
+    function normalizeDesign(stored, base = defaults) {
+        const design = { ...base };
+        if (!stored || typeof stored !== "object") return design;
+
+        const legacySurface = stored.surfaces;
+        if (legacySurface === "solid" || legacySurface === "glass") {
+            design.cardSurface = design.sidebarSurface = design.headerSurface = legacySurface;
+            if (legacySurface === "solid") design.bannerSurface = "solid";
+        }
+        if (stored.backdrop === "plain" || stored.backdrop === "grid") design.particles = "off";
+        for (const name of Object.keys(defaults)) {
+            if (Object.hasOwn(stored, name)) design[name] = stored[name];
+        }
+        return design;
     }
 
     function render() {
@@ -169,8 +164,6 @@
         const theme = root.dataset.appearanceTheme;
         root.classList.toggle("dark", isDark(theme));
         root.dataset.appearanceEffects = dialog.querySelector("[name=effects]").checked ? "on" : "off";
-        preset.value = Object.keys(presets).find(name =>
-            fields.every(field => preferences[field.name] === presets[name][field.name])) || "";
         renderPreview();
         document.dispatchEvent(new Event("pulse:appearance-change"));
     }
@@ -211,25 +204,23 @@
             renderPreview();
         });
     }
-    preset.addEventListener("change", () => {
-        if (!Object.hasOwn(presets, preset.value)) {
-            render();
-            return;
-        }
-        preferences = { ...presets[preset.value] };
+    function resetFields(selectedFields, message) {
+        for (const field of selectedFields) preferences[field.name] = defaults[field.name];
         previousView = false;
         previewField = null;
         save();
         if (templateSelect.value) renderTemplates();
-    });
+        if (!status.textContent) status.textContent = message;
+    }
     dialog.querySelector("[data-appearance-reset]").addEventListener("click", () => {
-        preferences = { ...defaults };
-        previousView = false;
-        previewField = null;
-        save();
-        if (templateSelect.value) renderTemplates();
-        if (!status.textContent) status.textContent = "Das Standarddesign ist wieder aktiv.";
+        resetFields(fields, "Pulse Original ist wieder aktiv.");
     });
+    for (const button of dialog.querySelectorAll("[data-appearance-reset-section]")) {
+        button.addEventListener("click", () => {
+            const section = button.closest("[data-appearance-section]");
+            resetFields(fields.filter(field => section.contains(field)), "Dieser Bereich wurde zurückgesetzt.");
+        });
+    }
     for (const button of views) {
         button.addEventListener("click", () => {
             previousView = button.dataset.appearanceView === "before";
@@ -268,7 +259,7 @@
     templateSelect.addEventListener("change", () => {
         deleteTemplate.disabled = !templateSelect.value;
         if (!templateSelect.value) return;
-        preferences = { ...defaults, ...templates[Number(templateSelect.value)].design };
+        preferences = normalizeDesign(templates[Number(templateSelect.value)].design);
         previousView = false;
         previewField = null;
         save();

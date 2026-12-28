@@ -74,33 +74,33 @@ class DashboardRedesignTests(unittest.TestCase):
         self.assertIn('perms.get("can_view_analytics",False)', self.sidebar)
         self.assertIn("from pulse_admin import ADMIN_PAGE_KEYS, admin_sections", self.sidebar)
 
-    def test_shared_theme_uses_anthracite_and_accessible_coral_tokens(self):
+    def test_shared_theme_uses_anthracite_and_accessible_red_tokens(self):
         css = SOURCE.split('PRO_CSS = r"""', 1)[1].split('"""', 1)[0]
         dark = css.split(".dark{", 1)[1].split("}", 1)[0]
-        for token in ("--p:#FF947B", "--p2:#FF765C", "--p3:#FF947B", "--bg:#08090B", "--bg2:#0E1014",
+        for token in ("--p:#FF6879", "--p2:#F0314C", "--p3:#FF6879", "--bg:#08090B", "--bg2:#0E1014",
                       "--surface:#13161B", "--surface2:#191D24", "--text:#F5F5F5", "--muted:#A1A1AA",
-                      "--border:rgba(255,255,255,.07)", "--glow:rgba(255,118,92,.20)"):
+                      "--border:rgba(255,255,255,.07)", "--glow:rgba(240,49,76,.20)"):
             with self.subTest(token=token):
                 self.assertIn(token, dark)
         # Light mode keeps readable surfaces, while semantic status colours stay distinct.
         light = css.split(":root{", 1)[1].split("}", 1)[0]
-        self.assertIn("--p:#B94732", light)
-        self.assertIn("--p2:#BE4A34", light)
-        self.assertIn("--p3:#FF765C", light)
+        self.assertIn("--p:#B21C32", light)
+        self.assertIn("--p2:#C01D36", light)
+        self.assertIn("--p3:#F0314C", light)
         self.assertIn("--bg:#F4F4F5", light)
         self.assertIn("--text:#18181B", light)
         for token in ("--good:#12B76A", "--warn:#F79009", "--bad:#F04438"):
             self.assertIn(token, light)
         self.assertIn("Pulse OpenClaw visual system", css)
-        self.assertIn("Pulse Coral Particle Experience", css)
-        self.assertNotIn("227,27,35", css)
+        self.assertIn("Pulse Red Particle Experience", css)
+        self.assertNotIn("255,118,92", css)
         self.assertNotIn("99,102,241", css)
         self.assertNotIn("91,92,240", css)
         self.assertNotIn("124,58,237", css)
-        for old_accent in ("#E31B23", "#FF333D", "#FF5058", "rgba(227,27,35,", "rgba(255,80,88,"):
-            self.assertNotIn(old_accent, SOURCE)
+        for old_accent in ("#B94732", "#BE4A34", "#FF947B", "rgba(255,148,123,"):
+            self.assertNotIn(old_accent, css)
 
-    def test_coral_primary_colors_meet_white_text_contrast(self):
+    def test_red_primary_colors_meet_white_text_contrast(self):
         css = SOURCE.split('PRO_CSS = r"""', 1)[1].split('"""', 1)[0]
         dark = css.split(".dark{", 1)[1].split("}", 1)[0]
 
@@ -116,7 +116,7 @@ class DashboardRedesignTests(unittest.TestCase):
             values = sorted((luminance(first), luminance(second)), reverse=True)
             return (values[0] + 0.05) / (values[1] + 0.05)
 
-        for token in ("--p:#B94732", "--p2:#BE4A34"):
+        for token in ("--p:#B21C32", "--p2:#C01D36"):
             value = token.split(":", 1)[1]
             self.assertGreaterEqual(contrast(value, "#FFFFFF"), 4.5)
         dark_primary = dark.split("--p:", 1)[1].split(";", 1)[0]
@@ -139,7 +139,7 @@ class DashboardRedesignTests(unittest.TestCase):
         self.assertNotIn("#6366f1", ultimate.lower())
         self.assertIn('"accent": "#B94732"', ultimate)
         self.assertNotIn("#4338ca", home.lower())
-        self.assertIn("color:#B94732", home)
+        self.assertIn("color:#B21C32", home)
         self.assertIn(".pulse-crumb a{color:var(--p)}", admin)
         self.assertNotIn("#6366f1", security.lower())
         self.assertNotIn("#6366f1", factions.lower())

@@ -82,8 +82,9 @@ def _appearance_dialog(user_id):
         <div class="pulse-appearance-scroll">
             <div class="pulse-appearance-body">
                 <nav class="pulse-appearance-nav" aria-label="Einstellungsbereiche">
-                    <a href="#pulseAppearance-presets">Vorlagen</a>
+                    <a href="#pulseAppearance-presets">Pulse Original</a>
                     <a href="#pulseAppearance-design">Design</a>
+                    <a href="#pulseAppearance-surfaces">Flächen</a>
                     <a href="#pulseAppearance-layout">Layout</a>
                     <a href="#pulseAppearance-effects">Zeiger und Effekte</a>
                     <a href="#pulseAppearance-home">Startseite</a>
@@ -121,15 +122,8 @@ def _appearance_dialog(user_id):
                     <p role="status" data-appearance-status></p>
                     <p data-appearance-no-results hidden>Keine passenden Einstellungen gefunden.</p>
                     <section id="pulseAppearance-presets" class="pulse-appearance-section" data-appearance-section tabindex="-1">
-                        <h3>Vorlagen</h3>
-                        <label class="pulse-appearance-preset">Designvorlage<select class="pulse-input" data-appearance-preset>
-                            <option value="">Individuell</option>
-                            <option value="pulse">Pulse Original</option>
-                            <option value="studio">Studio · hell und ruhig</option>
-                            <option value="terminal">Terminal · kompakt und geradlinig</option>
-                            <option value="aurora">Aurora · dunkel mit Glasflächen</option>
-                            <option value="paper">Klassisch weiß · schlicht und ohne Animationen</option>
-                        </select></label>
+                        <h3>Pulse Original</h3>
+                        <button type="button" class="pulse-btn ghost" data-appearance-reset>Design zurücksetzen</button>
                         <div class="pulse-appearance-template-row" data-appearance-saved-template hidden>
                             <label>Eigene Vorlagen
                                 <select class="pulse-input" data-appearance-templates>
@@ -144,7 +138,6 @@ def _appearance_dialog(user_id):
                             </label>
                             <button type="submit" class="pulse-btn ghost">Vorlage speichern</button>
                         </form>
-                        <button type="button" class="pulse-btn ghost" data-appearance-reset>Design zurücksetzen</button>
                     </section>
                     <section id="pulseAppearance-design" class="pulse-appearance-section" data-appearance-section tabindex="-1">
                         <h3>Design</h3>
@@ -154,23 +147,37 @@ def _appearance_dialog(user_id):
                                 <option value="system">Systemeinstellung</option>
                             </select></label>
                             <label>Akzentfarbe<select class="pulse-input" name="accent">
-                                <option value="pulse">Pulse-Koralle</option><option value="ocean">Ozeanblau</option>
+                                <option value="pulse">Pulse-Rot</option><option value="ocean">Ozeanblau</option>
                                 <option value="forest">Waldgrün</option><option value="violet">Violett</option><option value="ink">Schwarz</option>
                             </select></label>
                             <label>Schriftstil<select class="pulse-input" name="type">
                                 <option value="sans">Serifenlos</option><option value="serif">Serif</option>
                                 <option value="mono">Monospace</option>
                             </select></label>
-                            <label>Flächen<select class="pulse-input" name="surfaces">
-                                <option value="standard">Pulse Original</option><option value="solid">Matt</option>
-                                <option value="glass">Glas</option>
-                                <option value="paper">Schlicht weiß</option>
-                            </select></label>
                             <label>Hintergrund<select class="pulse-input" name="backdrop">
                                 <option value="standard">Pulse Original</option><option value="plain">Einfarbig</option>
                                 <option value="grid">Feines Raster</option><option value="glow">Farbverlauf</option>
                             </select></label>
                         </div>
+                        <button type="button" class="pulse-btn ghost" data-appearance-reset-section>Farben und Schrift zurücksetzen</button>
+                    </section>
+                    <section id="pulseAppearance-surfaces" class="pulse-appearance-section" data-appearance-section tabindex="-1">
+                        <h3>Flächen</h3>
+                        <div class="pulse-appearance-grid">
+                            <label>Kartenfläche<select class="pulse-input" name="cardSurface">
+                                <option value="standard">Original</option><option value="solid">Matt</option><option value="glass">Glas</option>
+                            </select></label>
+                            <label>Fläche der Seitenleiste<select class="pulse-input" name="sidebarSurface">
+                                <option value="standard">Original</option><option value="solid">Matt</option><option value="glass">Glas</option>
+                            </select></label>
+                            <label>Fläche der Kopfzeile<select class="pulse-input" name="headerSurface">
+                                <option value="standard">Original</option><option value="solid">Matt</option><option value="glass">Glas</option>
+                            </select></label>
+                            <label>Seitenbanner<select class="pulse-input" name="bannerSurface">
+                                <option value="standard">Original</option><option value="solid">Matt</option>
+                            </select></label>
+                        </div>
+                        <button type="button" class="pulse-btn ghost" data-appearance-reset-section>Flächen zurücksetzen</button>
                     </section>
                     <section id="pulseAppearance-layout" class="pulse-appearance-section" data-appearance-section tabindex="-1">
                         <h3>Layout</h3>
@@ -192,7 +199,11 @@ def _appearance_dialog(user_id):
                             <label>Kopfzeile<select class="pulse-input" name="header">
                                 <option value="sticky">Beim Scrollen sichtbar</option><option value="static">Scrollt mit</option>
                             </select></label>
+                            <label>Seitenleiste am Desktop<select class="pulse-input" name="sidebar">
+                                <option value="left">Links</option><option value="right">Rechts</option>
+                            </select></label>
                         </div>
+                        <button type="button" class="pulse-btn ghost" data-appearance-reset-section>Layout zurücksetzen</button>
                     </section>
                     <section id="pulseAppearance-effects" class="pulse-appearance-section" data-appearance-section tabindex="-1">
                         <h3>Zeiger und Effekte</h3>
@@ -204,11 +215,15 @@ def _appearance_dialog(user_id):
                             <label>Animationen<select class="pulse-input" name="motion">
                                 <option value="on">An</option><option value="off">Aus</option>
                             </select></label>
+                            <label>Hintergrundpartikel<select class="pulse-input" name="particles">
+                                <option value="on">An</option><option value="off">Aus</option>
+                            </select></label>
                         </div>
                         <label class="pulse-appearance-effects">
                             <input type="checkbox" name="effects" checked> Schneeflocken und Konfetti anzeigen
                         </label>
                         <p>Animationen berücksichtigen die Bewegungseinstellung deines Geräts.</p>
+                        <button type="button" class="pulse-btn ghost" data-appearance-reset-section>Zeiger und Effekte zurücksetzen</button>
                     </section>
                     <section id="pulseAppearance-home" class="pulse-appearance-section" data-appearance-section tabindex="-1">
                         <h3>Startseite</h3>

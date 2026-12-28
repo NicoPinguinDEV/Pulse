@@ -120,9 +120,9 @@ def register(app) -> None:
         """Mark read-only home widgets for targeted refreshes from the current server-rendered page."""
         return f'<div data-pulse-live-region="{e(key)}">{markup}</div>'
 
-    # Buttons sit on the coral/anthracite hero, so they use white/translucent styles for contrast.
+    # Buttons sit on the red/anthracite hero, so they use white/translucent styles for contrast.
     HERO_BTN = {
-        "primary": "background:#fff;color:#B94732;border-color:#fff",
+        "primary": "background:#fff;color:#B21C32;border-color:#fff",
         "ghost": "background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35)",
     }
 
