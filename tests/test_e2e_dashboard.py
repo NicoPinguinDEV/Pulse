@@ -885,7 +885,8 @@ class TeamMemberPermissionE2ETests(_PreviewE2EBase):
 
         dialog.get_by_label("Name für die aktuelle Auswahl").fill("Mein Wald")
         dialog.get_by_role("button", name="Vorlage speichern").click()
-        dialog.get_by_label("Designvorlage").select_option("studio")
+        dialog.get_by_role("button", name="Design zurücksetzen").click()
+        self.assertEqual(demo.get_attribute("data-accent"), "pulse")
         page.reload()
         settings.click()
         own = dialog.get_by_label("Eigene Vorlagen")
@@ -912,32 +913,80 @@ class TeamMemberPermissionE2ETests(_PreviewE2EBase):
         self.assertEqual(settings.evaluate("(el) => getComputedStyle(el).cursor"), "none")
         self.assertEqual(errors, [])
 
-    def test_full_design_preset_and_independent_cursor_are_saved(self):
+    def test_original_design_modules_are_independent_and_saved(self):
         page, errors = self._page(viewport={"width": 1440, "height": 900})
+        page.clock.set_fixed_time(datetime(2026, 5, 5, 12, tzinfo=timezone.utc))
         self.assertEqual(page.goto(self._url("/me")).status, 200)
+        html = page.locator("html")
+        self.assertEqual(html.evaluate("(el) => getComputedStyle(el).getPropertyValue('--p')"), "#FF6879")
+        sidebar = page.locator("#pulseSidebar")
+        card = page.locator(".pulse-card").first
+        original_sidebar = sidebar.evaluate("(el) => getComputedStyle(el).background")
         settings = page.get_by_role("button", name="Persönliche Einstellungen")
         settings.click()
         dialog = page.get_by_role("dialog", name="Persönliche Einstellungen")
-        preset = dialog.get_by_label("Designvorlage")
-        preset.select_option("studio")
-        self.assertEqual(dialog.get_by_label("Mauszeiger").input_value(), "system")
-        self.assertIn("Georgia", page.locator("body").evaluate("(el) => getComputedStyle(el).fontFamily"))
-        self.assertEqual(page.locator("html").get_attribute("data-appearance-navigation"), "soft")
+        self.assertTrue(dialog.get_by_role("heading", name="Pulse Original").is_visible())
+        self.assertEqual(dialog.get_by_label("Designvorlage").count(), 0)
+        dialog.get_by_label("Kartenfläche").select_option("solid")
+        dialog.get_by_label("Fläche der Kopfzeile").select_option("glass")
+        dialog.get_by_label("Seitenleiste am Desktop").select_option("right")
+        dialog.get_by_label("Seitenbanner").select_option("solid")
+        dialog.locator("select[name=backdrop]").select_option("plain")
+        dialog.get_by_label("Schriftstil").select_option("serif")
         dialog.get_by_label("Mauszeiger").select_option("dot")
-        self.assertEqual(preset.input_value(), "")
-        self.assertEqual(dialog.get_by_label("Schriftstil").input_value(), "serif")
+        self.assertEqual(sidebar.evaluate("(el) => getComputedStyle(el).background"), original_sidebar)
+        self.assertGreater(sidebar.bounding_box()["x"], page.locator("#main-content").bounding_box()["x"])
+        self.assertEqual(card.evaluate("(el) => getComputedStyle(el).backgroundImage"), "none")
+        self.assertEqual(page.locator(".pulse-hero").first.evaluate("(el) => getComputedStyle(el).backgroundImage"), "none")
+        self.assertEqual(page.locator("body").evaluate("(el) => getComputedStyle(el).backgroundImage"), "none")
+        self.assertTrue(page.locator("#pulseParticles").is_visible())
+        dialog.get_by_label("Hintergrundpartikel").select_option("off")
+        self.assertFalse(page.locator("#pulseParticles").is_visible())
+        self.assertIn("Georgia", page.locator("body").evaluate("(el) => getComputedStyle(el).fontFamily"))
         dialog.get_by_role("button", name="Einstellungen schließen").click()
         self.assertEqual(page.locator("#pulseCustomCursor .pulse-cursor-ring").evaluate(
             "(el) => getComputedStyle(el).display"), "none")
 
         page.reload()
-        self.assertEqual(page.locator("html").get_attribute("data-appearance-cursor"), "dot")
-        self.assertEqual(page.locator("html").get_attribute("data-appearance-type"), "serif")
+        for field, value in (("cursor", "dot"), ("type", "serif"), ("sidebar", "right"),
+                             ("card-surface", "solid"), ("header-surface", "glass"), ("particles", "off")):
+            self.assertEqual(html.get_attribute(f"data-appearance-{field}"), value)
+        self.assertEqual(page.goto(self._url("/me/layouts")).status, 200)
+        self.assertEqual(page.locator(".pulse-topbar").first.evaluate(
+            "(el) => getComputedStyle(el).backdropFilter"), "blur(12px)")
         settings.click()
-        preset.select_option("terminal")
-        dialog.get_by_role("button", name="Einstellungen schließen").click()
-        self.assertIn("Consolas", page.locator("body").evaluate("(el) => getComputedStyle(el).fontFamily"))
-        self.assertNotEqual(settings.evaluate("(el) => getComputedStyle(el).cursor"), "none")
+        dialog.get_by_role("button", name="Flächen zurücksetzen").click()
+        self.assertEqual(html.get_attribute("data-appearance-card-surface"), "standard")
+        self.assertEqual(html.get_attribute("data-appearance-header-surface"), "standard")
+        self.assertEqual(html.get_attribute("data-appearance-sidebar"), "right")
+        self.assertEqual(html.get_attribute("data-appearance-cursor"), "dot")
+        self.assertEqual(errors, [])
+
+    def test_legacy_appearance_preferences_and_templates_keep_supported_options(self):
+        page, errors = self._page()
+        page.add_init_script("""(() => {
+            const store = () => {
+                const key = 'pulse:appearance:' + document.getElementById('pulseAppearance').dataset.account;
+                localStorage.setItem(key, JSON.stringify({accent: 'forest', surfaces: 'solid', backdrop: 'grid'}));
+                localStorage.setItem(key + ':templates', JSON.stringify([{
+                    name: 'Alte Vorlage', design: {surfaces: 'glass', density: 'compact'}
+                }]));
+            };
+            document.addEventListener('DOMContentLoaded', store, {once: true});
+        })()""")
+        self.assertEqual(page.goto(self._url("/me")).status, 200)
+        # Deferred appearance.js runs before DOMContentLoaded. Reload using the stored data.
+        page.reload()
+        html = page.locator("html")
+        for field in ("card", "sidebar", "header", "banner"):
+            self.assertEqual(html.get_attribute(f"data-appearance-{field}-surface"), "solid")
+        self.assertEqual(html.get_attribute("data-appearance-particles"), "off")
+        self.assertEqual(html.get_attribute("data-appearance-accent"), "forest")
+        page.get_by_role("button", name="Persönliche Einstellungen").click()
+        page.get_by_label("Eigene Vorlagen").select_option(label="Alte Vorlage")
+        self.assertEqual(html.get_attribute("data-appearance-header-surface"), "glass")
+        self.assertEqual(html.get_attribute("data-appearance-banner-surface"), "standard")
+        self.assertEqual(html.get_attribute("data-appearance-density"), "compact")
         self.assertEqual(errors, [])
 
     def test_admin_pages_are_forbidden(self):

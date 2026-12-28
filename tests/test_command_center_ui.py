@@ -108,7 +108,7 @@ class CommandCenterInteractionTests(unittest.TestCase):
         self.assertIn("paletteOpener", script)
         self.assertIn("input.focus()", script)
 
-    def test_navigation_menus_and_surfaces_share_the_coral_brand(self):
+    def test_navigation_menus_and_surfaces_share_the_red_brand(self):
         css = pulse_pro.PULSE_INTERACTION_CSS
         for marker in (
             "#pulseSidebar nav a:hover:not(.nav-active)",
@@ -117,8 +117,8 @@ class CommandCenterInteractionTests(unittest.TestCase):
             ".pulse-card:hover,.pulse-stat:hover",
             ".pulse-row:hover",
             ".pulse-command-item:hover",
-            "rgba(255,118,92",
-            "#B94732",
+            "rgba(240,49,76",
+            "#B21C32",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, css)
