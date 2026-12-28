@@ -250,7 +250,11 @@ class ApiKeyTests(TempDb):
         revoke = f"/ultimate/system/api-key/{key_id}/revoke"
         leader = {"can_view_dashboard": True, "can_promote": True}
 
-        with TestClient(ws.app, follow_redirects=False) as client, patch.object(pu, "audit") as audit:
+        # Exercise the route without the application lifespan, which initializes
+        # shared runtime stores against this test's temporary database.
+        client = TestClient(ws.app, follow_redirects=False)
+        self.addCleanup(client.close)
+        with patch.object(pu, "audit") as audit:
             with patch.object(ws, "auth", fake_auth(leader)):
                 denied = client.post(revoke, headers=BROWSER)
                 self.assertEqual(denied.status_code, 403)
