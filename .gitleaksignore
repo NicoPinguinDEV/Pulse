@@ -11,3 +11,10 @@ f392d6a0838a0437e7d2f4eb7b7485d043b0b4d1:cogs/support_assistant.py:generic-api-k
 9dc6be9271e25b9d84e23b8425acad825ccad8a8:tests/test_privacy_requests.py:generic-api-key:155
 # Historischer Fehlalarm: beschreibender Test-Kommentar in der Ignore-Datei selbst; kein Secret.
 9e972bfd7b27f4a19c6b9b0cd0771d5033399286:.gitleaksignore:generic-api-key:10
+
+# Verified commit mappings for the cleanup of historical runtime files.
+1c936559fddae2c2a020a6b2549f577fba57f2ef:cogs/support_assistant.py:generic-api-key:252
+351d1b60279c4bb1bd5f819a3ff417c1f9526728:cogs/support_assistant.py:generic-api-key:252
+3f66abe70b14f8821570e7a4ef1cd1433d5ea4b3:pulse_env_validation.py:discord-client-secret:47
+ac7518a84d8c7f9479f205d729e5a73716f56d59:tests/test_privacy_requests.py:generic-api-key:155
+d4412683c29f21f69bfae92fbe56d3e507420361:.gitleaksignore:generic-api-key:10
