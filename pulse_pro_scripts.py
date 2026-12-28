@@ -83,12 +83,15 @@ PARTICLE_JS = r"""
 (function(){
   if(window.PulseParticles)return;
   const RM=window.matchMedia('(prefers-reduced-motion: reduce)'), FINE=window.matchMedia('(pointer: fine)');
+  const root=document.documentElement;
   let cv=null, ctx=null, W=0, H=0, dpr=1, parts=[], raf=0, running=false, sprite=null, resizeQ=0, linkD=130;
+  let customColor='', customRgb='';
   const mouse={x:-1e4,y:-1e4,on:false,r:150};
   function makeSprite(){  // pre-rendered glow instead of canvas shadows (cheap drawImage per particle)
     const s=document.createElement('canvas'); s.width=s.height=64; const g=s.getContext('2d');
     const r=g.createRadialGradient(32,32,0,32,32,32);
-    r.addColorStop(0,'rgba(255,104,121,1)'); r.addColorStop(.18,'rgba(240,49,76,.85)'); r.addColorStop(.45,'rgba(240,49,76,.22)'); r.addColorStop(1,'rgba(240,49,76,0)');
+    const glow=customRgb||'240,49,76', center=customRgb||'255,104,121';
+    r.addColorStop(0,'rgba('+center+',1)'); r.addColorStop(.18,'rgba('+glow+',.85)'); r.addColorStop(.45,'rgba('+glow+',.22)'); r.addColorStop(1,'rgba('+glow+',0)');
     g.fillStyle=r; g.fillRect(0,0,64,64); return s;
   }
   function count(){
@@ -133,7 +136,7 @@ PARTICLE_JS = r"""
   function draw(t){
     const dark=document.documentElement.classList.contains('dark');
     ctx.clearRect(0,0,W,H);
-    const L=linkD, L2=L*L, n=parts.length, lr=dark?255:220, lg=dark?45:30, lb=dark?55:40, la=dark?.25:.14, R=mouse.r;
+    const L=linkD, L2=L*L, n=parts.length, lineColor=customRgb||(dark?'255,45,55':'220,30,40'), la=dark?.25:.14, R=mouse.r;
     ctx.lineWidth=.7;
     for(let i=0;i<n;i++){const a=parts[i];
       for(let j=i+1;j<n;j++){const b=parts[j], ex=a.x-b.x; if(ex>L||ex<-L)continue; const ey=a.y-b.y; if(ey>L||ey<-L)continue;
@@ -141,11 +144,11 @@ PARTICLE_JS = r"""
         let al=(1-Math.sqrt(d2)/L)*la*Math.min(a.z,b.z);
         if(mouse.on){const mx=(a.x+b.x)/2-mouse.x, my=(a.y+b.y)/2-mouse.y, md=Math.sqrt(mx*mx+my*my); if(md<R)al*=Math.max(0,(md-R*.45)/(R*.55));}
         if(al<.01)continue;
-        ctx.strokeStyle='rgba('+lr+','+lg+','+lb+','+al.toFixed(3)+')'; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();}}
+        ctx.strokeStyle='rgba('+lineColor+','+al.toFixed(3)+')'; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();}}
     for(const p of parts){
       const tw=.75+.25*Math.sin(t*.0012+p.ph), al=(dark?.52:.32)*p.z*tw;
       if(p.s>1.3){ctx.globalAlpha=al*(dark?.7:.30); const g=p.s*7; ctx.drawImage(sprite,p.x-g/2,p.y-g/2,g,g);}
-      ctx.globalAlpha=Math.min(1,al+.2); ctx.fillStyle=p.dark?'#911A30':(dark?'#F0314C':'#B21C32');
+      ctx.globalAlpha=Math.min(1,al+.2); ctx.fillStyle=customColor||(p.dark?'#911A30':(dark?'#F0314C':'#B21C32'));
       ctx.beginPath(); ctx.arc(p.x,p.y,p.s,0,6.283); ctx.fill();
     }
     ctx.globalAlpha=1;
@@ -162,7 +165,19 @@ PARTICLE_JS = r"""
   function onResize(){if(!resizeQ)resizeQ=requestAnimationFrame(resize);}
   function onVis(){document.visibilityState==='hidden'?stop():start();}
   function onMotion(){if(RM.matches){stop(); mouse.on=false; draw(0);} else start();}
-  function onAppearance(){backgroundHidden()?stop():start();}
+  function updateColor(){
+    const color=root.style.getPropertyValue('--user-accent');
+    const next=/^#[0-9a-f]{6}$/.test(color)?color:'';
+    if(sprite&&next===customColor)return;
+    customColor=next;
+    customRgb=next?root.style.getPropertyValue('--user-accent-rgb'):'';
+    sprite=makeSprite();
+  }
+  function onAppearance(){
+    updateColor();
+    backgroundHidden()?stop():start();
+    if(!running&&!backgroundHidden())draw(0);
+  }
   function destroy(){
     stop(); cancelAnimationFrame(resizeQ);
     window.removeEventListener('pointermove',onMove); document.removeEventListener('pointerout',onOut);
@@ -175,7 +190,7 @@ PARTICLE_JS = r"""
     if(cv||!document.body||!window.HTMLCanvasElement)return;
     cv=document.createElement('canvas'); cv.id='pulseParticles'; cv.setAttribute('aria-hidden','true');
     ctx=cv.getContext('2d',{alpha:true}); if(!ctx){cv=null;return;}
-    sprite=makeSprite(); document.body.insertBefore(cv,document.body.firstChild); resize();
+    updateColor(); document.body.insertBefore(cv,document.body.firstChild); resize();
     window.addEventListener('pointermove',onMove,{passive:true}); document.addEventListener('pointerout',onOut,{passive:true});
     window.addEventListener('resize',onResize,{passive:true}); document.addEventListener('visibilitychange',onVis);
     document.addEventListener('pulse:appearance-change',onAppearance);

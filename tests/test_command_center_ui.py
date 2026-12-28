@@ -117,7 +117,7 @@ class CommandCenterInteractionTests(unittest.TestCase):
             ".pulse-card:hover,.pulse-stat:hover",
             ".pulse-row:hover",
             ".pulse-command-item:hover",
-            "rgba(240,49,76",
+            "rgba(var(--user-accent-rgb,240,49,76)",
             "#B21C32",
         ):
             with self.subTest(marker=marker):

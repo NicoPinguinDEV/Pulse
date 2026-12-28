@@ -8,6 +8,11 @@
     const key = `pulse:appearance:${dialog.dataset.account}`;
     const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
     const fields = [...dialog.querySelectorAll("select[name], input[name=effects]")];
+    const colorFields = [...dialog.querySelectorAll(".pulse-color-field")].map(group => ({
+        input: group.querySelector("[data-appearance-color]"),
+        picker: group.querySelector("[data-appearance-picker]"),
+        error: group.querySelector("[data-appearance-color-error]"),
+    }));
     const status = dialog.querySelector("[data-appearance-status]");
     const defaults = {
         theme: "dark", accent: "pulse", cards: "classic", width: "standard",
@@ -38,16 +43,45 @@
     let previewField;
     let templates = [];
 
+    function normalizeHex(value) {
+        if (typeof value !== "string") return "";
+        let hex = value.trim().replace(/^#/, "").toLowerCase();
+        if (!/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(hex)) return "";
+        if (hex.length === 3) hex = [...hex].map(digit => digit.repeat(2)).join("");
+        return "#" + hex;
+    }
+
+    function applyColors(target, palette) {
+        for (const { input } of colorFields) {
+            const name = input.dataset.appearanceColor;
+            // Explicitly reset inheritance in the comparison preview.
+            target.style.setProperty("--user-" + name, palette[name] || "initial");
+        }
+        target.dataset.appearanceColors = Object.keys(palette).join(" ");
+        const channels = palette.accent?.slice(1).match(/../g).map(pair => parseInt(pair, 16));
+        if (!channels) {
+            target.style.setProperty("--user-accent-rgb", "initial");
+            target.style.setProperty("--user-accent-ink", "initial");
+            return;
+        }
+        const linear = channels.map(channel => {
+            const srgb = channel / 255;
+            return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+        });
+        const luminance = linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+        target.style.setProperty("--user-accent-rgb", channels.join(","));
+        target.style.setProperty("--user-accent-ink", luminance > 0.179 ? "#000000" : "#ffffff");
+    }
+
     function isDark(theme) {
         return theme === "dark" || (theme === "system" && systemDark.matches);
     }
 
     function renderPreview() {
         const design = previousView ? before : preferences;
-        for (const name of Object.keys(defaults)) {
-            preview.dataset[name] = String(design[name]);
-        }
+        for (const { name } of fields) preview.dataset[name] = String(design[name]);
         preview.dataset.theme = isDark(design.theme) ? "dark" : "light";
+        applyColors(preview, design.palette || {});
         for (const button of views) {
             button.setAttribute("aria-pressed", String((button.dataset.appearanceView === "before") === previousView));
         }
@@ -56,10 +90,11 @@
             previewDetail.textContent = state;
             return;
         }
+        const color = previewField.dataset.appearanceColor;
         const value = design[previewField.name];
         const description = previewField.type === "checkbox"
             ? (value ? "Saisoneffekte an" : "Saisoneffekte aus")
-            : [...previewField.options].find(option => option.value === value)?.text;
+            : color ? design.palette?.[color] : [...previewField.options].find(option => option.value === value)?.text;
         previewDetail.textContent = description ? `${state} · ${description}` : state;
     }
 
@@ -72,7 +107,7 @@
         let matches = 0;
         for (const section of sections) {
             const heading = searchText(section.querySelector("h3").textContent);
-            const items = section.querySelectorAll(".pulse-appearance-grid > label, :scope > :is(label, button, a, form, div[data-appearance-saved-template])");
+            const items = section.querySelectorAll(".pulse-appearance-grid > :is(label, .pulse-color-field), :scope > :is(label, button, a, form, div[data-appearance-saved-template])");
             let sectionMatches = 0;
             for (const item of items) {
                 if (item === savedTemplate && templates.length === 0) continue;
@@ -145,7 +180,30 @@
         for (const name of Object.keys(defaults)) {
             if (Object.hasOwn(stored, name)) design[name] = stored[name];
         }
+        design.palette = {};
+        for (const { input } of colorFields) {
+            const name = input.dataset.appearanceColor;
+            const color = normalizeHex(stored.palette?.[name]);
+            if (color) design.palette[name] = color;
+        }
         return design;
+    }
+
+    function defaultPickerColor(demoStyle, name) {
+        return normalizeHex(demoStyle.getPropertyValue("--demo-" + name)) || "#808080";
+    }
+
+    function renderColorFields() {
+        const palette = preferences.palette || {};
+        // Use the current preview's resolved defaults to seed empty color pickers.
+        const demo = getComputedStyle(preview);
+        for (const { input, picker, error } of colorFields) {
+            const name = input.dataset.appearanceColor;
+            input.value = palette[name] || "";
+            picker.value = input.value || defaultPickerColor(demo, name);
+            input.removeAttribute("aria-invalid");
+            error.hidden = true;
+        }
     }
 
     function render() {
@@ -164,18 +222,24 @@
         const theme = root.dataset.appearanceTheme;
         root.classList.toggle("dark", isDark(theme));
         root.dataset.appearanceEffects = dialog.querySelector("[name=effects]").checked ? "on" : "off";
+        applyColors(root, preferences.palette || {});
         renderPreview();
+        renderColorFields();
         document.dispatchEvent(new Event("pulse:appearance-change"));
     }
 
-    function save() {
-        render();
+    function persist() {
         try {
             localStorage.setItem(key, JSON.stringify(preferences));
             status.textContent = "";
         } catch (_) {
             status.textContent = "Der Browser speichert keine Einstellungen. Deine Auswahl gilt bis zum Neuladen.";
         }
+    }
+
+    function save() {
+        render();
+        persist();
     }
 
     for (const button of document.querySelectorAll("[data-appearance-open]")) {
@@ -187,8 +251,40 @@
             status.textContent = "";
             renderTemplates();
             renderPreview();
+            renderColorFields();
             dialog.showModal();
             scroll.scrollTop = 0;
+        });
+    }
+    for (const { input, picker, error } of colorFields) {
+        const name = input.dataset.appearanceColor;
+        function updateColor(value) {
+            const color = normalizeHex(value);
+            const invalid = !!value.trim() && !color;
+            if (invalid) input.setAttribute("aria-invalid", "true");
+            else input.removeAttribute("aria-invalid");
+            error.hidden = !invalid;
+            if (invalid) return;
+            const palette = { ...preferences.palette };
+            if (color) palette[name] = color;
+            else delete palette[name];
+            preferences.palette = palette;
+            previousView = false;
+            previewField = input;
+            applyColors(root, palette);
+            renderPreview();
+            picker.value = color || defaultPickerColor(getComputedStyle(preview), name);
+            document.dispatchEvent(new Event("pulse:appearance-change"));
+            persist();
+            if (templateSelect.value) renderTemplates();
+        }
+        input.addEventListener("input", () => updateColor(input.value));
+        input.addEventListener("change", () => {
+            if (input.getAttribute("aria-invalid") !== "true") input.value = normalizeHex(input.value);
+        });
+        picker.addEventListener("input", () => {
+            input.value = picker.value;
+            updateColor(input.value);
         });
     }
     for (const field of fields) {
@@ -213,7 +309,12 @@
         if (!status.textContent) status.textContent = message;
     }
     dialog.querySelector("[data-appearance-reset]").addEventListener("click", () => {
+        preferences.palette = {};
         resetFields(fields, "Pulse Original ist wieder aktiv.");
+    });
+    dialog.querySelector("[data-appearance-reset-colors]").addEventListener("click", () => {
+        preferences.palette = {};
+        resetFields([], "Eigene Farben wurden zurückgesetzt.");
     });
     for (const button of dialog.querySelectorAll("[data-appearance-reset-section]")) {
         button.addEventListener("click", () => {

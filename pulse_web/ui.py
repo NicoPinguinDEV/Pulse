@@ -69,6 +69,29 @@ APPEARANCE_ASSETS = (
 
 
 def _appearance_dialog(user_id):
+    color_fields = ""
+    for name, label in (
+        ("accent", "Individueller Akzent"),
+        ("background", "Seitenhintergrund"),
+        ("surface", "Karten und Eingabefelder"),
+        ("sidebar", "Farbe der Seitenleiste"),
+        ("header", "Farbe der Kopfzeile"),
+        ("banner", "Farbe des Seitenbanners"),
+        ("text", "Haupttext"),
+        ("muted", "Nebentext"),
+        ("border", "Rahmen"),
+    ):
+        color_fields += f"""
+            <div class="pulse-color-field">
+                <label for="pulseColor-{name}">{label} (Hex)</label>
+                <div class="pulse-color-inputs">
+                    <input type="color" aria-label="{label} auswählen" data-appearance-picker>
+                    <input id="pulseColor-{name}" class="pulse-input" type="text" data-appearance-color="{name}"
+                           aria-describedby="pulseColorHelp pulseColorError-{name}"
+                           placeholder="Standard" maxlength="7" spellcheck="false" autocomplete="off">
+                </div>
+                <p id="pulseColorError-{name}" data-appearance-color-error hidden>Ungültiger Hex-Code.</p>
+            </div>"""
     return f"""
     <dialog id="pulseAppearance" class="pulse-appearance" aria-labelledby="pulseAppearanceTitle"
             data-account="{ws.esc(user_id or 'guest')}">
@@ -84,6 +107,7 @@ def _appearance_dialog(user_id):
                 <nav class="pulse-appearance-nav" aria-label="Einstellungsbereiche">
                     <a href="#pulseAppearance-presets">Pulse Original</a>
                     <a href="#pulseAppearance-design">Design</a>
+                    <a href="#pulseAppearance-colors">Eigene Farben</a>
                     <a href="#pulseAppearance-surfaces">Flächen</a>
                     <a href="#pulseAppearance-layout">Layout</a>
                     <a href="#pulseAppearance-effects">Zeiger und Effekte</a>
@@ -160,6 +184,12 @@ def _appearance_dialog(user_id):
                             </select></label>
                         </div>
                         <button type="button" class="pulse-btn ghost" data-appearance-reset-section>Farben und Schrift zurücksetzen</button>
+                    </section>
+                    <section id="pulseAppearance-colors" class="pulse-appearance-section" data-appearance-section tabindex="-1">
+                        <h3>Eigene Farben</h3>
+                        <p id="pulseColorHelp">Wähle eine Farbe oder gib einen Hex-Code ein, zum Beispiel #36C7A4. Leere Felder folgen deinem gewählten Design.</p>
+                        <div class="pulse-appearance-grid">{color_fields}</div>
+                        <button type="button" class="pulse-btn ghost" data-appearance-reset-colors>Eigene Farben zurücksetzen</button>
                     </section>
                     <section id="pulseAppearance-surfaces" class="pulse-appearance-section" data-appearance-section tabindex="-1">
                         <h3>Flächen</h3>

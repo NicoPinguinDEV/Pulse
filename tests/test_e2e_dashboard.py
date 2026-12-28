@@ -31,7 +31,7 @@ REQUIRED = os.environ.get("PULSE_E2E") == "1"
 try:
     from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 except ImportError:  # optional dev dependency
     sync_playwright = None
     PlaywrightError = Exception
@@ -815,6 +815,7 @@ class TeamMemberPermissionE2ETests(_PreviewE2EBase):
             ("Seitenbreite", "focused"), ("Abstände", "compact"),
         ]:
             dialog.get_by_label(label).select_option(option)
+        dialog.get_by_label("Seitenhintergrund (Hex)", exact=True).fill("#E3EAF1")
         dialog.get_by_label("Schneeflocken und Konfetti anzeigen").uncheck()
         self.assertEqual(page.locator(".pulse-season-particles").count(), 0)
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 1)
@@ -829,12 +830,14 @@ class TeamMemberPermissionE2ETests(_PreviewE2EBase):
         self.assertEqual(html.get_attribute("data-appearance-cards"), "flat")
         self.assertEqual(html.get_attribute("data-appearance-width"), "focused")
         self.assertEqual(html.get_attribute("data-appearance-density"), "compact")
+        self.assertEqual(html.evaluate("(el) => getComputedStyle(el).backgroundColor"), "rgb(227, 234, 241)")
         self.assertEqual(page.get_by_role("button", name="Schneeflocken").get_attribute("aria-pressed"), "false")
 
         page.get_by_role("button", name="Navigation öffnen").click()
         page.get_by_role("button", name="Persönliche Einstellungen").click()
         dialog.get_by_role("button", name="Design zurücksetzen").click()
         self.assertEqual(dialog.get_by_label("Helligkeit").input_value(), "dark")
+        self.assertEqual(html.get_attribute("data-appearance-colors"), "")
         self.assertTrue(dialog.get_by_label("Schneeflocken und Konfetti anzeigen").is_checked())
         self.assertEqual(page.locator(".pulse-season-particles span").count(), 10)
         page.keyboard.press("Escape")
@@ -930,7 +933,7 @@ class TeamMemberPermissionE2ETests(_PreviewE2EBase):
         dialog.get_by_label("Kartenfläche").select_option("solid")
         dialog.get_by_label("Fläche der Kopfzeile").select_option("glass")
         dialog.get_by_label("Seitenleiste am Desktop").select_option("right")
-        dialog.get_by_label("Seitenbanner").select_option("solid")
+        dialog.locator("select[name=bannerSurface]").select_option("solid")
         dialog.locator("select[name=backdrop]").select_option("plain")
         dialog.get_by_label("Schriftstil").select_option("serif")
         dialog.get_by_label("Mauszeiger").select_option("dot")
@@ -960,6 +963,60 @@ class TeamMemberPermissionE2ETests(_PreviewE2EBase):
         self.assertEqual(html.get_attribute("data-appearance-header-surface"), "standard")
         self.assertEqual(html.get_attribute("data-appearance-sidebar"), "right")
         self.assertEqual(html.get_attribute("data-appearance-cursor"), "dot")
+        self.assertEqual(errors, [])
+
+    def test_hex_palette_applies_across_pages_and_is_saved_in_templates(self):
+        page, errors = self._page(viewport={"width": 1440, "height": 900})
+        page.clock.set_fixed_time(datetime(2026, 5, 5, 12, tzinfo=timezone.utc))
+        self.assertEqual(page.goto(self._url("/me")).status, 200)
+        settings = page.get_by_role("button", name="Persönliche Einstellungen")
+        settings.click()
+        dialog = page.get_by_role("dialog", name="Persönliche Einstellungen")
+        colors = {
+            "accent": "0f8", "background": "#111827", "surface": "#263244",
+            "sidebar": "#132547", "header": "#273C5E", "banner": "#342057",
+            "text": "#FAF2D3", "muted": "#B5C4E1", "border": "#516B80",
+        }
+        for component, value in colors.items():
+            dialog.locator(f"[data-appearance-color={component}]").fill(value)
+        root = page.locator("html")
+        expect(root).to_have_css("background-color", "rgb(17, 24, 39)")
+        expect(page.locator("#pulseSidebar")).to_have_css("background-color", "rgb(19, 37, 71)")
+        expect(page.locator(".pulse-card").first).to_have_css("background-color", "rgb(38, 50, 68)")
+        expect(page.locator(".pulse-hero").first).to_have_css("background-color", "rgb(52, 32, 87)")
+        expect(page.locator("body")).to_have_css("color", "rgb(250, 242, 211)")
+        self.assertEqual(root.evaluate("(el) => getComputedStyle(el).getPropertyValue('--muted')"), "#b5c4e1")
+        expect(page.locator(".pulse-card").first).to_have_css("border-top-color", "rgb(81, 107, 128)")
+        expect(page.locator(".pulse-brand-mark")).to_have_css("color", "rgb(0, 0, 0)")
+
+        accent = dialog.get_by_label("Individueller Akzent (Hex)", exact=True)
+        self.assertEqual(accent.input_value(), "#00ff88")
+        accent.fill("blue")
+        self.assertEqual(accent.get_attribute("aria-invalid"), "true")
+        self.assertEqual(root.evaluate("(el) => getComputedStyle(el).getPropertyValue('--p')"), "#00ff88")
+        dialog.get_by_label("Individueller Akzent auswählen", exact=True).fill("#112244")
+        self.assertEqual(accent.input_value(), "#112244")
+
+        demo = dialog.locator("[data-appearance-demo]")
+        self.assertEqual(demo.evaluate("(el) => getComputedStyle(el).getPropertyValue('--demo-accent')"), "#112244")
+        dialog.get_by_role("button", name="Vorher").click()
+        self.assertEqual(demo.evaluate("(el) => getComputedStyle(el).getPropertyValue('--demo-accent')"), "#ff6879")
+        self.assertEqual(root.evaluate("(el) => getComputedStyle(el).getPropertyValue('--p')"), "#112244")
+
+        dialog.get_by_label("Name für die aktuelle Auswahl").fill("Meine Palette")
+        dialog.get_by_role("button", name="Vorlage speichern").click()
+        self.assertEqual(page.goto(self._url("/me/layouts")).status, 200)
+        expect(page.locator(".pulse-topbar").first).to_have_css("background-color", "rgb(39, 60, 94)")
+        settings.click()
+        dialog.get_by_label("Kartenstil").select_option("flat")
+        dialog.get_by_role("button", name="Eigene Farben zurücksetzen").click()
+        self.assertEqual(root.get_attribute("data-appearance-colors"), "")
+        self.assertEqual(root.get_attribute("data-appearance-cards"), "flat")
+        dialog.get_by_label("Eigene Vorlagen").select_option(label="Meine Palette")
+        self.assertEqual(accent.input_value(), "#112244")
+        accent.fill("")
+        self.assertEqual(root.evaluate("(el) => getComputedStyle(el).getPropertyValue('--p')"), "#FF6879")
+        self.assertEqual(dialog.get_by_label("Individueller Akzent auswählen", exact=True).input_value(), "#ff6879")
         self.assertEqual(errors, [])
 
     def test_legacy_appearance_preferences_and_templates_keep_supported_options(self):
