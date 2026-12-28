@@ -180,10 +180,7 @@ class RobloxTeamRosterCog(commands.Cog):
         blocked_roles = {pulse_ids.WARN_IC_LOCK_ROLE_ID, _role_id(pulse_ids.WARN_IC_LOCK_ROLE_ID)}
         return all(_safe_int(getattr(role, "id", 0)) not in blocked_roles for role in member.roles)
 
-    async def _notify_leadership(self, guild, member, username: str, *, registered: bool = False) -> None:
-        role = guild.get_role(_role_id(LEADERSHIP_ROLE_ID))
-        if role is None:
-            return
+    async def _notify_ic_rights_contacts(self, guild, member, username: str, *, registered: bool = False) -> None:
         eligible = self.is_eligible_for_ic_rights(member)
         name = discord.utils.escape_markdown(str(member.display_name))
         if registered:
@@ -197,15 +194,15 @@ class RobloxTeamRosterCog(commands.Cog):
         if channel is not None and channel.guild.id == guild.id:
             text += f"\n[IC-Rechteliste öffnen](https://discord.com/channels/{guild.id}/{channel.id})"
         failures = 0
-        for recipient in role.members:
-            if recipient.bot:
-                continue
+        for user_id in pulse_ids.IC_RIGHTS_NOTIFICATION_USER_IDS:
             try:
-                await recipient.send(text, allowed_mentions=discord.AllowedMentions.none())
+                recipient = guild.get_member(user_id) or await guild.fetch_member(user_id)
+                if not recipient.bot:
+                    await recipient.send(text, allowed_mentions=discord.AllowedMentions.none())
             except discord.HTTPException:
                 failures += 1
         if failures:
-            print(f"⚠️ IC-Rechteliste: {failures} Direktnachrichten an die Führungsebene konnten nicht zugestellt werden.")
+            print(f"⚠️ IC-Rechteliste: {failures} Direktnachrichten an die IC-Ansprechpartner konnten nicht zugestellt werden.")
 
     @staticmethod
     def _role_snapshot(member: object, role: object | None) -> tuple[int | None, str, int]:
@@ -724,7 +721,7 @@ class RobloxTeamRosterCog(commands.Cog):
             message = "ℹ️ Dieser Status ist schon gespeichert." if latest else "❌ Dein Eintrag konnte nicht aktualisiert werden."
             await interaction.followup.send(message, ephemeral=True)
         if changed and status == IC_RIGHTS_NEEDED:
-            await self._notify_leadership(interaction.guild, interaction.user, entry["roblox_username"])
+            await self._notify_ic_rights_contacts(interaction.guild, interaction.user, entry["roblox_username"])
 
     async def _open_remove_entry(self, interaction: discord.Interaction) -> None:
         if interaction.guild is None:
@@ -785,7 +782,7 @@ class RobloxTeamRosterCog(commands.Cog):
             and self.is_eligible_for_ic_rights(after)
             and not self.is_eligible_for_ic_rights(before)
         ):
-            await self._notify_leadership(after.guild, after, entry["roblox_username"])
+            await self._notify_ic_rights_contacts(after.guild, after, entry["roblox_username"])
 
     async def _sync_guild_team_roles(self, guild: discord.Guild, reason: str) -> None:
         """Recalculate role snapshots for every saved member after hierarchy changes."""
@@ -989,7 +986,7 @@ class RobloxUsernameModal(discord.ui.Modal):
                 ephemeral=True,
             )
             if not self.editing:
-                await self.cog._notify_leadership(interaction.guild, interaction.user, username, registered=True)
+                await self.cog._notify_ic_rights_contacts(interaction.guild, interaction.user, username, registered=True)
         except (sqlite3.Error, OSError) as exc:
             print(f"⚠️ Roblox-Namensliste: Speichern fehlgeschlagen ({type(exc).__name__}).")
             await interaction.followup.send("❌ Dein Eintrag konnte wegen eines Speicherfehlers nicht gesichert werden. Bitte versuche es erneut.", ephemeral=True)
