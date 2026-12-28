@@ -137,6 +137,41 @@ class TicketAggregateTests(unittest.TestCase):
         self.assertEqual(closed_by_assignee["9"], 1)
 
 
+    def test_sla_includes_exact_deadlines_with_consistent_age_values(self):
+        now = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
+        with pulse_db.connect() as connection:
+            for priority, minutes in (("normal", 1440), ("high", 240), ("urgent", 30)):
+                deadline_opened_at = now - timedelta(minutes=minutes)
+                self._insert_ticket(connection, priority, priority=priority, opened_at=deadline_opened_at.isoformat())
+                self._insert_ticket(
+                    connection, f"{priority}-fresh", priority=priority,
+                    opened_at=(deadline_opened_at + timedelta(milliseconds=1)).isoformat(),
+                )
+
+        self.assertEqual(pulse_db.sla_ticket_counts(now), (6, 3))
+        details = pulse_db.list_sla_overdue_tickets(now)
+        self.assertEqual({ticket["id"]: age for ticket, age, _sla in details},
+                         {"normal": 1440.0, "high": 240.0, "urgent": 30.0})
+        self.assertTrue(all(age == sla for _ticket, age, sla in details))
+
+    def test_application_ticket_period_compares_legacy_timestamps_by_instant(self):
+        with pulse_db.connect() as connection:
+            self._insert_ticket(
+                connection, "legacy", status="closed", opened_at="2026-11-18 00:30:00+02:00",
+            )
+            connection.execute(
+                "UPDATE tickets SET closed_at = ? WHERE id = 'legacy'", ("2026-11-18T00:45:00+02:00",),
+            )
+
+        filters = {"category_keys": {"support"}, "panel_ids": set()}
+        self.assertTrue(pulse_db.user_has_ticket_since("1", "2", "2026-11-17T22:45:00Z", **filters))
+        self.assertFalse(pulse_db.user_has_ticket_since("1", "2", "2026-11-17T22:45:01Z", **filters))
+
+    def test_panel_id_is_persisted_with_the_new_ticket_and_opening_event(self):
+        ticket_id = pulse_db.create_ticket(22, 1, 2, "Tester", "support", panel_id="application")
+        self.assertEqual(pulse_db.get_ticket(ticket_id)["panel_id"], "application")
+        self.assertEqual([event["event_type"] for event in pulse_db.ticket_events(ticket_id)], ["opened"])
+
     def test_aggregates_count_all_rows_beyond_the_bounded_list_limit(self):
         now = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
         old = (now - timedelta(days=2)).isoformat(timespec="seconds")

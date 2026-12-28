@@ -233,6 +233,21 @@ class ApplicantRoleTests(unittest.IsolatedAsyncioTestCase):
         await self.cog.applicant_role_check()
 
         self.member.remove_roles.assert_not_awaited()
+        self.guild.fetch_member.assert_not_awaited()
+        self.assertTrue(pulse_db.get_setting(ROLE_GRANTS_SETTING_KEY)[str(self.member.id)]["responded"])
+
+    async def test_ticket_opened_during_member_lookup_prevents_role_removal(self):
+        self.seed_grant(timedelta(days=4))
+
+        async def open_ticket_and_fetch_member(_member_id):
+            pulse_db.create_ticket(22, self.guild.id, self.member.id, "Nico", "bewerbung")
+            return self.member
+
+        self.guild.fetch_member.side_effect = open_ticket_and_fetch_member
+        await self.cog.applicant_role_check()
+
+        self.guild.fetch_member.assert_awaited_once_with(self.member.id)
+        self.member.remove_roles.assert_not_awaited()
         self.assertTrue(pulse_db.get_setting(ROLE_GRANTS_SETTING_KEY)[str(self.member.id)]["responded"])
 
     async def test_open_ticket_from_dedicated_panel_counts_even_with_generic_category(self):
