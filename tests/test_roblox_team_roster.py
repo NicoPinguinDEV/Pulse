@@ -214,13 +214,17 @@ class RobloxRosterStorageTests(unittest.TestCase):
         self.assertTrue(call.kwargs["ephemeral"])
         self.assertIn("```\n/fly Roblox_Nico\n```", call.args[0])
 
-    def test_notifies_leadership_by_dm_at_registration_and_only_once_for_the_same_request(self):
+    def test_notifies_only_the_two_ic_contacts_at_registration_and_once_per_request(self):
         self.member.roles = [self.role]
         self.cog.channel = None
         self.cog.refresh_panel = AsyncMock()
-        leader = SimpleNamespace(bot=False, send=AsyncMock())
-        bot = SimpleNamespace(bot=True, send=AsyncMock())
-        guild = SimpleNamespace(id=147, get_role=lambda _: SimpleNamespace(members=[leader, bot]))
+        first_id, second_id = roster.pulse_ids.IC_RIGHTS_NOTIFICATION_USER_IDS
+        first = SimpleNamespace(id=first_id, bot=False, send=AsyncMock())
+        second = SimpleNamespace(id=second_id, bot=False, send=AsyncMock())
+        leader = SimpleNamespace(id=123, bot=False, send=AsyncMock())
+        guild = SimpleNamespace(id=147, get_role=lambda _: SimpleNamespace(members=[leader]),
+                                get_member={first_id: first, leader.id: leader}.get,
+                                fetch_member=AsyncMock(return_value=second))
         interaction = SimpleNamespace(guild=guild, user=self.member, response=SimpleNamespace(defer=AsyncMock()),
                                       followup=SimpleNamespace(send=AsyncMock()))
         modal = roster.RobloxUsernameModal(self.cog, editing=False, current_username="Roblox_Nico")
@@ -232,16 +236,18 @@ class RobloxRosterStorageTests(unittest.TestCase):
             asyncio.run(modal.on_submit(interaction))
             asyncio.run(self.cog._set_ic_rights(interaction, roster.IC_RIGHTS_NEEDED))
             asyncio.run(self.cog._set_ic_rights(interaction, roster.IC_RIGHTS_NEEDED))
-        self.assertEqual(leader.send.await_count, 2)
-        self.assertIn("Neuer Eintrag", leader.send.await_args_list[0].args[0])
-        self.assertIn("können jetzt vergeben", leader.send.await_args_list[1].args[0])
-        bot.send.assert_not_awaited()
+        for contact in (first, second):
+            self.assertEqual(contact.send.await_count, 2)
+            self.assertIn("Neuer Eintrag", contact.send.await_args_list[0].args[0])
+            self.assertIn("können jetzt vergeben", contact.send.await_args_list[1].args[0])
+        self.assertEqual(guild.fetch_member.await_args_list, [unittest.mock.call(second_id)] * 2)
+        leader.send.assert_not_awaited()
 
-    def test_removing_an_ic_lock_notifies_leadership_for_an_open_request(self):
+    def test_removing_an_ic_lock_notifies_the_ic_contacts_for_an_open_request(self):
         self.cog.create_entry(147, self.member, "Roblox_Nico", self.role)
         self.cog.set_ic_rights(147, self.member.id, roster.IC_RIGHTS_NEEDED)
         self.cog.refresh_panel = AsyncMock()
-        self.cog._notify_leadership = AsyncMock()
+        self.cog._notify_ic_rights_contacts = AsyncMock()
         guild = SimpleNamespace(id=147)
         after = SimpleNamespace(id=self.member.id, guild=guild, roles=[self.role], display_name="DiscordName")
         before = SimpleNamespace(roles=[self.role, SimpleNamespace(id=roster.pulse_ids.WARN_IC_LOCK_ROLE_ID)],
@@ -250,7 +256,7 @@ class RobloxRosterStorageTests(unittest.TestCase):
             roster, "_role_id", side_effect=lambda role_id: role_id
         ):
             asyncio.run(self.cog.on_member_update(before, after))
-        self.cog._notify_leadership.assert_awaited_once_with(guild, after, "Roblox_Nico")
+        self.cog._notify_ic_rights_contacts.assert_awaited_once_with(guild, after, "Roblox_Nico")
 
     def test_member_can_have_independent_entries_in_different_guilds(self):
         self.assertTrue(self.cog.create_entry(147, self.member, "Roblox_Nico", self.role))
