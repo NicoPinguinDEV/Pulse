@@ -34,10 +34,11 @@ class Voice(discord.VoiceChannel):
     def members(self, value):
         self._test_members = value
 
-    def __init__(self, cid, name="Büro", *, allowed=True):
+    def __init__(self, cid, name="Büro", *, allowed=True, category_id=400):
         self.id = cid
         self.name = name
         self.allowed = allowed
+        self.category_id = category_id
         self.members = []
 
     def permissions_for(self, _member):
@@ -132,8 +133,9 @@ class Base(unittest.TestCase):
         self.room = Voice(WAITING_ROOM, "Warteraum")
         self.office = Voice(OFFICE, "Leitung")
         self.waiting = Member(7, team=True, channel=self.room)
-        self.colleague = Member(8, team=True)
-        self.other = Member(9, team=True)
+        self.colleague = Member(8, team=True, channel=self.office)
+        self.other = Member(9, team=True, channel=self.office)
+        self.office.members = [self.colleague, self.other]
         self.members = {7: self.waiting, 8: self.colleague, 9: self.other}
         self.channels = {OFFICE: self.office, WAITING_ROOM: self.room}
         self.guild = SimpleNamespace(id=GUILD, me=object(), get_member=self.members.get, get_channel=self.channels.get)
@@ -152,31 +154,19 @@ class Base(unittest.TestCase):
 
 
 class SelfClaim(Base):
-    def test_owner_can_accept_own_booking_and_is_moved(self):
-        self.waiting.roles = []  # normal users may accept only their own request
-        result = self.click(self.waiting)
-        self.assertEqual(self.waiting.moves, [OFFICE])
-        self.assertIn("Deine Büro-Buchung wurde angenommen", result.texts[-1])
-        self.assertIsNone(self.row())
-        self.assertEqual(self.message.deleted, 0)
-        self.assertIsNotNone(self.message.edit_kwargs)
-        self.assertIsNone(self.message.edit_kwargs["view"])
-        self.assertEqual(self.message.embeds[0].title, "✅ Büro-Buchung angenommen")
+    def test_requester_cannot_accept_even_with_team_role_or_admin_rights(self):
+        for team, admin in [(False, False), (True, False), (True, True)]:
+            with self.subTest(team=team, admin=admin):
+                self.waiting.roles = [SimpleNamespace(id=TEAM_ROLE)] if team else []
+                self.waiting.guild_permissions.administrator = admin
+                result = self.click(self.waiting)
+                self.assertIn("eigene Büro-Anfrage nicht annehmen", result.texts[-1])
+                self.assertEqual(self.waiting.moves, [])
+                self.assertIsNone(self.row()["claimed_by"])
 
-    def test_admin_can_also_accept_own_booking(self):
-        self.waiting.guild_permissions.administrator = True
-        self.waiting.roles = []
-        self.assertIn("Deine Büro-Buchung", self.click(self.waiting).texts[-1])
-        self.assertEqual(self.waiting.moves, [OFFICE])
-
-    def test_view_built_for_the_user_still_accepts_only_their_own_request(self):
-        self.view = bs.BueroUebernehmenView(self.bot, 7, OFFICE)
-        self.assertIn("Deine Büro-Buchung", self.click(self.waiting).texts[-1])
-        self.assertEqual(self.waiting.moves, [OFFICE])
-
-    def test_database_allows_owner_claim(self):
-        self.assertEqual(bs.claim_pending_request(self.message.id, GUILD, 7), "ok")
-        self.assertEqual(self.row()["claimed_by"], 7)
+    def test_database_rejects_owner_claim(self):
+        self.assertEqual(bs.claim_pending_request(self.message.id, GUILD, 7), "own_request")
+        self.assertIsNone(self.row()["claimed_by"])
 
 
 class ForeignClaim(Base):
@@ -189,12 +179,46 @@ class ForeignClaim(Base):
         self.assertIsNone(self.row())
 
     def test_ordinary_user_is_refused(self):
-        stranger = Member(50)
+        stranger = Member(50, channel=self.office)
         self.members[50] = stranger
         result = self.click(stranger)
         self.assertIn("Nur Teammitglieder", result.texts[0])
         self.assertEqual(self.waiting.moves, [])
         self.assertIsNone(self.row()["claimed_by"])
+
+    def test_admin_must_also_be_in_the_requested_office(self):
+        self.colleague.guild_permissions.administrator = True
+        for channel in (None, self.room, Voice(201, "Anderes Büro")):
+            with self.subTest(channel=channel):
+                self.colleague.voice = SimpleNamespace(channel=channel)
+                result = self.click(self.colleague)
+                self.assertIn("im Büro **Leitung**", result.texts[-1])
+                self.assertEqual(self.waiting.moves, [])
+                self.assertIsNone(self.row()["claimed_by"])
+
+    def test_general_request_can_be_taken_from_an_office(self):
+        bs.save_pending_request(7, GUILD, PING_CHANNEL, self.message.id, 0)
+        self.click(self.colleague)
+        self.assertEqual(self.waiting.moves, [OFFICE])
+
+    def test_general_request_cannot_be_taken_from_an_unrelated_voice_channel(self):
+        bs.save_pending_request(7, GUILD, PING_CHANNEL, self.message.id, 0)
+        self.colleague.voice = SimpleNamespace(channel=Voice(201, "Allgemein", category_id=500))
+        result = self.click(self.colleague)
+        self.assertIn("in einem Büro", result.texts[-1])
+        self.assertEqual(self.waiting.moves, [])
+        self.assertIsNone(self.row()["claimed_by"])
+
+    def test_waiting_room_without_category_requires_a_configured_office(self):
+        self.room.category_id = None
+        bs.save_pending_request(7, GUILD, PING_CHANNEL, self.message.id, 0)
+        result = self.click(self.colleague)
+        self.assertIn("in einem Büro", result.texts[-1])
+        self.assertEqual(self.waiting.moves, [])
+
+        bs.set_config(f"office_role_{OFFICE}", TEAM_ROLE)
+        self.click(self.colleague)
+        self.assertEqual(self.waiting.moves, [OFFICE])
 
     def test_foreign_guild_channel_or_user_counts_as_inactive(self):
         self.guild.id = 2
@@ -215,8 +239,8 @@ class Concurrency(Base):
 
     def test_two_pending_requests_cannot_reserve_the_same_office(self):
         bs.save_pending_request(10, GUILD, PING_CHANNEL, 5001, OFFICE)
-        self.assertEqual(bs.claim_pending_request(self.message.id, GUILD, 7), "ok")
-        self.assertEqual(bs.claim_pending_request(5001, GUILD, 10), "occupied")
+        self.assertEqual(bs.claim_pending_request(self.message.id, GUILD, 8), "ok")
+        self.assertEqual(bs.claim_pending_request(5001, GUILD, 9), "occupied")
         self.assertIsNone(bs.get_pending_request(10)["claimed_by"])
 
     def test_two_clicks_during_a_slow_move_move_once(self):
@@ -257,16 +281,18 @@ class Concurrency(Base):
 
 
 class Failures(Base):
-    def test_second_user_cannot_book_an_already_occupied_office(self):
-        self.click(self.waiting)
-        second_user = Member(10, channel=self.room)
-        self.members[10] = second_user
-        second_message = Message(5001)
-        bs.save_pending_request(10, GUILD, PING_CHANNEL, second_message.id, OFFICE)
-        result = self.click(second_user, message=second_message)
-        self.assertIn("belegt", result.texts[0])
-        self.assertEqual(second_user.moves, [])
-        self.assertIsNotNone(bs.get_pending_request(10))
+    def test_approver_leaving_during_deferral_keeps_request_open(self):
+        interaction = Interaction(self.colleague, self.guild, self.message)
+
+        async def leave_while_deferring(**kwargs):
+            self.colleague.voice = None
+            await Response.defer(interaction.response, **kwargs)
+
+        interaction.response.defer = leave_while_deferring
+        asyncio.run(self.view.uebernehmen.callback(interaction))
+        self.assertIn("Du bist nicht mehr in", interaction.texts[-1])
+        self.assertEqual(self.waiting.moves, [])
+        self.assertIsNone(self.row()["claimed_by"])
 
     def test_missing_request_removes_outdated_ping(self):
         stale = Message(1)
@@ -282,23 +308,19 @@ class Failures(Base):
         self.assertIsNone(self.row())
         self.assertEqual(self.message.deleted, 1)
 
-    def test_office_gone_and_team_member_not_in_voice(self):
+    def test_office_gone_does_not_redirect_to_a_different_office(self):
         del self.channels[OFFICE]
+        self.colleague.voice = SimpleNamespace(channel=Voice(201, "Anderes Büro"))
         result = self.click(self.colleague)
-        self.assertIn("existiert nicht mehr", result.texts[0])
+        self.assertIn("nicht mehr verfügbar", result.texts[0])
+        self.assertEqual(self.waiting.moves, [])
         self.assertIsNone(self.row()["claimed_by"])
-
-    def test_office_gone_falls_back_to_team_members_voice(self):
-        del self.channels[OFFICE]
-        self.colleague.voice = SimpleNamespace(channel=Voice(201, "Andere"))
-        self.click(self.colleague)
-        self.assertEqual(self.waiting.moves, [201])
 
     def test_waiting_room_is_no_target(self):
         bs.save_pending_request(7, GUILD, PING_CHANNEL, self.message.id, 0)
         self.colleague.voice = SimpleNamespace(channel=self.room)
         result = self.click(self.colleague)
-        self.assertIn("kein Büro", result.texts[0])
+        self.assertIn("in einem Büro", result.texts[0])
         self.assertEqual(self.waiting.moves, [])
 
     def test_bot_without_permission_does_not_claim(self):
