@@ -18,3 +18,10 @@ f392d6a0838a0437e7d2f4eb7b7485d043b0b4d1:cogs/support_assistant.py:generic-api-k
 3f66abe70b14f8821570e7a4ef1cd1433d5ea4b3:pulse_env_validation.py:discord-client-secret:47
 ac7518a84d8c7f9479f205d729e5a73716f56d59:tests/test_privacy_requests.py:generic-api-key:155
 d4412683c29f21f69bfae92fbe56d3e507420361:.gitleaksignore:generic-api-key:10
+
+# Verified commit mappings after preserving owner email privacy.
+0e747b4afb0ae4767a389f5760d8fbe76491f90c:.gitleaksignore:generic-api-key:10
+13017beca41f76f6b5167054ae50da3b8efb5590:pulse_env_validation.py:discord-client-secret:47
+42a1b2ac7467b1aa0ec264f5d777b0445f938a1f:cogs/support_assistant.py:generic-api-key:252
+45dde377d101a1c535747eb5e913403618b3f0b8:cogs/support_assistant.py:generic-api-key:252
+64668e00f7b7a690df55e8c2caf0d4404b30bc2e:tests/test_privacy_requests.py:generic-api-key:155
