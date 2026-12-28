@@ -1,9 +1,14 @@
 """Tests for the recurring applicant interview reminder."""
 
 import asyncio
+import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+
+from discord.ext import tasks
 
 import pulse_db
 import pulse_ids
@@ -11,6 +16,7 @@ from cogs.application_reminders import (
     ApplicationReminderCog,
     REMINDER_MESSAGE_SETTING_KEY,
     REMINDER_TEXT,
+    ROLE_GRANTS_SETTING_KEY,
     send_applicant_reminder,
 )
 
@@ -158,6 +164,89 @@ class ApplicantReminderTests(unittest.TestCase):
 
     def test_reminder_loop_uses_a_30_minute_interval(self):
         self.assertEqual(ApplicationReminderCog.applicant_reminder.minutes, 30)
+
+
+class ApplicantRoleTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(pulse_db, "DB_PATH", str(Path(directory) / "pulse.db")))
+        self.role = SimpleNamespace(id=pulse_ids.APPLICATION_ROLE_ID, members=[])
+        self.guild = SimpleNamespace(id=pulse_ids.GUILD_ID, unavailable=False, chunked=True)
+        self.guild.get_role = {self.role.id: self.role}.get
+        self.member = SimpleNamespace(id=42, bot=False, guild=self.guild, get_role=self.guild.get_role,
+                                      send=AsyncMock(), remove_roles=AsyncMock())
+        self.before = SimpleNamespace(get_role=lambda _: None)
+        self.role.members.append(self.member)
+        self.guild.get_member = {self.member.id: self.member}.get
+        self.guild.fetch_member = AsyncMock(return_value=self.member)
+        self.bot = SimpleNamespace(get_guild={self.guild.id: self.guild}.get)
+        with patch.object(tasks.Loop, "start"):
+            self.cog = ApplicationReminderCog(self.bot)
+
+    def seed_grant(self, age):
+        granted_at = (datetime.now(timezone.utc) - age).isoformat()
+        pulse_db.set_setting(ROLE_GRANTS_SETTING_KEY, {str(self.member.id): {"granted_at": granted_at, "notified": True}})
+
+    async def test_roles_granted_in_discord_send_one_dm_and_regrant_starts_a_new_window(self):
+        await self.cog.on_member_update(self.before, self.member)
+        await self.cog.applicant_role_check()
+        self.member.send.assert_awaited_once()
+        content = self.member.send.await_args.args[0]
+        self.assertIn("Bewerbungsticket", content)
+        self.assertIn("3 Tagen", content)
+        self.assertIn(str(pulse_ids.APPLICATION_REMINDER_CHANNEL_ID), content)
+        self.member.remove_roles.assert_not_awaited()
+
+        self.seed_grant(timedelta(days=5))
+        after_removal = SimpleNamespace(**{**vars(self.member), "get_role": lambda _: None})
+        await self.cog.on_member_update(self.member, after_removal)
+        await self.cog.on_member_update(after_removal, self.member)
+        await self.cog.applicant_role_check()
+        self.assertEqual(self.member.send.await_count, 2)
+        self.member.remove_roles.assert_not_awaited()
+
+    async def test_existing_role_receives_instruction_and_full_grace_period(self):
+        await self.cog.applicant_role_check()
+        self.member.send.assert_awaited_once()
+        self.member.remove_roles.assert_not_awaited()
+
+    async def test_expired_persisted_grant_removes_only_the_applicant_role(self):
+        self.seed_grant(timedelta(days=3, minutes=1))
+        pulse_db.create_ticket(22, self.guild.id, self.member.id, "Nico", "support")
+        await self.cog.applicant_role_check()
+
+        self.member.send.assert_not_awaited()
+        self.guild.fetch_member.assert_awaited_once_with(self.member.id)
+        self.member.remove_roles.assert_awaited_once_with(
+            self.role, reason="Bewerberrolle abgelaufen: 3 Tage ohne Bewerbungsticket"
+        )
+
+    async def test_closed_application_ticket_from_the_grace_period_counts_as_contact(self):
+        self.seed_grant(timedelta(days=3, minutes=1))
+        category = "custom_example"
+        pulse_db.set_setting("ticket_system_config", {"ticket_categories": [{
+            "id": category, "name": "📩 𝐁𝐞𝐰𝐞𝐫𝐛𝐮𝐧𝐠𝐬𝐭𝐢𝐜𝐤𝐞𝐭",
+        }]})
+        ticket = pulse_db.create_ticket(22, self.guild.id, self.member.id, "Nico", category)
+        pulse_db.close_ticket(ticket, "Gespräch vereinbart")
+
+        await self.cog.applicant_role_check()
+
+        self.member.remove_roles.assert_not_awaited()
+        self.assertTrue(pulse_db.get_setting(ROLE_GRANTS_SETTING_KEY)[str(self.member.id)]["responded"])
+
+    async def test_open_ticket_from_dedicated_panel_counts_even_with_generic_category(self):
+        self.seed_grant(timedelta(days=4))
+        pulse_db.set_setting("ticket_system_config", {"ticket_panels": [{
+            "id": "applications", "channel_id": pulse_ids.APPLICATION_REMINDER_CHANNEL_ID,
+            "category_keys": ["leadership"],
+        }]})
+        ticket = pulse_db.create_ticket(22, self.guild.id, self.member.id, "Nico", "leadership")
+        pulse_db.set_ticket_panel(ticket, "applications")
+
+        await self.cog.applicant_role_check()
+
+        self.member.remove_roles.assert_not_awaited()
 
 
 if __name__ == "__main__":

@@ -267,6 +267,20 @@ def open_ticket_for_user(guild_id, user_id):
         return dict(row) if row else None
 
 
+def user_has_ticket_since(guild_id, user_id, since, *, category_keys, panel_ids):
+    """Find matching tickets that are open or were active during the given period."""
+    with read_connect() as db:
+        return db.execute(
+            """SELECT 1 FROM tickets
+               WHERE guild_id=? AND user_id=?
+                 AND (status!='closed' OR opened_at>=? OR closed_at>=?)
+                 AND (category IN (SELECT value FROM json_each(?))
+                      OR panel_id IN (SELECT value FROM json_each(?)))
+               LIMIT 1""",
+            (str(guild_id), str(user_id), since, since, json.dumps(sorted(category_keys)), json.dumps(sorted(panel_ids))),
+        ).fetchone() is not None
+
+
 def list_tickets(status=None, limit=200, claimed_by_id=None, open_only=False):
     with connect() as db:
         sql = "SELECT * FROM tickets WHERE 1=1"; args = []
