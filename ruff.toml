@@ -121,6 +121,7 @@ include = [
     "tests/test_application_dm_library.py",
     "tests/test_ticket_priority.py",
     "pulse_ticket_access.py",
+    "pulse_audit_access.py",
     "tests/test_ticket_access.py",
     "tests/test_team_ping_safety.py",
     "tests/test_pulse_suite_manager_cache.py",

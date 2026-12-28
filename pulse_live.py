@@ -12,6 +12,9 @@ from __future__ import annotations
 from fastapi import Cookie, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from pulse_audit_access import can_view_action
+from pulse_ticket_access import can_access_ticket
+
 POLL_SECONDS = 15
 FEED_LIMIT = 15
 _WARN_WORDS = ("warn", "verwarn")
@@ -25,6 +28,8 @@ def is_lead(perms: dict) -> bool:
 
 def visible_action(action: str, perms: dict) -> bool:
     """May this viewer see that an audit action happened? (Detail text is never shown in the feed.)"""
+    if not can_view_action(action, perms):
+        return False
     text = str(action or "").casefold()
     perms = perms or {}
     if any(w in text for w in _WARN_WORDS) and not (perms.get("can_warn") or perms.get("can_manage_team_warnings") or perms.get("is_admin")):
@@ -117,7 +122,10 @@ def register(app) -> None:
         import pulse_eventbus
         ctx = ws.auth(request, user_session)
         cursor = request.query_params.get("cursor")
-        data = pulse_eventbus.poll(ctx.perms, cursor if cursor not in (None, "") else None)
+        data = pulse_eventbus.poll(
+            ctx.perms, cursor if cursor not in (None, "") else None,
+            ticket_visible=lambda ticket: can_access_ticket(ctx, ticket),
+        )
         return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/events/stream")
@@ -130,9 +138,19 @@ def register(app) -> None:
             raise HTTPException(status_code=503, detail="Zu viele offene Live-Verbindungen.")
         cursor = request.headers.get("last-event-id") or request.query_params.get("cursor")
 
+        def refresh_access():
+            try:
+                current = ws.auth(request, user_session)
+            except HTTPException:
+                return None
+            return current.perms, lambda ticket: can_access_ticket(current, ticket)
+
         async def body():
             try:
-                async for frame in pulse_eventbus.stream(ctx.perms, cursor if cursor not in (None, "") else None, request.is_disconnected):
+                async for frame in pulse_eventbus.stream(
+                    ctx.perms, cursor if cursor not in (None, "") else None,
+                    request.is_disconnected, refresh_access=refresh_access,
+                ):
                     yield frame
             finally:
                 pulse_eventbus.release_slot(uid)

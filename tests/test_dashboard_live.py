@@ -6,7 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from fastapi.testclient import TestClient
 
 import pulse_db
@@ -181,6 +182,39 @@ class SearchCase(unittest.TestCase):
         self.assertEqual(len([r for r in self.search("zebrastreifen", LEAD) if r["type"] == "Wiki-Version"]), 1)
         self.assertEqual([r for r in self.search("quokka", TEAM) if r["type"] == "Audit (alt)"], [])
         self.assertEqual(len([r for r in self.search("quokka", LEAD) if r["type"] == "Audit (alt)"]), 1)
+
+    def test_privacy_audit_records_are_hidden_from_leadership_views_and_search(self):
+        from cogs.pulse_suite_routes.audit import register
+
+        ws.save_json(ws.AUDIT_FILE, [
+            entry(1, "Rolle geändert", details="visible-sample"),
+            entry(2, "Datenschutzanfrage angelegt", details="private-sample"),
+            entry(3, "Datenauskunft exportiert", details="other-private-sample"),
+        ])
+        self.suite.audit(1, "1", "Admin", "1", "", "privacy_request_created", "private-sample")
+        app = FastAPI()
+        register(app)
+        expected = ("private-sample", "other-private-sample")
+        for is_admin in (False, True):
+            perms = {**LEAD, "is_admin": is_admin}
+            ctx = SimpleNamespace(perms=perms, guild=SimpleNamespace(id=1), user={"id": "7"})
+            with (
+                TestClient(app) as client,
+                patch.object(self.suite, "auth", return_value=ctx),
+                patch.object(self.suite, "page", side_effect=lambda *args: HTMLResponse(args[-1])),
+            ):
+                for route in ("/suite/audit", "/suite/audit.csv"):
+                    response = client.get(route)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("visible-sample", response.text)
+                    for value in expected:
+                        self.assertEqual(value in response.text, is_admin, route)
+
+            hits = self.search("private-sample", perms)
+            self.assertEqual(bool(hits), is_admin)
+            actions = [row["action"] for row in live.feed_items(ws.load_json(ws.AUDIT_FILE, []), perms)]
+            self.assertIn("Rolle geändert", actions)
+            self.assertEqual("Datenschutzanfrage angelegt" in actions, is_admin)
 
     def test_a_failing_source_does_not_break_the_search(self):
         with patch.object(pulse_db, "wiki_pages", side_effect=RuntimeError("db")):
