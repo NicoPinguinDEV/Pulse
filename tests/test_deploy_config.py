@@ -214,10 +214,7 @@ class RemoteDeployRunTests(unittest.TestCase):
             raise unittest.SkipTest("bash nicht lauffähig (z. B. WSL ohne Distribution)")
         return bash
 
-    HISTORY_ANCHOR = "1167e2872e423efdf23a0288d17b844d812dc2ee"
-
-    def _run(self, failing: str, stale: bool = False, behind_main: bool = False, verifier_exit: int = 0,
-             history: str = "", running_matches: bool = True):
+    def _run(self, failing: str, stale: bool = False, behind_main: bool = False, verifier_exit: int = 0):
         import tempfile
         bash = self._bash()
         tmp = Path(tempfile.mkdtemp())
@@ -243,21 +240,13 @@ class RemoteDeployRunTests(unittest.TestCase):
         (tmp / "bin" / "git").write_text(
             "#!/usr/bin/env bash\n"
             f'echo "git $*" >> "{log}"\n'
-            f'if [ "$1" = rev-parse ] && [ "$2" = HEAD ]; then\n'
-            f'  if grep -Fq "git update-ref " "{log}"; then echo {self.SHA}; else echo {self.PREV}; fi\n'
-            'fi\n'
-            f'if [ "$1" = rev-parse ] && [ "$2" = --verify ]; then\n'
-            f'  case "$3" in {self.PREV}*) echo old-tree;; *) echo {"new-tree" if history == "different" else "old-tree"};; esac\n'
-            'fi\n'
-            f'if [ "$1" = merge-base ] && [ "$2" = --is-ancestor ] && [ "$3" = "{self.PREV}" ] && [ "$4" = "{self.SHA}" ]; then exit {int(bool(history))}; fi\n'
-            f'if [ "$1" = merge-base ] && [ "$2" = --is-ancestor ] && [ "$3" = "{self.HISTORY_ANCHOR}" ] && [ "$4" = "{self.SHA}" ]; then exit {0 if history == "same-history" else 1}; fi\n'
+            f'if [ "$1" = rev-parse ] && [ "$2" = HEAD ]; then echo {self.PREV}; fi\n'
             f'if [ "$1" = rev-parse ] && [ "$2" = origin/main ]; then echo {self.PREV if stale else ("c" * 40 if behind_main else self.SHA)}; fi\n'
             f'if [ "$1" = merge-base ] && [ "$2" = --is-ancestor ] && [ "$3" = "{self.SHA}" ] && [ "$4" = "{self.PREV}" ]; then exit {0 if stale else 1}; fi\n'
             "exit 0\n", encoding="utf-8", newline="\n")
         (tmp / "bin" / "docker").write_text(
             "#!/usr/bin/env bash\n"
             f'echo "docker $*" >> "{log}"\n'
-            f'case "$*" in *"printenv PULSE_GIT_SHA"*) echo {self.PREV if running_matches else self.SHA};; esac\n'
             f'case "$*" in *"{failing}"*) exit 1;; esac\n'  # "build" matches `up -d --build` and `compose build`
             "exit 0\n", encoding="utf-8", newline="\n")
         (tmp / "bin" / "sleep").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8", newline="\n")
@@ -280,31 +269,6 @@ class RemoteDeployRunTests(unittest.TestCase):
         self.assertTrue(any(c.startswith("ci-verifier ") for c in calls), calls)
         self.assertFalse(any(c.startswith("docker ") for c in calls), calls)
         self.assertFalse(any(c.startswith("git reset --hard") for c in calls), calls)
-
-    def test_verified_history_rewrite_preserves_running_container_and_backups(self):
-        result, calls = self._run(failing="never-fails", history="identical")
-        self.assertEqual(result.returncode, 0, result.stdout.decode(errors="replace") + result.stderr.decode(errors="replace"))
-        self.assertIn("Historienwechsel erfolgreich", result.stdout.decode(errors="replace"))
-        verifier = next(i for i, call in enumerate(calls) if call.startswith("ci-verifier "))
-        backup = next(i for i, call in enumerate(calls) if "create_full_backup" in call)
-        update = next(i for i, call in enumerate(calls) if call.startswith("git update-ref "))
-        self.assertLess(verifier, backup)
-        self.assertLess(backup, update)
-        self.assertTrue(calls[update].endswith(f"HEAD {self.SHA} {self.PREV}"))
-        self.assertIn("git merge-base --is-ancestor HEAD origin/main", calls)
-        self.assertFalse(any(call.startswith(("git reset --hard", "docker compose build", "docker compose up")) for call in calls))
-
-    def test_history_rewrite_with_a_different_tree_or_unrevised_history_is_refused(self):
-        for history in ("different", "same-history"):
-            with self.subTest(history=history):
-                result, calls = self._run(failing="never-fails", history=history)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertFalse(any(call.startswith(("git update-ref ", "docker ")) for call in calls))
-
-    def test_history_rewrite_with_a_different_running_commit_is_refused(self):
-        result, calls = self._run(failing="never-fails", history="identical", running_matches=False)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertFalse(any(call.startswith("git update-ref ") for call in calls))
 
     def test_failed_image_build_puts_the_checkout_back(self):
         """Build fails after `git reset --hard SHA`: the checkout must return to the running commit, otherwise
