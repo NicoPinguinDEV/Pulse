@@ -19,6 +19,9 @@ Pulse ist bewusst ein gemeinsamer Prozess für Discord-Bot und FastAPI-Dashboard
 | `pulse_db.py` und weitere Stores | Bestehende Persistenz-APIs und fachliche Datenzugriffe | Öffentliche Funktionssignaturen und Datenbanken bleiben kompatibel |
 | `pulse_sqlite.py` | Gemeinsamer SQLite-Verbindungslebenszyklus und Verbindungsmetriken | Bestehende Row-Formate müssen explizit erhalten werden |
 
+Ticket-Leseabfragen und Dashboard-Aggregate liegen in `pulse_shared/services/ticket_queries.py`.
+`pulse_db.py` behält die bisherigen Einstiegspunkte und stellt dafür die schreibgeschützte SQLite-Verbindung bereit.
+
 ## 2. Abhängigkeitsrichtung
 
 Neue fachliche Logik soll nach Möglichkeit in Services liegen. Web-Routen und Discord-Cogs rufen Services auf; Services kennen die Präsentations- und Integrationsschichten nicht. Datenzugriff wird über injizierte Funktionen oder Repository-Adapter bereitgestellt.

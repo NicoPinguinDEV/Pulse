@@ -86,16 +86,20 @@ def tracked(name: str, interval_seconds: float | None = None, pausable: bool = T
                     result = await fn(*args, **kwargs)
             except Exception as exc:
                 failures = entry["consecutive_failures"] = entry.get("consecutive_failures", 0) + 1
-                delay = min((interval_seconds or 0) * 2 ** (failures - 1), BACKOFF_MAX_SECONDS) if failures > 1 else 0.0
+                interval = interval_seconds or 0.0
+                # Cap each doubling before storing it so repeated failures cannot overflow.
+                delay = min(entry.get("_backoff_delay", interval / 2) * 2, BACKOFF_MAX_SECONDS)
+                entry["_backoff_delay"] = delay
                 # Measured from the start of this run: discord.ext.tasks schedules from the previous start, so a
                 # 5-minute loop (delay capped at 300 s) is never skipped. 1 s tolerance for early wake-ups.
-                entry["_retry_at"] = now + delay - 1.0 if delay > (interval_seconds or 0) else 0.0
+                entry["_retry_at"] = now + delay - 1.0 if delay > interval else 0.0
                 print(f"⚠️ Hintergrundjob {name} fehlgeschlagen [Fehler-ID {entry.get('last_error_id', '?')}]: "
                       f"{entry['last_error']} – {failures}. Fehler in Folge, nächster Versuch planmäßig"
                       + (f" frühestens in {delay:.0f} s." if entry["_retry_at"] else "."))
                 _print_traceback(entry, exc)
                 return None
             entry["consecutive_failures"] = 0
+            entry.pop("_backoff_delay", None)
             entry["_retry_at"] = 0.0
             return result
         return wrapper

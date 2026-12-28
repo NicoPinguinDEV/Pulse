@@ -110,6 +110,30 @@ class TrackedLoopSurvivesErrorsTests(unittest.TestCase):
         self.assertEqual(entry["consecutive_failures"], 0)
         self.assertNotIn("Phase14.6 Musik", pulse_jobs.health_summary()["jobs_failing"])
 
+    def test_a_job_can_recover_after_more_than_a_thousand_consecutive_failures(self):
+        now = [0.0]
+        failures = 1100
+        attempts = 0
+
+        @pulse_jobs.tracked("Long outage", 8.0)
+        async def flaky():
+            nonlocal attempts
+            attempts += 1
+            if attempts <= failures:
+                raise RuntimeError("service unavailable")
+            return "recovered"
+
+        async def run():
+            for _ in range(failures):
+                await flaky()
+                now[0] += 300.0
+            return await flaky()
+
+        with _Quiet(), patch("pulse_jobs.time.monotonic", side_effect=lambda: now[0]):
+            self.assertEqual(asyncio.run(run()), "recovered")
+        self.assertEqual(attempts, failures + 1)
+        self.assertEqual(pulse_jobs._JOBS["Long outage"]["consecutive_failures"], 0)
+
     def test_backoff_is_capped_at_five_minutes_and_never_skips_slow_jobs(self):
         now = [0.0]
         fast_calls, slow_calls = [], []
