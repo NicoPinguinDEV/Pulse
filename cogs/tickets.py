@@ -29,7 +29,6 @@ from pulse_db import (
     get_setting,
     set_setting,
     set_ticket_automation_state,
-    set_ticket_panel,
     touch_ticket_activity,
 )
 from pulse_ticket_design import category_block, load_line, ticket_channel_name
@@ -1131,7 +1130,9 @@ async def _create_ticket_channel(interaction: discord.Interaction, key: str, pan
         topic=f"Pulse Ticket | user:{interaction.user.id} | category:{key}",
         reason=f"Pulse Ticket erstellt von {interaction.user}",
     )
-    tid = create_ticket(channel.id, guild.id, interaction.user.id, interaction.user.display_name, key)
+    tid = create_ticket(
+        channel.id, guild.id, interaction.user.id, interaction.user.display_name, key, panel_id=panel_id,
+    )
     auto_assignee = choose_ticket_auto_assignee(guild, key)
     if auto_assignee:
         try:
@@ -1142,8 +1143,6 @@ async def _create_ticket_channel(interaction: discord.Interaction, key: str, pan
             print(f"⚠️ Pulse-Tickets: Auto-Zuweisung für {tid} fehlgeschlagen ({type(exc).__name__}: {exc}).")
             pulse_jobs.record_error("Ticket-Auto-Zuweisung", exc)
             auto_assignee = None
-    if panel_id:
-        set_ticket_panel(tid, panel_id)
     cog = interaction.client.get_cog("Tickets")
     if cog is not None:
         cog.ticket_channel_ids.add(channel.id)

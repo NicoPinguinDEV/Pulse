@@ -230,9 +230,21 @@ class ApplicationReminderCog(commands.Cog):
         if member.guild.id == GUILD_ID and pulse_testmode.guild_allowed(member.guild.id):
             self._save_grant(str(member.id), None)
 
+    @staticmethod
+    def _has_application_ticket(member: discord.Member, grant: dict, sources: tuple[set[str], set[str]]) -> bool:
+        categories, panels = sources
+        since = datetime.fromisoformat(grant["granted_at"]).isoformat(timespec="seconds")
+        return pulse_db.user_has_ticket_since(
+            member.guild.id, member.id, since, category_keys=categories, panel_ids=panels,
+        )
+
     async def _expire_unanswered_grant(self, member: discord.Member, role: discord.Role, grant: dict) -> None:
         guild = member.guild
         user_id = str(member.id)
+        sources = _application_ticket_sources()
+        if self._has_application_ticket(member, grant, sources):
+            self._save_grant(user_id, {**grant, "responded": True})
+            return
         try:
             fresh_member = await guild.fetch_member(member.id)
             if self._grants().get(user_id) != grant:
@@ -240,9 +252,8 @@ class ApplicationReminderCog(commands.Cog):
             if fresh_member.get_role(role.id) is None:
                 self._save_grant(user_id, None)
                 return
-            categories, panels = _application_ticket_sources()
-            since = datetime.fromisoformat(grant["granted_at"]).isoformat(timespec="seconds")
-            if pulse_db.user_has_ticket_since(guild.id, member.id, since, category_keys=categories, panel_ids=panels):
+            # A ticket can be opened while the Discord lookup is in flight.
+            if self._has_application_ticket(member, grant, _application_ticket_sources()):
                 self._save_grant(user_id, {**grant, "responded": True})
                 return
             await fresh_member.remove_roles(role, reason="Bewerberrolle abgelaufen: 3 Tage ohne Bewerbungsticket")

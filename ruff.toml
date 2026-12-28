@@ -186,6 +186,7 @@ include = [
     "tests/test_ultimate_calendar_store_service.py",
     "pulse_shared/services/ultimate_calendar.py",
     "pulse_shared/services/tasks.py",
+    "pulse_shared/services/ticket_queries.py",
     "tests/test_task_store_service.py",
     "pulse_intelligence.py",
     "tests/test_pulse_intelligence.py",
