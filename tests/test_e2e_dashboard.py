@@ -165,29 +165,29 @@ class _PreviewE2EBase(unittest.TestCase):
 
 
 class SeasonalDesignE2ETests(_PreviewE2EBase):
-    def test_classic_white_preset_is_still_and_switching_back_restores_the_original(self):
+    def test_light_design_can_disable_effects_and_reset_to_original(self):
         page, errors = self._page(viewport={"width": 1440, "height": 900})
         page.clock.set_fixed_time(datetime(2026, 12, 26, 12, tzinfo=timezone.utc))
         self.assertEqual(page.goto(self._url("/dashboard")).status, 200)
         settings = page.get_by_role("button", name="Persönliche Einstellungen")
         settings.click()
         dialog = page.get_by_role("dialog", name="Persönliche Einstellungen")
-        preset = dialog.get_by_label("Designvorlage")
-        preset.select_option("paper")
+        for field, value in (("theme", "light"), ("backdrop", "plain"), ("motion", "off"),
+                             ("particles", "off"), ("cursor", "system")):
+            dialog.locator(f"select[name={field}]").select_option(value)
+        dialog.get_by_label("Schneeflocken und Konfetti anzeigen").uncheck()
         dialog.get_by_role("button", name="Einstellungen schließen").click()
         page.reload()
-        self.assertEqual(page.locator("html").evaluate("(el) => getComputedStyle(el).backgroundColor"), "rgb(255, 255, 255)")
-        self.assertEqual(page.locator(".pulse-title").first.evaluate("(el) => getComputedStyle(el).color"), "rgb(0, 0, 0)")
-        team_status = page.get_by_role("link", name="Teamstatus ansehen")
-        self.assertEqual(team_status.evaluate("(el) => getComputedStyle(el).color"), "rgb(0, 0, 0)")
-        self.assertEqual(team_status.evaluate("(el) => getComputedStyle(el).backgroundColor"), "rgb(255, 255, 255)")
+        html = page.locator("html")
+        self.assertEqual(html.evaluate("(el) => getComputedStyle(el).backgroundColor"), "rgb(244, 244, 245)")
+        self.assertEqual(html.get_attribute("data-appearance-motion"), "off")
         self.assertFalse(page.evaluate("window.PulseParticles.stats().running"))
-        self.assertEqual(page.locator(".pulse-season-banner, .pulse-season-particles").count(), 0)
+        self.assertEqual(page.locator(".pulse-season-particles").count(), 0)
         self.assertEqual(page.evaluate("document.getAnimations().length"), 0)
         self.assertNotEqual(settings.evaluate("(el) => getComputedStyle(el).cursor"), "none")
 
         settings.click()
-        preset.select_option("pulse")
+        dialog.get_by_role("button", name="Design zurücksetzen").click()
         dialog.get_by_role("button", name="Einstellungen schließen").click()
         self.assertTrue(page.evaluate("window.PulseParticles.stats().running"))
         self.assertTrue(page.get_by_text("Frohe Weihnachten!", exact=True).is_visible())
