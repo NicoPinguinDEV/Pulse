@@ -240,6 +240,37 @@ class ApiKeyTests(TempDb):
         response = TestClient(ws.app, raise_server_exceptions=False).get("/ultimate/api/v2/team", headers={"X-Pulse-API-Key": "scoped"})
         self.assertEqual(response.status_code, 403)
 
+    def test_only_admins_can_revoke_existing_integrations(self):
+        from fastapi.responses import HTMLResponse
+        from tests.test_ticket_access import fake_auth
+
+        self.add_key("integration", scopes="overview")
+        with pu.cx() as db:
+            key_id = db.execute("SELECT id FROM ultimate_api_keys").fetchone()[0]
+        revoke = f"/ultimate/system/api-key/{key_id}/revoke"
+        leader = {"can_view_dashboard": True, "can_promote": True}
+
+        # Exercise the route without the application lifespan, which initializes
+        # shared runtime stores against this test's temporary database.
+        client = TestClient(ws.app, follow_redirects=False)
+        self.addCleanup(client.close)
+        with patch.object(pu, "audit") as audit:
+            with patch.object(ws, "auth", fake_auth(leader)):
+                denied = client.post(revoke, headers=BROWSER)
+                self.assertEqual(denied.status_code, 403)
+                self.assertEqual(pu.check_api_key("integration", "overview"), 200)
+                with patch.object(pu, "page", side_effect=lambda *args: HTMLResponse(args[-1])):
+                    listing = client.get("/ultimate/system/api-keys")
+                    self.assertEqual(listing.status_code, 200)
+                    self.assertNotIn(revoke, listing.text)
+                audit.assert_not_called()
+            with patch.object(ws, "auth", fake_auth({**leader, "is_admin": True})):
+                with patch.object(pu, "page", side_effect=lambda *args: HTMLResponse(args[-1])):
+                    self.assertIn(revoke, client.get("/ultimate/system/api-keys").text)
+                self.assertEqual(client.post(revoke, headers=BROWSER).status_code, 303)
+            audit.assert_called_once()
+        self.assertEqual(pu.check_api_key("integration", "overview"), 401)
+
     def test_existing_table_gets_new_columns(self):
         with pu.cx() as c:
             c.execute("CREATE TABLE ultimate_api_keys(id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL,"
