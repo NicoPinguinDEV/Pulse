@@ -106,7 +106,7 @@ def _max_seq(db) -> int:
     return int(row[0])
 
 
-def poll(perms, cursor=None, limit: int = POLL_LIMIT_DEFAULT) -> dict:
+def poll(perms, cursor=None, limit: int = POLL_LIMIT_DEFAULT, *, ticket_visible=None) -> dict:
     """Events after ``cursor`` that ``perms`` may see: ``{"events", "cursor", "reset"}``.
 
     ``cursor=None`` starts live at the current end (no replay). A cursor beyond the end of the table (table
@@ -115,7 +115,7 @@ def poll(perms, cursor=None, limit: int = POLL_LIMIT_DEFAULT) -> dict:
     """
     import pulse_db
     limit = max(1, min(int(limit), POLL_LIMIT_DEFAULT * 5))
-    with pulse_db.connect() as db:
+    with pulse_db.read_connect() as db:
         end = _max_seq(db)
         if cursor is None:
             return {"events": [], "cursor": end, "reset": False}
@@ -127,17 +127,42 @@ def poll(perms, cursor=None, limit: int = POLL_LIMIT_DEFAULT) -> dict:
             return {"events": [], "cursor": end, "reset": True}
         rows = db.execute("SELECT rowid AS _seq, * FROM events WHERE rowid > ? ORDER BY rowid LIMIT ?",
                           (cursor, SCAN_MAX)).fetchall()
+        items = []
+        for row in rows:
+            item = events.describe(row)
+            item["seq"] = int(row["_seq"])
+            items.append(item)
+        ticket_ids = {
+            item["target_id"] for item in items
+            if ticket_visible is not None and item["domain"] == "ticket" and visible_to(item, perms)
+        }
+        ticket_rows = {}
+        if ticket_ids:
+            ticket_rows = {
+                row["id"]: dict(row) for row in db.execute(
+                    "SELECT id, guild_id, category FROM tickets WHERE id IN (SELECT value FROM json_each(?))",
+                    (json.dumps(list(ticket_ids)),),
+                )
+            }
+
+    allowed_tickets = {tid for tid, ticket in ticket_rows.items() if ticket_visible(ticket)}
     out: list[dict] = []
     last = cursor
-    for row in rows:
-        row = dict(row)
-        last = int(row["_seq"])
-        item = events.describe(row)
-        item["seq"] = last
-        if visible_to(item, perms):
-            out.append(public_view(item))
-            if len(out) >= limit:
-                break
+    for item in items:
+        last = item["seq"]
+        if not visible_to(item, perms):
+            continue
+        if item["domain"] == "ticket":
+            if ticket_visible is None:
+                # Internal admin callers may inspect orphan event metadata. Web callers always supply
+                # the ticket ACL, including the guild binding, and reject events with no ticket.
+                if not policy.can(perms, "admin.area"):
+                    continue
+            elif item["target_id"] not in allowed_tickets:
+                continue
+        out.append(public_view(item))
+        if len(out) >= limit:
+            break
     return {"events": out, "cursor": last, "reset": False}
 
 
@@ -172,13 +197,18 @@ def release_slot(user_id) -> None:
 
 
 async def stream(perms, cursor, is_disconnected, *, max_seconds: float = STREAM_MAX_SECONDS,
-                 interval: float = STREAM_INTERVAL, sleep=asyncio.sleep, clock=time.monotonic):
-    """SSE generator. Ends by itself after ``max_seconds`` (client reconnects with the last cursor)."""
+                 interval: float = STREAM_INTERVAL, sleep=asyncio.sleep, clock=time.monotonic,
+                 refresh_access=None):
+    """SSE generator. Refresh web access before every batch and close if the session is denied."""
+    access = refresh_access() if refresh_access is not None else (perms, None)
+    if access is None:
+        return
+    perms, ticket_visible = access
     started = last_beat = clock()
     seen_version = _current_version()
-    next_check = started
+    next_check = started + interval
+    first = await asyncio.to_thread(poll, perms, cursor, ticket_visible=ticket_visible)
     yield "retry: 3000\n\n"
-    first = poll(perms, cursor)
     cursor = first["cursor"]
     yield sse_frame("reset" if first["reset"] else "ready", {"cursor": cursor}, cursor)
     for item in first["events"]:
@@ -191,7 +221,12 @@ async def stream(perms, cursor, is_disconnected, *, max_seconds: float = STREAM_
         if version != seen_version or now >= next_check:
             seen_version = version
             next_check = now + interval
-            batch = await asyncio.to_thread(poll, perms, cursor)
+            if refresh_access is not None:
+                access = refresh_access()
+                if access is None:
+                    return
+                perms, ticket_visible = access
+            batch = await asyncio.to_thread(poll, perms, cursor, ticket_visible=ticket_visible)
             cursor = batch["cursor"]
             if batch["reset"]:
                 yield sse_frame("reset", {"cursor": cursor}, cursor)

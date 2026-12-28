@@ -535,18 +535,26 @@ def audit_ok():
 
 AUDIT_LIST_LIMIT=5000  # U-05: the page is paginated now, so more history is reachable than the former 1000/500
 
-def audit_rows(q=""):
+def audit_rows(q="", *, perms=None):
+    from pulse_audit_access import can_view_action
     """Suite audit chain, newest first, optionally filtered by a search text."""
     with cx() as c:rows=[dict(x) for x in c.execute("SELECT * FROM suite_audit ORDER BY rowid DESC LIMIT ?",(AUDIT_LIST_LIMIT,)).fetchall()]
     q=(q or "").lower()
-    return [x for x in rows if not q or q in json.dumps(x,ensure_ascii=False).lower()]
+    return [
+        x for x in rows if can_view_action(x.get("action"), perms)
+        and (not q or q in json.dumps(x, ensure_ascii=False).lower())
+    ]
 
-def legacy_audit_rows(q=""):
+def legacy_audit_rows(q="", *, perms=None):
+    from pulse_audit_access import can_view_action
     """Older dashboard actions from audit_logs.json, newest first."""
     source=__import__("webserver").load_json(__import__("webserver").AUDIT_FILE,[])
     rows=[x for x in source[-AUDIT_LIST_LIMIT:] if isinstance(x,dict)][::-1] if isinstance(source,list) else []
     q=(q or "").lower()
-    return [x for x in rows if not q or q in json.dumps(x,ensure_ascii=False).lower()]
+    return [
+        x for x in rows if can_view_action(x.get("action"), perms)
+        and (not q or q in json.dumps(x, ensure_ascii=False).lower())
+    ]
 
 def auth(request,session,manager=False,perm="can_view_dashboard"):
     web=__import__("webserver");ctx=web.auth(request,session,perm=None if manager else perm)
@@ -669,6 +677,7 @@ def _promos(status=None):
         q+=" ORDER BY created_at DESC";return [dict(x) for x in c.execute(q,args).fetchall()]
 
 def search_all(q,ctx):
+    from pulse_audit_access import can_view_action
     q=(q or "").lower().strip();web=__import__("webserver");out=[]
     if not q:return out
     for m in members(ctx.guild,web):
@@ -705,6 +714,8 @@ def search_all(q,ctx):
         for table,typ,col,url in searchable_tables:
             for r in c.execute(f"SELECT * FROM {table} ORDER BY rowid DESC LIMIT 500").fetchall():
                 d=dict(r)
+                if table == "suite_audit" and not can_view_action(d.get("action"), ctx.perms):
+                    continue
                 if table in {"suite_audit", "suite_events"}:
                     # Audit actions such as "application_updated" contain no German display
                     # keyword. Classify structured action names as sensitive as well as payloads.
@@ -740,7 +751,7 @@ def search_all(q,ctx):
                 for ver in db.wiki_page_versions(pg.get("id"),10)[1:]:  # newest = current text, already searched above
                     if q in f"{ver.get('title','')} {ver.get('content','')}".lower():
                         out.append({"type":"Wiki-Version","title":str(ver.get("title","")),"meta":f"Version {ver.get('version_number')}","url":f"/wiki/{pg.get('id')}"})
-            for row in legacy_audit_rows(q)[:30]:
+            for row in legacy_audit_rows(q, perms=ctx.perms)[:30]:
                 out.append({"type":"Audit (alt)","title":str(row.get("action","")),"meta":str(row.get("actor") or ""),"url":"/suite/audit"})
     except Exception as exc:  # a search source must never break the whole search
         print(f"⚠️ Suche: Wiki/Audit nicht durchsucht ({type(exc).__name__})")
