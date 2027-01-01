@@ -46,7 +46,8 @@ def normalize_roblox_username(value: object) -> str:
     return username
 
 
-def notruf_hamburg_commands(username: object, display_name: object, role_name: object) -> tuple[str, str]:
+def notruf_hamburg_commands(username: object, display_name: object, role_name: object, *,
+                            in_character: bool = False) -> tuple[str, str]:
     username = normalize_roblox_username(username)
     nickname, _ = split_absence_suffix(display_name)
     parts = [part.strip() for part in (nickname or "").split("|", 2)]
@@ -57,7 +58,8 @@ def notruf_hamburg_commands(username: object, display_name: object, role_name: o
     # One line per command, with no characters that can end its Discord code block.
     nickname = " ".join(nickname.replace("`", "").split()) or username
     rank = " ".join(rank.replace("`", "").replace("|", " ").split()) or "Team"
-    return f"/nametag set {username} BORP | {nickname} | {rank} | OOC", f"/fly {username}"
+    status = "IC" if in_character else "OOC"
+    return f"/nametag set {username} BORP | {nickname} | {rank} | {status}", f"/fly {username}"
 
 
 def _role_id(role_id: int) -> int:

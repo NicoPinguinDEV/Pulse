@@ -347,6 +347,7 @@
  "POST /logout -> pulse_web.dashboard.logout",
  "POST /me/favorites/add -> pulse_home.register.<locals>.my_favorite_add",
  "POST /me/favorites/remove -> pulse_home.register.<locals>.my_favorite_remove",
+ "POST /me/ingame -> pulse_home.register.<locals>.my_ingame_action",
  "POST /me/layouts/activate -> pulse_home.register.<locals>.my_home_layout_activate",
  "POST /me/layouts/default -> pulse_home.register.<locals>.my_home_layout_default",
  "POST /me/layouts/delete -> pulse_home.register.<locals>.my_home_layout_delete",

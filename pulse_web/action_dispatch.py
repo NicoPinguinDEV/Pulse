@@ -174,6 +174,8 @@ async def handle_action(
     if action == "decide_app" and not (ctx.perms.get("can_manage_applications") or ctx.perms.get("can_promote") or ctx.perms.get("is_admin")):
         raise ws.HTTPException(status_code=403, detail="Dafür fehlt dir die Berechtigung.")
     member_url = f"/member/{user_id}" if redirect_to_member and user_id else "/dashboard"
+    if return_to == "/me" and action in {"promote", "demote"}:
+        member_url = "/me?ingame=ranks#me-ingame"
 
     # Active safety lockouts also block alternate high-impact dashboard actions.
     if action in {"promote", "demote", "team_kick", "hire", "remove_warn"}:

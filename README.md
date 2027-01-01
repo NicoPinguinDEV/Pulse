@@ -54,6 +54,17 @@ Pulse ist als gemeinsames TeamOS konzipiert: Der Discord-Bot übernimmt Interakt
 
 Eine ausführlichere Beschreibung der Module, Abläufe und Sicherheitsgrenzen findest du im [Funktionskatalog](docs/FUNKTIONEN.md).
 
+### Ingame-Dienst auf „Mein Pulse“ und in Discord
+
+Unter **Mein Pulse → Ingame-Dienst** stehen der eigene IC/OOC-Status und die Mindestbesetzung direkt im Blick. Einsatzlage, Fahrzeuge und Anfragen lassen sich bei Bedarf aufklappen. Die Teamleitung findet dort auch Up- und Downranks.
+
+Ein Administrator legt unter **Einrichtung** oder über `/dienst ingame-einrichten` die Discord-Rolle mit tatsächlichen Ingame-Rechten und einen privaten Anfragenkanal fest. Pulse braucht dort Schreibrechte und muss diese Rolle erwähnen können. Dashboard und Discord verwenden denselben Dienststatus, dieselben Besatzungen und dieselben Anfragen.
+
+- `/dienst ic` und `/dienst ooc` wechseln den Status während einer laufenden Schicht. Ein neuer IC-Wechsel ist bei drei oder weniger berechtigten OOC-Kräften gesperrt. Pausierte Schichten zählen nicht mit. Pulse zeigt beim IC-Wechsel den Roblox-Nametag als kopierbaren Befehl für registrierte Roblox-Namen.
+- `/dienst anfrage` speichert eine Anfrage und pingt die Ingame-Rolle. Berechtigte OOC-Kräfte übernehmen Anfragen über `/dienst anfrage-annehmen`. `/dienst anfragen` zeigt den Bearbeitungsstatus. Übernommene Anfragen können abgeschlossen oder wieder freigegeben werden. Ingame-Maßnahmen erfolgen im Spiel durch die zuständige Person.
+- `/dienst fahrzeug-zuweisen` teilt zwei aktive Teammitglieder ein, eine Person mit Ingame-Rechten und einen Test-Supporter. `/dienst einsatzlage` zeigt die Besatzungen sowie die IC- und OOC-Übersicht. `/dienst fahrzeug-freigeben` löst die Zuweisung auf.
+- Bei einem Wechsel auf einen zugeordneten BOCHUM-Rang vergibt Pulse auch die Teammitgliedsrolle, die Positionsebene und die passende Gruppenebene. Fehlende oder nicht verwaltbare Rollen werden vor dem Wechsel gemeldet.
+
 ### Besondere Funktionen
 
 - **Pulse Intelligence:** lokaler, regelbasierter Copilot ohne externe KI-API. Dazu gehören Systemübersichten, Auswirkungen, rein lesende Was-wäre-wenn-Simulationen und eine Workflow-Sandbox mit Schema-Prüfung.

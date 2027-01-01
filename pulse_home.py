@@ -9,8 +9,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 import pulse_db as db
 import pulse_flags
 import pulse_help
+import pulse_home_ingame as home_ingame
 import pulse_home_layouts as home_layouts
 import pulse_live
+from pulse_ingame_operations import OperationDenied, OperationError
 from pulse_home_shifts import HOME_SHIFT_HEAD, active_shift_profiles
 from pulse_shift_clock import shift_clock, shift_clock_head
 from pulse_home_styles import HOME_LAYOUT_HEAD
@@ -546,6 +548,12 @@ def register(app) -> None:
                 if key in selected_widgets and key in widget_cards:
                     right_widgets.append(widget_cards[key])
 
+        raw_ingame_page = request.query_params.get("ingame_page", "")
+        ingame_page = int(raw_ingame_page) if raw_ingame_page.isascii() and raw_ingame_page.isdecimal() and len(raw_ingame_page) <= 3 else 1
+        ingame_card = home_ingame.render(
+            ctx, active, getattr(request.app.state, "bot", None), ws,
+            request.query_params.get("ingame", ""), ingame_page,
+        )
         body = f'''
         <div class="me-workspace">
           <div class="me-dashboard-grid{' has-history' if melonly_history else ''}">
@@ -553,9 +561,12 @@ def register(app) -> None:
             <section class="me-melonly-compose" aria-label="Melonly">{melonly_panel}</section>
             {melonly_history}
           </div>
+          {ingame_card}
           {card("Schichtzeiten · Letzte 7 Tage", shift_chart)}
         </div>'''
-        head = HOME_LAYOUT_HEAD + HOME_SHIFT_HEAD + shift_clock_head(ws.now_de()) + (MELOONLY_SEARCH_HEAD if melonly_history else "")
+        head = (HOME_LAYOUT_HEAD + HOME_SHIFT_HEAD + shift_clock_head(ws.now_de())
+                + (home_ingame.INGAME_HEAD if ingame_card else "")
+                + (MELOONLY_SEARCH_HEAD if melonly_history else ""))
         return render_pro_page(ws, "Mein Pulse", ctx, "me", body, head)
 
     @app.post("/me/start-page")
@@ -783,4 +794,18 @@ def register(app) -> None:
         response = RedirectResponse(url="/", status_code=303)
         response.delete_cookie(key="user_session")
         return response
+
+    @app.post("/me/ingame")
+    async def my_ingame_action(request: Request, user_session: str = Cookie(None)):
+        ctx = ws.auth(request, user_session)
+        form = await request.form()
+        panel = str(form.get("panel") or "")
+        target = f"/me?ingame={panel}#me-ingame" if panel in home_ingame.PANELS else home_ingame.RETURN_TO
+        try:
+            ok, message = await home_ingame.apply(ctx, form)
+        except OperationDenied as error:
+            raise ws.HTTPException(status_code=403, detail=str(error)) from error
+        except OperationError as error:
+            ok, message = False, str(error)
+        return ws.back(target, message, ok)
 

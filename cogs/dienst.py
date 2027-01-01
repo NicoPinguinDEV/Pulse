@@ -17,6 +17,8 @@ import pulse_db
 from pulse_embed_design import color as _pulse_color, footer_text as _brand_footer_text
 from pulse_discord_style import send_styled
 from pulse_interactions import PulseView
+import pulse_ingame_discord as ingame
+from pulse_ingame_operations import OperationError
 
 PANEL_SETTING = "duty_panel"  # {"channel_id": …, "message_id": …} – also shown in the panel overview (BOT-14)
 
@@ -252,6 +254,59 @@ class Dienst(commands.GroupCog, group_name="dienst", group_description="Eigene S
     @app_commands.command(name="status", description="Zeigt, ob du im Dienst bist und deine Zeit diese Woche.")
     async def status(self, interaction: discord.Interaction):
         await run_duty_action(interaction, "status")
+
+    async def run_ingame(self, interaction, handler, *args):
+        try:
+            await handler(interaction, *args)
+        except OperationError as error:
+            await ingame.reply(interaction, str(error))
+
+    @app_commands.command(name="ingame-einrichten", description="Legt Ingame-Rechte und den privaten Anfragenkanal fest.")
+    @app_commands.default_permissions(administrator=True)
+    async def ingame_einrichten(self, interaction: discord.Interaction, rolle: discord.Role, kanal: discord.TextChannel):
+        await self.run_ingame(interaction, ingame.configure, rolle, kanal)
+
+    @app_commands.command(name="ic", description="Wechselt im Dienst zu IC und zeigt deinen Roblox-Nametag an.")
+    async def ic(self, interaction: discord.Interaction):
+        await self.run_ingame(interaction, ingame.status, True)
+
+    @app_commands.command(name="ooc", description="Wechselt im Dienst zu OOC.")
+    async def ooc(self, interaction: discord.Interaction):
+        await self.run_ingame(interaction, ingame.status, False)
+
+    @app_commands.command(name="einsatzlage", description="Zeigt IC, OOC und alle aktuellen Fahrzeugbesatzungen.")
+    async def einsatzlage(self, interaction: discord.Interaction, seite: app_commands.Range[int, 1, 200] = 1):
+        await self.run_ingame(interaction, ingame.overview, seite)
+
+    @app_commands.command(name="fahrzeug-zuweisen", description="Teilt eine Person mit Ingame-Rechten und einen Test-Supporter ein.")
+    async def fahrzeug_zuweisen(self, interaction: discord.Interaction, fahrzeug: app_commands.Range[str, 1, 40],
+                               ingame_teamler: discord.Member, test_supporter: discord.Member):
+        await self.run_ingame(interaction, ingame.vehicle, fahrzeug, ingame_teamler, test_supporter)
+
+    @app_commands.command(name="fahrzeug-freigeben", description="Gibt ein Fahrzeug wieder frei.")
+    async def fahrzeug_freigeben(self, interaction: discord.Interaction, fahrzeug: app_commands.Range[str, 1, 40]):
+        await self.run_ingame(interaction, ingame.vehicle, fahrzeug)
+
+    @app_commands.command(name="anfrage", description="Erstellt eine Anfrage an das Team mit Ingame-Rechten.")
+    async def anfrage(self, interaction: discord.Interaction, beschreibung: app_commands.Range[str, 1, 500]):
+        await self.run_ingame(interaction, ingame.request_support, beschreibung)
+
+    @app_commands.command(name="anfragen", description="Zeigt Ingame-Anfragen und ihren Bearbeitungsstatus.")
+    async def anfragen(self, interaction: discord.Interaction, seite: app_commands.Range[int, 1, 200] = 1):
+        await self.run_ingame(interaction, ingame.requests, seite)
+
+    @app_commands.command(name="anfrage-annehmen", description="Übernimmt eine offene Anfrage während des OOC-Dienstes.")
+    async def anfrage_annehmen(self, interaction: discord.Interaction, id: app_commands.Range[str, 12, 12]):
+        await self.run_ingame(interaction, ingame.request_action, id)
+
+    @app_commands.command(name="anfrage-abschliessen", description="Schließt deine übernommene Anfrage mit einem Ergebnis ab.")
+    async def anfrage_abschliessen(self, interaction: discord.Interaction, id: app_commands.Range[str, 12, 12],
+                                   ergebnis: app_commands.Range[str, 1, 500]):
+        await self.run_ingame(interaction, ingame.request_action, id, ergebnis)
+
+    @app_commands.command(name="anfrage-freigeben", description="Gibt eine übernommene Anfrage zur Bearbeitung zurück.")
+    async def anfrage_freigeben(self, interaction: discord.Interaction, id: app_commands.Range[str, 12, 12]):
+        await self.run_ingame(interaction, ingame.release_request, id)
 
     @app_commands.command(name="notiz", description="Speichert eine private Notiz zu deiner laufenden Schicht.")
     @app_commands.describe(text="Kurze Dokumentation eines Ereignisses (maximal 1.000 Zeichen).")
