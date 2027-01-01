@@ -230,7 +230,9 @@ def _id(data, name):
 
 
 async def apply(ctx, form):
-    action = form.get("action")
+    action = str(form.get("action") or "")
+    if action not in {"setup", "ic", "ooc", "vehicle_assign", "vehicle_release", "request", "claim", "close", "release"}:
+        raise ops.OperationDenied("Diese Ingame-Aktion ist nicht zugelassen.")
     guild, member = ctx.guild, ctx.member
     if action == "setup":
         role = guild.get_role(_id(form, "role_id"))
@@ -251,6 +253,4 @@ async def apply(ctx, form):
         return True, ingame.request_action_for(guild, member, duty, text("key"))
     if action == "close":
         return True, ingame.request_action_for(guild, member, duty, text("key"), text("note"))
-    if action == "release":
-        return True, ingame.release_request_for(guild, member, duty, text("key"))
-    raise ops.OperationError("Diese Ingame-Aktion gibt es nicht.")
+    return True, ingame.release_request_for(guild, member, duty, text("key"))

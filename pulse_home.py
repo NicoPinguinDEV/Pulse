@@ -12,7 +12,7 @@ import pulse_help
 import pulse_home_ingame as home_ingame
 import pulse_home_layouts as home_layouts
 import pulse_live
-from pulse_ingame_operations import OperationError
+from pulse_ingame_operations import OperationDenied, OperationError
 from pulse_home_shifts import HOME_SHIFT_HEAD, active_shift_profiles
 from pulse_shift_clock import shift_clock, shift_clock_head
 from pulse_home_styles import HOME_LAYOUT_HEAD
@@ -803,6 +803,8 @@ def register(app) -> None:
         target = f"/me?ingame={panel}#me-ingame" if panel in home_ingame.PANELS else home_ingame.RETURN_TO
         try:
             ok, message = await home_ingame.apply(ctx, form)
+        except OperationDenied as error:
+            raise ws.HTTPException(status_code=403, detail=str(error)) from error
         except OperationError as error:
             ok, message = False, str(error)
         return ws.back(target, message, ok)

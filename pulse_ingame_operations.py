@@ -13,6 +13,10 @@ class OperationError(ValueError):
     """A rejected operation with a message suitable for an ephemeral reply."""
 
 
+class OperationDenied(OperationError):
+    """The actor lacks authorization for this operation."""
+
+
 def load(guild_id):
     value = pulse_db.get_setting(f"ingame_operations:{guild_id}", {})
     keys = ("config", "ic", "crews", "requests")
@@ -110,7 +114,7 @@ def change_request(state, key, actor, *, close=False, note=""):
         raise OperationError("Diese Anfrage wurde nicht gefunden.")
     if close:
         if request["status"] != "claimed" or request.get("assignee") != actor:
-            raise OperationError("Nur die Person, die die Anfrage übernommen hat, kann sie abschließen.")
+            raise OperationDenied("Nur die Person, die die Anfrage übernommen hat, kann sie abschließen.")
         if not note.strip() or len(note) > 500:
             raise OperationError("Trage ein Ergebnis mit 1–500 Zeichen ein.")
         request.update(status="closed", result=note.strip())
@@ -126,6 +130,6 @@ def release_request(state, key, actor, *, administrator=False):
     if not request or request["status"] != "claimed":
         raise OperationError("Diese Anfrage ist nicht übernommen.")
     if request["assignee"] != actor and not administrator:
-        raise OperationError("Nur zuständige Personen oder Admins können die Anfrage wieder freigeben.")
+        raise OperationDenied("Nur zuständige Personen oder Admins können die Anfrage wieder freigeben.")
     request["status"] = "open"
     del request["assignee"]

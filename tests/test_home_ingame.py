@@ -63,9 +63,10 @@ class HomeIngameTests(unittest.TestCase):
     def test_manipulated_vehicle_form_does_not_assign_without_ingame_permission(self):
         self.duty.entitled.remove(self.member.id)
         with patch("pulse_ingame_operations.save") as save:
-            result = self.post(action="vehicle_assign", panel="vehicles", name="Streife 21", lead_id=11, trainee_id=14)
-            self.assertEqual(result["t"], ["err"])
-            self.assertEqual(result["ingame"], ["vehicles"])
+            result = self.client.post("/me/ingame", data={
+                "action": "vehicle_assign", "panel": "vehicles", "name": "Streife 21", "lead_id": 11, "trainee_id": 14,
+            })
+            self.assertEqual(result.status_code, 403)
             self.assertEqual(self.state["crews"], {})
             save.assert_not_called()
 
@@ -73,7 +74,10 @@ class HomeIngameTests(unittest.TestCase):
         self.guild.get_role = lambda _rid: self.role
         self.guild.get_channel = lambda _cid: None
         with patch("pulse_ingame_operations.save") as save:
-            result = self.post(action="setup", role_id=50, channel_id=51)
-            self.assertEqual(result["t"], ["err"])
-            self.assertIn("Administratoren", result["msg"][0])
+            result = self.client.post("/me/ingame", data={"action": "setup", "role_id": 50, "channel_id": 51})
+            self.assertEqual(result.status_code, 403)
             save.assert_not_called()
+
+    def test_write_without_an_allowed_action_is_forbidden(self):
+        response = self.client.post("/me/ingame")
+        self.assertEqual(response.status_code, 403)

@@ -48,7 +48,7 @@ def configure_for(guild, member, role, channel):
     import webserver as ws
 
     if guild is None or guild.id != ws.GUILD_ID or not member or not member.guild_permissions.administrator:
-        raise ops.OperationError("Nur Administratoren des Pulse-Teamservers können Ingame einrichten.")
+        raise ops.OperationDenied("Nur Administratoren des Pulse-Teamservers können Ingame einrichten.")
     if role is None or role.is_default() or role.managed:
         raise ops.OperationError("Wähle die Discord-Rolle, die tatsächliche Ingame-Rechte kennzeichnet.")
     problem = _channel_problem(guild, channel, role)
@@ -69,7 +69,7 @@ def duty_for(guild, member, *, shifts=None, ws_config=None) -> Duty:
     from cogs.dienst import may_use_duty
 
     if guild is None or guild.id != ws.GUILD_ID or not member or not may_use_duty(guild, member.id):
-        raise ops.OperationError("Diese Funktion ist für Teammitglieder des Pulse-Teamservers.")
+        raise ops.OperationDenied("Diese Funktion ist für Teammitglieder des Pulse-Teamservers.")
     state = ops.load(guild.id)
     config = state["config"]
     ws_config = ws.load_config() if ws_config is None else ws_config
@@ -79,7 +79,7 @@ def duty_for(guild, member, *, shifts=None, ws_config=None) -> Duty:
         raise ops.OperationError("Ingame ist noch nicht eingerichtet. Ein Admin kann /dienst ingame-einrichten verwenden.")
     team_ids = set(map(int, ws_config.get("team_role_ids", [])))
     if not member.guild_permissions.administrator and not any(r.id in team_ids for r in member.roles):
-        raise ops.OperationError("Du brauchst eine konfigurierte Team-Rangrolle.")
+        raise ops.OperationDenied("Du brauchst eine konfigurierte Team-Rangrolle.")
     lock_ids = {pulse_ids.WARN_IC_LOCK_ROLE_ID, ws.resolve_backup_role_id(pulse_ids.WARN_IC_LOCK_ROLE_ID, ws_config)}
     member_ids, entitled, trainees, blocked = set(), set(), set(), set()
     if shifts is None:
@@ -174,7 +174,7 @@ def can_dispatch(member, duty):
 
 def vehicle_for(guild, member, duty, name, lead_id=None, trainee_id=None):
     if not can_dispatch(member, duty):
-        raise ops.OperationError("Fahrzeuge können Teammitglieder mit Ingame-Rechten im Dienst oder Admins zuweisen.")
+        raise ops.OperationDenied("Fahrzeuge können Teammitglieder mit Ingame-Rechten im Dienst oder Admins zuweisen.")
     if lead_id is not None and trainee_id is not None:
         ops.assign_vehicle(duty.state, name, lead_id, trainee_id, duty.segments, duty.entitled, duty.trainees)
         result = "Die Fahrzeugbesatzung wurde eingetragen."
@@ -249,7 +249,7 @@ async def requests(interaction, page):
 
 def request_action_for(guild, actor, duty, key, note=None):
     if duty.role not in actor.roles:
-        raise ops.OperationError("Du brauchst Ingame-Rechte, um Anfragen zu bearbeiten.")
+        raise ops.OperationDenied("Du brauchst Ingame-Rechte, um Anfragen zu bearbeiten.")
     if note is None:
         ic = ops.active_ic(duty.state, duty.segments, duty.blocked)
         if actor.id not in duty.entitled or actor.id not in duty.segments or actor.id in ic:
