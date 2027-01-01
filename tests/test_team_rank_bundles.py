@@ -58,3 +58,8 @@ class TeamRankBundleTests(unittest.IsolatedAsyncioTestCase):
     async def test_removing_last_rank_removes_team_membership_and_levels(self):
         self.assertTrue(await self.apply(None))
         self.assertEqual(self.member.edit.await_args.kwargs["roles"], [self.unrelated])
+
+    async def test_server_without_bochum_bundle_keeps_its_rank_workflow(self):
+        self.guild.get_role = {11: self.previous_rank, 12: self.target_rank}.get
+        self.assertFalse(await self.apply(self.target_rank))
+        self.member.edit.assert_not_awaited()

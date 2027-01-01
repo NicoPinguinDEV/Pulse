@@ -99,6 +99,9 @@ def plan_team_rank_roles(guild, member, new_rank, rank_ids, *, actor=None,
                   *pulse_ids.TEAM_HIRE_GROUP_ROLE_IDS.values()}
     resolved_ids = {role_id: resolve_backup_role_id(role_id, config) for role_id in bundle_ids}
     managed_ids = bundle_ids | set(resolved_ids.values())
+    # Other Discord servers can have a rank named "Moderator" without adopting these role IDs.
+    if guild.id != pulse_ids.GUILD_ID and not any(guild.get_role(rid) for rid in managed_ids):
+        return None
     current = {r.id: r for r in member.roles}
     if new_rank is None and not current.keys() & managed_ids:
         return None
