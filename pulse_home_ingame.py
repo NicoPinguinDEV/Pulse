@@ -1,256 +1,201 @@
-"""Compact Ingame controls on Mein Pulse, backed by the Discord duty services."""
+"""Self-service IC/OOC and vehicle rosters on Mein Pulse."""
 from __future__ import annotations
 
-import discord
+from uuid import uuid4
 
-import pulse_ingame_discord as ingame
-import pulse_ingame_operations as ops
+import pulse_db
+from pulse_ingame_operations import OperationDenied, OperationError
 
 
 RETURN_TO = "/me#me-ingame"
-PANELS = frozenset({"team", "requests", "vehicles", "setup", "ranks"})
+MODES = {"ic": "IC", "ooc": "OOC"}
+MAX_VEHICLES = 60
 
 INGAME_HEAD = """
 <style>
-.me-ingame .pulse-card-b { display:grid; gap:14px; }
-.me-ingame-controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-.me-ingame-panel { border-top:1px solid var(--border); }
-.me-ingame-panel summary { cursor:pointer; padding:12px 0; font-weight:650; }
-.me-ingame-content { display:grid; gap:12px; padding:0 0 12px; }
-.me-ingame-form { display:grid; gap:8px; }
-.me-ingame-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:8px; }
-.me-ingame-fields label { display:grid; gap:5px; font-size:13px; }
-.me-ingame-form :is(select,input,textarea) { width:100%; min-width:0; }
-.me-ingame-form textarea { resize:vertical; }
-.me-ingame-form button { justify-self:start; }
-.me-ingame button:disabled { opacity:.55; cursor:not-allowed; }
-.me-ingame-list { max-height:24rem; overflow:auto; overflow-wrap:anywhere; }
-.me-ingame-nametag { display:block; white-space:pre-wrap; overflow-wrap:anywhere; padding:8px; background:var(--surface2); border-radius:8px; }
-.me-ingame-facts { color:var(--muted); font-size:13px; }
+.me-ingame .pulse-card-b { display:grid; gap:16px; }
+.me-ingame-status, .me-ingame-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.me-ingame-status strong { margin-inline-end:6px; }
+.me-ingame-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; }
+.me-ingame-group { min-width:0; border:1px solid var(--border); border-radius:12px; padding:12px; }
+.me-ingame-group h3, .me-ingame-fleet h3 { font-weight:700; margin:0 0 6px; }
+.me-ingame-group p, .me-ingame-crew p { margin:0; overflow-wrap:anywhere; }
+.me-ingame-fleet { min-width:0; border-top:1px solid var(--border); padding-top:14px; }
+.me-ingame-rows { max-height:26rem; overflow:auto; }
+.me-ingame-crew { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:8px 14px; padding:10px 0; border-bottom:1px solid var(--border); }
+.me-ingame-crew > div:first-child { flex:1 1 11rem; min-width:0; overflow-wrap:anywhere; }
+.me-ingame-create { display:grid; gap:6px; margin-top:12px; }
+.me-ingame-create-row { display:flex; flex-wrap:wrap; gap:8px; }
+.me-ingame-create-row input { flex:1 1 12rem; min-width:0; }
+.me-ingame-status button[aria-pressed="true"] { border-color:var(--p); }
+.me-ingame-muted { color:var(--muted); font-size:13px; }
 </style>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  let busy = false;
+  const editing = (board) => board.contains(document.activeElement)
+      || Boolean(board.querySelector("#me-vehicle-name")?.value);
+  const refresh = async () => {
+    const board = document.getElementById("me-ingame");
+    if (!board || busy || document.hidden || editing(board)) return;
+    busy = true;
+    try {
+      const response = await fetch("/me/ingame", {cache: "no-store"});
+      if (!response.ok || response.redirected) return;
+      const html = await response.text();
+      const next = new DOMParser().parseFromString(html, "text/html").getElementById("me-ingame");
+      if (next && board.isConnected && !editing(board)
+          && board.innerHTML !== next.innerHTML) board.replaceWith(next);
+    } catch { /* The next visible poll can retry. */ }
+    finally { busy = false; }
+  };
+  window.setInterval(refresh, 15000);
+  document.addEventListener("visibilitychange", refresh);
+});
+</script>
 """
 
 
-def _form(action, content, panel="", extra=""):
-    return (
-        '<form action="/me/ingame" method="post" class="me-ingame-form">'
-        f'<input type="hidden" name="action" value="{action}"><input type="hidden" name="panel" value="{panel}">'
-        f'{extra}{content}</form>'
-    )
+def _key(guild_id):
+    return f"home_patrols:{guild_id}"
 
 
-def _button(text, primary=False, disabled=False):
-    return (f'<button type="submit" class="pulse-btn{" primary" if primary else " ghost"}"'
-            f'{" disabled" if disabled else ""}>{text}</button>')
+def _load(guild_id):
+    state = pulse_db.get_setting(_key(guild_id), {})
+    if not isinstance(state, dict) or any(not isinstance(state.get(k, {}), dict) for k in ("status", "vehicles")):
+        raise OperationError("Die Ingame-Übersicht ist gerade nicht verfügbar.")
+    return {"status": state.get("status", {}), "vehicles": state.get("vehicles", {})}
 
 
-def _section(name, title, body, panel):
-    return (f'<details class="me-ingame-panel"{" open" if panel == name else ""}>'
-            f'<summary>{title}</summary><div class="me-ingame-content">{body}</div></details>')
+def _form(action, content, extra=""):
+    return ('<form action="/me/ingame" method="post">'
+            f'<input type="hidden" name="action" value="{action}">{extra}{content}</form>')
 
 
-def _select(name, label, values, esc, selected=None):
-    options = '<option value="">Bitte auswählen</option>' + "".join(
-        f'<option value="{int(item_id)}"{" selected" if item_id == selected else ""}>{esc(text)}</option>'
-        for item_id, text in values
-    )
-    return f'<label>{label}<select name="{name}" class="pulse-input" required>{options}</select></label>'
+def _button(text, *, selected=None, primary=False):
+    style = "primary" if primary or selected else "ghost"
+    pressed = "" if selected is None else f' aria-pressed="{str(selected).lower()}"'
+    return f'<button type="submit" class="pulse-btn {style}"{pressed}>{text}</button>'
 
 
-def _member_name(guild, member_id):
-    member = guild.get_member(member_id)
-    return member.display_name if member else f"Mitglied {member_id}"
+def _remove_from_vehicles(vehicles, user_id):
+    for vehicle in vehicles.values():
+        vehicle["members"] = [uid for uid in vehicle["members"] if uid != user_id]
 
 
-def _setup(ctx, selected_panel, esc):
-    guild = ctx.guild
-    state = ops.load(guild.id)["config"]
-    roles = [(r.id, r.name) for r in reversed(guild.roles) if not r.is_default() and not r.managed]
-    channels = [(c.id, f"#{c.name}") for c in guild.text_channels
-                if isinstance(c, discord.TextChannel) and not c.permissions_for(guild.default_role).view_channel]
-    form = _form("setup", '<div class="me-ingame-fields">'
-                 + _select("role_id", "Rolle mit Ingame-Rechten", roles, esc, state.get("role_id"))
-                 + _select("channel_id", "Privater Anfragenkanal", channels, esc, state.get("channel_id"))
-                 + '</div>' + _button("Einrichtung speichern", True), "setup")
-    return _section("setup", "Einrichtung", form, selected_panel)
+def _join(vehicles, key, user_id):
+    if key not in vehicles:
+        raise OperationError("Dieses Fahrzeug gibt es nicht mehr.")
+    if user_id not in vehicles[key]["members"]:
+        _remove_from_vehicles(vehicles, user_id)
+        vehicles[key]["members"].append(user_id)
 
 
-def _ranks(ctx, selected_panel, esc, ws):
-    if not (ctx.perms.get("can_promote") or ctx.perms.get("is_admin")):
-        return ""
-    guild = ctx.guild
-    rank_ids = ws.ordered_team_role_ids(guild, ctx.config.get("team_role_ids", []))
-    own_rank = ws.team_rank(ctx.member, rank_ids, guild)
-    targets = []
-    for member in guild.members:
-        if member.bot or member.id in {ctx.member.id, guild.owner_id}:
-            continue
-        rank = ws.team_rank(member, rank_ids, guild)
-        if rank >= 0 and (ctx.perms.get("is_admin") or rank < own_rank):
-            targets.append((member.id, member.display_name))
-    if not targets:
-        return ""
-    form = (
-        '<form action="/action" method="post" class="me-ingame-form">'
-        '<input type="hidden" name="return_to" value="/me">'
-        '<div class="me-ingame-fields">'
-        + _select("user_id", "Teammitglied", sorted(targets, key=lambda row: row[1].casefold()), esc)
-        + '<label>Änderung<select class="pulse-input" name="action" required>'
-          '<option value="promote">Befördern</option><option value="demote">Degradieren</option></select></label>'
-          '<label>Probezeit bei Beförderung<select class="pulse-input" name="probation_days">'
-          '<option value="3">3 Tage</option><option value="7">7 Tage</option></select></label></div>'
-          '<label>Begründung<input class="pulse-input" name="action_reason" maxlength="500" required></label>'
-        + _button("Rang ändern") + '</form>'
-    )
-    return _section("ranks", "Rangwechsel", form, selected_panel)
+def _create(vehicles, name, user_id):
+    name = " ".join(name.split())
+    if not name or len(name) > 40:
+        raise OperationError("Gib einen Fahrzeugnamen mit 1–40 Zeichen ein.")
+    if any(vehicle["name"].casefold() == name.casefold() for vehicle in vehicles.values()):
+        raise OperationError("Dieses Fahrzeug gibt es bereits. Wähle es in der Liste aus.")
+    if len(vehicles) >= MAX_VEHICLES:
+        raise OperationError("Die Fahrzeugliste ist voll. Bitte räume ein leeres Fahrzeug aus der Liste.")
+    key = uuid4().hex[:12]
+    while key in vehicles:
+        key = uuid4().hex[:12]
+    vehicles[key] = {"name": name, "created_by": user_id, "members": []}
+    _join(vehicles, key, user_id)
 
 
-def _vehicles(guild, member, duty, selected_panel, esc):
-    crews = sorted(ops.active_crews(duty.state, duty.segments, duty.entitled, duty.trainees).values(),
-                   key=lambda row: row["name"].casefold())
-    can_dispatch = ingame.can_dispatch(member, duty)
+def _vehicles(guild, viewer, state, esc):
     rows = []
-    for crew in crews:
-        name = esc(crew["name"])
-        lead = esc(_member_name(guild, crew["lead"]))
-        trainee = esc(_member_name(guild, crew["trainee"]))
-        release = (_form("vehicle_release", _button("Freigeben"), "vehicles",
-                         f'<input type="hidden" name="name" value="{name}">') if can_dispatch else "")
-        rows.append(f'<div class="pulse-row"><div class="pulse-row-main"><strong>{name}</strong>'
-                    f'<div class="pulse-row-meta">{lead} · {trainee}</div></div>{release}</div>')
-    body = '<div class="me-ingame-list">' + ("".join(rows) or "Aktuell sind keine Fahrzeuge besetzt.") + '</div>'
-    if can_dispatch:
-        leads = [(uid, _member_name(guild, uid)) for uid in sorted(duty.entitled & duty.segments.keys())]
-        trainees = [(uid, _member_name(guild, uid)) for uid in sorted(duty.trainees & duty.segments.keys())]
-        if leads and trainees:
-            fields = ('<div class="me-ingame-fields">'
-                      '<label>Fahrzeugkennung<input class="pulse-input" name="name" maxlength="40" required></label>'
-                      + _select("lead_id", "Person mit Ingame-Rechten", leads, esc)
-                      + _select("trainee_id", "Test-Supporter", trainees, esc) + '</div>')
-            body += _form("vehicle_assign", fields + _button("Besatzung zuweisen", True), "vehicles")
-        else:
-            body += '<p class="me-ingame-facts">Eine Besatzung braucht beide Rollen in einer laufenden Schicht.</p>'
-    return _section("vehicles", f"Fahrzeuge · {len(crews)}", body, selected_panel)
+    vehicles = sorted(state["vehicles"].items(), key=lambda pair: pair[1]["name"].casefold())
+    for key, vehicle in vehicles:
+        names = []
+        for uid in vehicle["members"]:
+            member = guild.get_member(int(uid))
+            mode = MODES.get(state["status"].get(uid))
+            if member:
+                name = esc(member.display_name)
+                names.append(f"{name} ({mode})" if mode else name)
+        members = ", ".join(names) or "Keine Besatzung"
+        hidden = f'<input type="hidden" name="vehicle" value="{esc(key)}">'
+        aboard = viewer in vehicle["members"]
+        controls = _form("leave" if aboard else "join", _button("Aussteigen" if aboard else "Einsteigen"), hidden)
+        if not vehicle["members"] and viewer == vehicle["created_by"]:
+            controls += _form("remove", _button("Entfernen"), hidden)
+        rows.append(f'<div class="me-ingame-crew"><div><strong>{esc(vehicle["name"])}</strong>'
+                    f'<p class="me-ingame-muted">{members}</p></div><div class="me-ingame-actions">{controls}</div></div>')
+    return '<div class="me-ingame-rows">' + ("".join(rows) or "Es gibt noch keine Fahrzeuge.") + '</div>'
 
 
-def _requests(guild, member, duty, selected_panel, page, esc):
-    requests = ingame.visible_requests(member, duty)
-    requests.sort(key=lambda pair: pair[1]["status"] == "closed")
-    ic = ops.active_ic(duty.state, duty.segments, duty.blocked)
-    can_claim = member.id in duty.entitled & duty.segments.keys() and member.id not in ic
-    size = 8
-    last = max(1, (len(requests) + size - 1) // size)
-    page = max(1, min(last, page))
-    labels = {"open": "Offen", "claimed": "Übernommen", "closed": "Abgeschlossen"}
-    rows = []
-    for key, item in requests[(page - 1) * size:page * size]:
-        state = item["status"]
-        assignee = item.get("assignee")
-        hidden = f'<input type="hidden" name="key" value="{esc(key)}">'
-        details = f'<div class="pulse-row-meta">{esc(_member_name(guild, item["author"]))} · {esc(key)}</div>'
-        if assignee:
-            details += f'<div class="pulse-row-meta">Zuständig: {esc(_member_name(guild, assignee))}</div>'
-        if item.get("result"):
-            details += f'<p>{esc(item["result"])}</p>'
-        if state == "open" and can_claim:
-            details += _form("claim", _button("Übernehmen"), "requests", hidden)
-        if state == "claimed" and assignee == member.id and duty.role in member.roles:
-            details += _form("close", '<label>Ergebnis<input class="pulse-input" name="note" maxlength="500" required></label>'
-                             + _button("Abschließen"), "requests", hidden)
-        if state == "claimed" and (assignee == member.id or member.guild_permissions.administrator):
-            details += _form("release", _button("Wieder freigeben"), "requests", hidden)
-        rows.append(f'<div class="pulse-row"><div class="pulse-row-main"><strong>{labels[state]}</strong>'
-                    f'<p>{esc(item["summary"])}</p>{details}</div></div>')
-    pager = ""
-    if last > 1:
-        links = [f'<a class="pulse-btn ghost" href="/me?ingame=requests&amp;ingame_page={n}#me-ingame">{label}</a>'
-                 for n, label in ((page - 1, "Zurück"), (page + 1, "Weiter")) if 1 <= n <= last]
-        pager = f'<nav class="me-ingame-controls" aria-label="Anfragenseiten">Seite {page}/{last} {"".join(links)}</nav>'
-    create = _form("request", '<label for="me-ingame-request">Neue Ingame-Anfrage</label>'
-                   '<textarea class="pulse-input" id="me-ingame-request" name="summary" rows="2" maxlength="500" required></textarea>'
-                   + _button("Anfrage senden", True), "requests")
-    body = create + '<div class="me-ingame-list">' + ("".join(rows) or "Keine Anfragen.") + '</div>' + pager
-    return _section("requests", f"Anfragen · {sum(row['status'] != 'closed' for _, row in requests)} offen", body, selected_panel)
-
-
-def render(ctx, active_shifts, bot, ws, selected_panel="", page=1):
-    guild, member = ctx.guild, ctx.member
-    if guild is None or guild.id != ws.GUILD_ID or member is None:
+def render(ctx, esc):
+    if ctx.guild is None or ctx.member is None:
         return ""
-    setup = ""
-    is_admin = member.guild_permissions.administrator
-    ranks = _ranks(ctx, selected_panel, ws.esc, ws)
     try:
-        if is_admin:
-            setup = _setup(ctx, selected_panel, ws.esc)
-        duty = ingame.duty_for(guild, member, shifts=active_shifts, ws_config=ctx.config)
-    except ops.OperationError:
-        if not setup and not ranks:
-            return ""
-        content = ('<p class="me-ingame-facts">Lege die Ingame-Rolle und den Anfragenkanal fest.</p>'
-                   if setup else "") + ranks + setup
+        state = _load(ctx.guild.id)
+    except OperationError as error:
+        content = f'<p>{esc(error)}</p>'
     else:
-        ic = ops.active_ic(duty.state, duty.segments, duty.blocked)
-        ooc = duty.segments.keys() - ic
-        ooc_available = len(ooc & duty.entitled)
-        current = "IC" if member.id in ic else "OOC" if member.id in ooc else "Außer Dienst"
-        controls = f'<div class="me-ingame-controls"><strong>{current}</strong>'
-        if member.id in duty.segments:
-            if member.id in ic:
-                controls += _form("ooc", _button("Zu OOC wechseln", True))
-            else:
-                controls += _form("ic", _button("Zu IC wechseln", True,
-                                                ooc_available <= ops.MIN_OOC or member.id in duty.blocked))
-        controls += '</div>'
-        nametag = ingame.nametag_for(bot, guild, member) if member.id in ic else None
-        roster = ""
-        for label, ids in (("IC", ic), ("OOC", ooc)):
-            names = ", ".join(ws.esc(_member_name(guild, uid)) for uid in sorted(ids)) or "–"
-            roster += f'<div><strong>{label} · {len(ids)}</strong><p>{names}</p></div>'
-        content = (
-            controls + f'<p class="me-ingame-facts">OOC mit Ingame-Rechten: {ooc_available} · Mindestbesetzung: {ops.MIN_OOC}</p>'
-            + (f'<div><small>IC-Nametag für Roblox</small><code class="me-ingame-nametag">{ws.esc(nametag)}</code></div>'
-               if nametag else '<p class="me-ingame-facts">Hinterlege einen gültigen Roblox-Namen in der Teamliste.</p>'
-               if member.id in ic else "")
-            + _section("team", "Einsatzlage", f'<div class="me-ingame-fields me-ingame-list">{roster}</div>', selected_panel)
-            + _vehicles(guild, member, duty, selected_panel, ws.esc)
-            + _requests(guild, member, duty, selected_panel, page, ws.esc)
-            + ranks + setup
-        )
-    return ('<section id="me-ingame" class="pulse-card me-ingame">'
-            '<div class="pulse-card-h"><h2 class="pulse-section-title">Ingame-Dienst</h2></div>'
+        viewer = str(ctx.member.id)
+        mode = state["status"].get(viewer)
+        current = MODES.get(mode, "Nicht unterwegs")
+        buttons = "".join(_form(key, _button(label, selected=mode == key)) for key, label in MODES.items())
+        aboard = any(viewer in vehicle["members"] for vehicle in state["vehicles"].values())
+        if mode or aboard:
+            buttons += _form("off", _button("Abmelden"))
+        groups = []
+        for key, label in MODES.items():
+            members = [ctx.guild.get_member(int(uid)) for uid, value in state["status"].items() if value == key]
+            names = sorted((m.display_name for m in members if m), key=str.casefold)
+            groups.append(f'<div class="me-ingame-group"><h3>{label} · {len(names)}</h3>'
+                          f'<p>{", ".join(map(esc, names)) or "Niemand unterwegs"}</p></div>')
+        create = _form("create", '<div class="me-ingame-create">'
+                       '<label for="me-vehicle-name">Fahrzeugname</label><div class="me-ingame-create-row">'
+                       '<input id="me-vehicle-name" name="name" class="pulse-input" maxlength="40" required>'
+                       + _button("Erstellen und einsteigen", primary=True) + '</div></div>')
+        content = (f'<div class="me-ingame-status" role="group" aria-label="Dein Ingame-Status"><strong>Du bist: {current}</strong>'
+                   + buttons + '</div><div class="me-ingame-columns">' + "".join(groups) + '</div>'
+                   '<div class="me-ingame-fleet"><h3>Fahrzeuge</h3>' + _vehicles(ctx.guild, viewer, state, esc)
+                   + create + '</div>')
+    return ('<section id="me-ingame" class="pulse-card me-ingame" aria-labelledby="me-ingame-title">'
+            '<div class="pulse-card-h"><h2 class="pulse-section-title" id="me-ingame-title">Unterwegs im Spiel</h2></div>'
             f'<div class="pulse-card-b">{content}</div></section>')
 
 
-def _id(data, name):
-    value = str(data.get(name) or "")
-    if not value.isascii() or not value.isdecimal() or len(value) > 22:
-        raise ops.OperationError("Bitte wähle einen gültigen Eintrag.")
-    return int(value)
-
-
-async def apply(ctx, form):
+def apply(ctx, form):
     action = str(form.get("action") or "")
-    if action not in {"setup", "ic", "ooc", "vehicle_assign", "vehicle_release", "request", "claim", "close", "release"}:
-        raise ops.OperationDenied("Diese Ingame-Aktion ist nicht zugelassen.")
-    guild, member = ctx.guild, ctx.member
-    if action == "setup":
-        role = guild.get_role(_id(form, "role_id"))
-        channel = guild.get_channel(_id(form, "channel_id"))
-        return True, ingame.configure_for(guild, member, role, channel)
-    duty = ingame.duty_for(guild, member)
-    text = lambda name: str(form.get(name) or "")
-    if action in ("ic", "ooc"):
-        ingame.change_status_for(guild, member, duty, action == "ic")
-        return True, f"Du bist jetzt {action.upper()}."
-    if action == "vehicle_assign":
-        return True, ingame.vehicle_for(guild, member, duty, text("name"), _id(form, "lead_id"), _id(form, "trainee_id"))
-    if action == "vehicle_release":
-        return True, ingame.vehicle_for(guild, member, duty, text("name"))
-    if action == "request":
-        return await ingame.submit_request(guild, member, duty, text("summary"))
-    if action == "claim":
-        return True, ingame.request_action_for(guild, member, duty, text("key"))
-    if action == "close":
-        return True, ingame.request_action_for(guild, member, duty, text("key"), text("note"))
-    return True, ingame.release_request_for(guild, member, duty, text("key"))
+    if ctx.guild is None or ctx.member is None or action not in {*MODES, "off", "create", "join", "leave", "remove"}:
+        raise OperationDenied("Diese Aktion ist nicht zugelassen.")
+    state = _load(ctx.guild.id)
+    user_id = str(ctx.member.id)
+    vehicles = state["vehicles"]
+    key = str(form.get("vehicle") or "")
+    if action in MODES:
+        state["status"][user_id] = action
+        message = f"Du bist jetzt {MODES[action]} unterwegs."
+    elif action == "off":
+        state["status"].pop(user_id, None)
+        _remove_from_vehicles(vehicles, user_id)
+        message = "Du bist abgemeldet."
+    elif action == "create":
+        _create(vehicles, str(form.get("name") or ""), user_id)
+        message = "Fahrzeug erstellt. Du bist eingestiegen."
+    elif action == "join":
+        _join(vehicles, key, user_id)
+        message = "Du bist eingestiegen."
+    else:
+        vehicle = vehicles.get(key)
+        if not vehicle:
+            raise OperationError("Dieses Fahrzeug gibt es nicht mehr.")
+        if action == "leave":
+            if user_id not in vehicle["members"]:
+                raise OperationDenied("Du sitzt nicht in diesem Fahrzeug.")
+            vehicle["members"].remove(user_id)
+            message = "Du bist ausgestiegen."
+        elif vehicle["created_by"] == user_id and not vehicle["members"]:
+            del vehicles[key]
+            message = "Das leere Fahrzeug wurde entfernt."
+        else:
+            raise OperationDenied("Nur die erstellende Person kann ein leeres Fahrzeug entfernen.")
+    pulse_db.set_setting(_key(ctx.guild.id), state)
+    return message
