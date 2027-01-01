@@ -7,6 +7,7 @@ from cogs.pulse_suite import (
     json,
 )
 from pulse_registration_identity import preserve_endpoint_names
+from pulse_hire_roles import RoleBundleError, apply_rank_bundle
 
 
 def register(app, webserver):
@@ -63,9 +64,15 @@ def register(app, webserver):
             if len(a)>=int(p["required_approvals"]):
                 with suite.cx() as c:_claimed=c.execute("UPDATE suite_promotions SET status='executing',approvals_json=?,updated_at=? WHERE id=? AND status IN ('pending','revision') AND approvals_json=?",(_new,suite.iso(),pid,p["approvals_json"])).rowcount
                 if _claimed!=1:raise suite.HTTPException(409,"Der Antrag wurde gleichzeitig geändert – bitte Seite neu laden.")
-                try:await m.add_roles(role,reason="Pulse Promotion "+pid)
-                except Exception:
+                try:
+                    reason = "Pulse Promotion " + pid
+                    if not await apply_rank_bundle(ctx.guild, m, role, _ids, reason=reason, actor=ctx.member,
+                                                   actor_is_admin=bool(ctx.perms.get("is_admin"))):
+                        await m.add_roles(role, reason=reason)
+                except Exception as exc:
                     with suite.cx() as c:c.execute("UPDATE suite_promotions SET status=?,approvals_json=?,updated_at=? WHERE id=? AND status='executing'",(p["status"],p["approvals_json"],suite.iso(),pid))
+                    if isinstance(exc, RoleBundleError):
+                        raise suite.HTTPException(409, str(exc)) from exc
                     raise suite.HTTPException(502,"Discord hat die Rollenvergabe abgelehnt – der Antrag bleibt offen.")
                 with suite.cx() as c:c.execute("UPDATE suite_promotions SET status='approved',updated_at=? WHERE id=? AND status='executing'",(suite.iso(),pid))
                 suite.audit(ctx.guild.id,ctx.user["id"],ctx.user.get("global_name",""),m.id,m.display_name,"promote",f'{p["current_role"]} → {role.name} · Antrag {pid}')

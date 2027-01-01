@@ -174,19 +174,20 @@ async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dic
             ):
                 result["failed"].append("Downrank-Rücknahme fehlgeschlagen: Bot-Rollenrechte/Hiearchie prüfen.")
                 continue
+            from pulse_hire_roles import RoleBundleError, apply_rank_bundle
+
             try:
                 roles_to_add = [role for role in previous_roles if role.id not in current_team_ids]
                 roles_to_remove = [role for role in current_roles if role.id not in set(previous_ids)]
-                if roles_to_add:
-                    await member.add_roles(
-                        *roles_to_add,
-                        reason=f"Warn-Downrank aufgehoben: keine aktiven Team-Warnungen mehr (Warn {warn.get('id')})",
-                    )
-                if roles_to_remove:
-                    await member.remove_roles(
-                        *roles_to_remove,
-                        reason=f"Warn-Downrank aufgehoben: keine aktiven Team-Warnungen mehr (Warn {warn.get('id')})",
-                    )
+                reason = f"Warn-Downrank aufgehoben: keine aktiven Team-Warnungen mehr (Warn {warn.get('id')})"
+                restored_bundle = len(previous_roles) == 1 and await apply_rank_bundle(
+                    guild, member, previous_roles[0], team_role_ids, reason=reason, config=config,
+                )
+                if not restored_bundle:
+                    if roles_to_add:
+                        await member.add_roles(*roles_to_add, reason=reason)
+                    if roles_to_remove:
+                        await member.remove_roles(*roles_to_remove, reason=reason)
                 current_team_ids.difference_update(role.id for role in roles_to_remove)
                 current_team_ids.update(role.id for role in previous_roles)
                 consequences["downrank_reverted_at"] = ws.now_de().isoformat(timespec="seconds")
@@ -199,6 +200,8 @@ async def restore_expired_warn_sanctions(guild, member, entry: dict, config: dic
                     f"{member.display_name} ({member.id}) · Teamrolle(n) wiederhergestellt: "
                     f"{', '.join(role.name for role in previous_roles)} · keine aktiven Warnungen mehr.",
                 )
+            except RoleBundleError as exc:
+                result["failed"].append(str(exc))
             except (ws.discord.Forbidden, ws.discord.HTTPException) as exc:
                 result["failed"].append(f"Downrank-Rücknahme: {type(exc).__name__}")
 

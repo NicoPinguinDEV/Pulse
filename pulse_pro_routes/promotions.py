@@ -95,12 +95,19 @@ def register(card, cctx, e, pill, team, ws):
             problem=_promotion_role_problem(c,role,target)
             if problem: return ws.back('/approvals',problem,False)
             if c.guild.me and c.guild.me.top_role.position <= role.position: return ws.back('/approvals','Der Bot steht nicht über der Zielrolle.',False)
+            from pulse_hire_roles import RoleBundleError, apply_rank_bundle
             try:
                 team_ids=c.config.get('team_role_ids',[])
-                remove=[r for r in target.roles if r.id in team_ids and r.id!=role.id]
-                if remove: await target.remove_roles(*remove,reason=f'Pulse Beförderung von {c.user.get("global_name")}')
-                await target.add_roles(role,reason=f'Pulse Beförderung von {c.user.get("global_name")}')
+                reason = f'Pulse Beförderung von {c.user.get("global_name")}'
+                if not await apply_rank_bundle(c.guild, target, role, team_ids, reason=reason, actor=c.member,
+                                               actor_is_admin=bool(c.perms.get('is_admin')), config=c.config):
+                    remove = [r for r in target.roles if r.id in team_ids and r.id != role.id]
+                    if remove:
+                        await target.remove_roles(*remove, reason=reason)
+                    await target.add_roles(role, reason=reason)
                 msg=f'{req["target_user_name"]} wurde zu {role.name} befördert.'
+            except RoleBundleError as exc:
+                return ws.back('/approvals', str(exc), False)
             except pro.discord.Forbidden:
                 return ws.back('/approvals','Discord hat das Rollenupdate verweigert.',False)
             except pro.discord.HTTPException as exc:

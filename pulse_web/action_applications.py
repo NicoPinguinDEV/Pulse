@@ -226,11 +226,17 @@ async def handle_applications_actions(action, action_reason, actor, actor_id, ap
                 remove_role_ids = set(team_role_ids) | {ws.APPLICATION_ROLE_ID}
                 roles_to_keep = [r for r in applicant.roles if r.id not in remove_role_ids]
                 roles_to_keep.append(role)
+                from pulse_hire_roles import RoleBundleError, apply_rank_bundle
+
                 try:
-                    await applicant.edit(
-                        roles=roles_to_keep,
-                        reason=f"Einstellung nach Bewerbungsgespräch durch {actor}: {action_reason}",
-                    )
+                    reason = f"Einstellung nach Bewerbungsgespräch durch {actor}: {action_reason}"
+                    if not await apply_rank_bundle(
+                        guild, applicant, role, team_role_ids, reason=reason, remove_ids=(ws.APPLICATION_ROLE_ID,),
+                        actor=ctx.member, actor_is_admin=bool(ctx.perms.get("is_admin")),
+                    ):
+                        await applicant.edit(roles=roles_to_keep, reason=reason)
+                except RoleBundleError as exc:
+                    return ws.back(app_return, str(exc), False)
                 except ws.discord.Forbidden:
                     return ws.back(app_return, "Discord hat die Einstellung verweigert. Bitte Bot-Rechte und Rollen-Hierarchie prüfen.", False)
                 except ws.discord.HTTPException as exc:

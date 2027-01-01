@@ -1,5 +1,7 @@
 """Dashboard team action handlers."""
 
+from pulse_hire_roles import RoleBundleError, apply_rank_bundle
+
 async def handle_team_actions(action, action_reason, actor, actor_id, config, ctx, guild, hire_role_id, member_url, note_text, probation_days, target_user_id, team_role_ids, team_roles, user_id, warn_duration_days, warn_id, warn_proof, warn_reason, warn_revoke_reason):
     import webserver as ws
 
@@ -98,7 +100,8 @@ async def handle_team_actions(action, action_reason, actor, actor_id, config, ct
             return ws.back("/team", "Für diese Teamrolle ist keine sichere Ebenen-Zuordnung hinterlegt. Bitte die Teamrollen-Zuordnung prüfen.", False)
 
         automatic_roles = []
-        for automatic_role_id in automatic_role_ids:
+        for default_role_id in automatic_role_ids:
+            automatic_role_id = ws.resolve_backup_role_id(default_role_id, config)
             automatic_role = guild.get_role(automatic_role_id)
             if automatic_role is None or automatic_role.managed or automatic_role.is_default():
                 return ws.back(
@@ -246,6 +249,7 @@ async def handle_team_actions(action, action_reason, actor, actor_id, config, ct
             return ws.back(member_url, "Diese Aktion wurde für dieses Mitglied gerade erst ausgeführt. "
                                     "Zur Sicherheit bitte einen Moment warten und das Ergebnis prüfen.", False)
         await rank_lock.acquire()
+        bundle_options = {"actor": ctx.member, "actor_is_admin": bool(ctx.perms.get("is_admin")), "config": config}
         try:
             if action == "team_kick":
                 if not guild.me:
@@ -318,9 +322,11 @@ async def handle_team_actions(action, action_reason, actor, actor_id, config, ct
                 previous_role = max(old, key=lambda role: role.position) if old else None
                 if previous_role is None:
                     return ws.back(member_url, "Für eine Beförderung wurde keine vorherige Teamrolle gefunden. Bitte Teamrollen prüfen.", False)
-                await member.add_roles(new_role, reason=f"Beförderung durch {actor}: {action_reason}")
-                if old:
-                    await member.remove_roles(*old, reason=f"Beförderung durch {actor}: {action_reason}")
+                reason = f"Beförderung durch {actor}: {action_reason}"
+                if not await apply_rank_bundle(guild, member, new_role, team_role_ids, reason=reason, **bundle_options):
+                    await member.add_roles(new_role, reason=reason)
+                    if old:
+                        await member.remove_roles(*old, reason=reason)
 
                 await ws.finish_promotion(  # BOT-05: same follow-up as /promote
                     guild, member=member, previous_role=previous_role, new_role=new_role, probation_days=probation_days,
@@ -337,17 +343,23 @@ async def handle_team_actions(action, action_reason, actor, actor_id, config, ct
                 new_role = guild.get_role(team_role_ids[new_idx])
                 if not new_role:
                     return ws.back(member_url, "Die Zielrolle existiert nicht mehr (Team-Rollen in den Einstellungen prüfen).", False)
-                await member.add_roles(new_role, reason=f"Degradierung durch {actor}: {action_reason}")
-                await member.remove_roles(*[r for r in old if r.id != new_role.id], reason=f"Degradierung durch {actor}: {action_reason}")
+                reason = f"Degradierung durch {actor}: {action_reason}"
+                if not await apply_rank_bundle(guild, member, new_role, team_role_ids, reason=reason, **bundle_options):
+                    await member.add_roles(new_role, reason=reason)
+                    await member.remove_roles(*[r for r in old if r.id != new_role.id], reason=reason)
                 await ws.finish_demotion(  # BOT-05: same follow-up as /demote
                     guild, member=member, previous_role=old[0] if old else None, new_role=new_role,
                     actor_name=actor, actor_id=actor_id, reason=action_reason, source="Dashboard",
                 )
                 return ws.back(member_url, f"{member.display_name} wurde zum {new_role.name} degradiert.")
-            await member.remove_roles(*old, reason=f"Degradierung durch {actor}")
+            reason = f"Degradierung durch {actor}: {action_reason}"
+            if not await apply_rank_bundle(guild, member, None, team_role_ids, reason=reason, **bundle_options):
+                await member.remove_roles(*old, reason=reason)
             await ws.finish_demotion(guild, member=member, previous_role=old[0] if old else None, new_role=None,
                                   actor_name=actor, actor_id=actor_id, reason=action_reason, source="Dashboard")
             return ws.back(member_url, f"{member.display_name} wurde aus dem Team-Rang entfernt.")
+        except RoleBundleError as exc:
+            return ws.back(member_url, str(exc), False)
         except ws.discord.Forbidden:
             return ws.back(member_url, "Dem Bot fehlen Rechte – seine Rolle muss über den Team-Rollen stehen.", False)
         except Exception as e:

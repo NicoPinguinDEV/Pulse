@@ -229,16 +229,22 @@ async def _apply_warn4_downrank(guild, member, warn: dict, team_role_ids: list[i
 
     actor = warn.get("by") or "Warn-System"
     reason = warn.get("reason") or "Warn 4"
+    from pulse_hire_roles import RoleBundleError, apply_rank_bundle
+
     try:
-        await member.add_roles(new_role, reason=f"Automatischer Downrank durch {actor}: {reason}")
-        remove = [r for r in old_roles if r.id != new_role.id]
-        if remove:
-            await member.remove_roles(*remove, reason=f"Automatischer Downrank durch {actor}: {reason}")
+        role_reason = f"Automatischer Downrank durch {actor}: {reason}"
+        if not await apply_rank_bundle(guild, member, new_role, team_role_ids, reason=role_reason):
+            await member.add_roles(new_role, reason=role_reason)
+            remove = [r for r in old_roles if r.id != new_role.id]
+            if remove:
+                await member.remove_roles(*remove, reason=role_reason)
         consequences = warn.setdefault("consequences", {})
         consequences["downrank_applied"] = True
         consequences["downrank_from_role_ids"] = [role.id for role in old_roles]
         consequences["downrank_to_role_id"] = new_role.id
         return {"ok": True, "message": f"Automatisch auf {new_role.name} degradiert.", "changed": True}
+    except RoleBundleError as exc:
+        return {"ok": False, "message": str(exc), "changed": False}
     except ws.discord.Forbidden:
         return {"ok": False, "message": "Discord verweigert den automatischen Downrank.", "changed": False}
     except Exception as exc:

@@ -35,6 +35,7 @@ import pulse_jobs
 from pulse_jobs import tracked
 from pulse_env_validation import safe_int
 from pulse_safety import approved_action_operation, rank_role_ids_after_change
+from pulse_hire_roles import RoleBundleError, apply_rank_bundle
 from pulse_rank_guard import actor_rank_change_problem
 
 BASE = str(pulse_paths.DATA_DIR)  # Phase 13: data directory (pulse_suite.db, activity_check.db)
@@ -1364,10 +1365,16 @@ class PulseSuite(commands.Cog):
         if not any(r.id == role.id for r in desired_roles):
             desired_roles.append(role)
         try:
-            await member.edit(
-                roles=desired_roles,
-                reason=f"Pulse {action} · {grund}"[:512],
-            )
+            reason = f"Pulse {action} · {grund}"[:512]
+            config = web.load_config()
+            if not await apply_rank_bundle(
+                interaction.guild, member, role, role_ids, reason=reason, actor=interaction.user,
+                actor_is_admin=interaction.user.guild_permissions.administrator, config=config,
+            ):
+                await member.edit(roles=desired_roles, reason=reason)
+        except RoleBundleError as exc:
+            await interaction.response.edit_message(content=f"Rangwechsel abgebrochen. {exc}", embed=None, view=None)
+            return
         except (discord.Forbidden, discord.HTTPException) as exc:
             await interaction.response.edit_message(
                 content=f"❌ Rangwechsel fehlgeschlagen ({type(exc).__name__}). Die bestehende Rollenliste wurde nicht absichtlich verändert.",
@@ -1407,7 +1414,7 @@ class PulseSuite(commands.Cog):
             print(f"⚠️ Pulse {label}: Nacharbeiten (Probezeit/DM/Team-Update) fehlgeschlagen ({type(exc).__name__}).")
             probation_note = " ⚠️ Probezeit/Team-Update konnten nicht vollständig gespeichert werden – bitte prüfen."
         await interaction.response.edit_message(
-            content=f"✅ {label} ausgeführt: **{member.display_name}** → {role.mention}. Alle anderen Team-Rangrollen wurden ersetzt, übrige Rollen bleiben erhalten.{probation_note}",
+            content=f"✅ {label} ausgeführt: **{member.display_name}** → {role.mention}.{probation_note}",
             embed=None,
             view=None,
             allowed_mentions=discord.AllowedMentions.none(),

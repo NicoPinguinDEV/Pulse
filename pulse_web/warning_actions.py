@@ -138,12 +138,20 @@ async def process_probation_warning(
         result["ok"] = False
         return result
 
+    from pulse_hire_roles import RoleBundleError, apply_rank_bundle
+
     try:
-        if previous_role not in member.roles:
-            await member.add_roles(previous_role, reason=f"Probezeit-Rückstufung nach Team-Warn: {warn_reason}")
-        to_remove = [role for role in current_team_roles if role.id != previous_role.id]
-        if to_remove:
-            await member.remove_roles(*to_remove, reason=f"Probezeit-Rückstufung nach Team-Warn: {warn_reason}")
+        reason = f"Probezeit-Rückstufung nach Team-Warn: {warn_reason}"
+        if not await apply_rank_bundle(guild, member, previous_role, team_role_ids, reason=reason, config=config):
+            if previous_role not in member.roles:
+                await member.add_roles(previous_role, reason=reason)
+            to_remove = [role for role in current_team_roles if role.id != previous_role.id]
+            if to_remove:
+                await member.remove_roles(*to_remove, reason=reason)
+    except RoleBundleError as exc:
+        result["actions"].append(str(exc))
+        result["ok"] = False
+        return result
     except (ws.discord.Forbidden, ws.discord.HTTPException) as exc:
         result["actions"].append(f"Probezeit-Rückstufung fehlgeschlagen: {type(exc).__name__}")
         result["ok"] = False
