@@ -7,6 +7,7 @@ from __future__ import annotations
 import sqlite3
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from discord import app_commands
 from discord.ext import commands
 
@@ -148,7 +149,7 @@ class TicketTools(commands.GroupCog, group_name="ticket", group_description="Wer
                 discord.utils.escape_markdown(str(item.get("note") or ""))
             )
             blocks.append(f"**{author} · {created}**\n{note_text}")
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=_t(interaction, "ticket_notes_title", ticket_id=ticket["id"]),
             description="\n\n".join(blocks)[:4096],
         )
@@ -261,7 +262,7 @@ class TicketTools(commands.GroupCog, group_name="ticket", group_description="Wer
             if note:
                 line += f"\n_{note[:300]}_"
             blocks.append(line)
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=_t(interaction, "ticket_links_title", ticket_id=ticket["id"]),
             description="\n\n".join(blocks)[:4096],
         )
@@ -349,7 +350,7 @@ class TicketTools(commands.GroupCog, group_name="ticket", group_description="Wer
             return discord.utils.escape_mentions(discord.utils.escape_markdown(str(text)))
 
         sections = ps.ticket_sections(summary)
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=_t(interaction, "ticket_summary_title", ticket_id=ticket["id"]),
             description=("**" + sections[0][0] + "**\n" + "\n".join("• " + clean(line) for line in sections[0][1]))[:3500],
         )
@@ -436,7 +437,7 @@ class TicketTools(commands.GroupCog, group_name="ticket", group_description="Wer
                 f"**{ticket_id}** · {category} · {status} · {percent}% Übereinstimmung\n"
                 f"{customer} · {channel_ref} · {item['shared_term_count']} gemeinsame Begriffe"
             )
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=_t(interaction, "ticket_similar_title", ticket_id=ticket["id"]),
             description="\n\n".join(lines)[:4096],
         )

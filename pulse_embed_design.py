@@ -204,6 +204,7 @@ def build_embed_spec(kind: str = "info", *, title: str = "", description: str = 
     brand = brand or branding()
     spec = {
         "color": color_int(kind, brand),
+        "icon_kind": kind,
         "title": truncate(title.strip(), LIMITS["title"]) if title else "",
         "description": truncate(description.strip(), LIMITS["description"]) if description else "",
         "fields": [],
@@ -246,9 +247,9 @@ def safe_image_url(value) -> str:
 
 
 def to_discord_embed(spec: dict):
-    import discord
-    embed = discord.Embed(color=None, title=spec["title"] or None,
-                          description=spec["description"] or None, timestamp=spec.get("timestamp"))
+    from pulse_discord_icons import PulseEmbed
+    embed = PulseEmbed(color=None, title=spec["title"] or None, icon_kind=spec.get("icon_kind"),
+                       description=spec["description"] or None, timestamp=spec.get("timestamp"))
     for name, value, inline in spec["fields"]:
         embed.add_field(name=name, value=value, inline=inline)
     if spec["thumbnail_url"]:
@@ -445,12 +446,30 @@ def layout_text_blocks(spec: dict, *, mention_line: str = "", heading: str = "##
 
     reserved: characters already used by extra blocks (e.g. the ticket load section).
     """
-    head = f"{heading} {spec['title']}" if spec.get("title") else ""
+    from pulse_discord_icons import decorate_label
+
+    title = spec.get("title") or ""
+    title_url = spec.get("title_url")
     body = spec.get("description") or ""
-    fields = [f"**{name}**\n{value}" for name, value, _ in spec.get("fields", [])]
+    source_fields = spec.get("fields", [])
+    fields = [f"**{name}**\n{value}" for name, value, _ in source_fields]
     footer = spec.get("footer") or ""
     stamp = discord_timestamp(spec.get("timestamp"), "f") if spec.get("timestamp") else ""
     footer_line = f"-# {footer}{' · ' + stamp if stamp else ''}" if (footer or stamp) else ""
+    fixed = len(title) + len(mention_line) + sum(len(f) for f in fields) + len(footer_line) + reserved + 8
+    if title_url:
+        fixed += len(title_url) + 4
+    room = max(0, LAYOUT_TEXT_LIMIT - fixed - len(body))
+    decorated = decorate_label(title, kind=spec.get("icon_kind"), heading=True, room=room, limit=LAYOUT_TEXT_LIMIT)
+    room -= len(decorated) - len(title)
+    head = f"{heading} [{decorated}]({title_url})" if decorated and title_url else (
+        f"{heading} {decorated}" if decorated else ""
+    )
+    fields = []
+    for name, value, _ in source_fields:
+        label = decorate_label(name, room=room, limit=LAYOUT_TEXT_LIMIT)
+        room -= len(label) - len(name)
+        fields.append(f"**{label}**\n{value}")
     fixed = len(head) + len(mention_line) + sum(len(f) for f in fields) + len(footer_line) + reserved + 8
     body = truncate(body, max(0, LAYOUT_TEXT_LIMIT - fixed))
     main = "\n".join(part for part in (mention_line, head, body) if part)

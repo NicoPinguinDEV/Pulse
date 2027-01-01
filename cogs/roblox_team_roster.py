@@ -13,6 +13,7 @@ import sqlite3
 from datetime import datetime, timezone
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from discord.ext import commands
 
 import pulse_paths
@@ -476,7 +477,7 @@ class RobloxTeamRosterCog(commands.Cog):
         needed_count = sum(row.get("ic_rights_status") == IC_RIGHTS_NEEDED for row in rows)
         unknown_count = len(rows) - available_count - needed_count
 
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="🎮 ROBLOX-TEAMLISTE",
             description=(
                 "**BOCHUM RP · TEAMÜBERSICHT**\n"

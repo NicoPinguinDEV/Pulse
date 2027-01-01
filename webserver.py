@@ -41,6 +41,7 @@ import pulse_public_site
 import pulse_summaries
 import pulse_ticket_access
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_discord_style import send_styled
 from pulse_embed_design import color as _pulse_color
 import pulse_db as pulse_db
@@ -2041,7 +2042,7 @@ async def send_team_update_embed(guild, title, description, color=None, *, field
         print(f"Team-Updates-Kanal nicht gefunden oder Bot hat keinen Zugriff: {TEAM_UPDATE_CHANNEL_ID}")
         return None
     try:
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=title[:256],
             description=description[:4096],
             color=color,

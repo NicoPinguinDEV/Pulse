@@ -5,6 +5,7 @@ from contextlib import closing
 import re
 import unicodedata
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_interactions import PulseView, defer_ephemeral, reply_ephemeral  # BOT-01: error IDs, double-click guard, timeout
 from pulse_embed_design import color as _pulse_color
 from pulse_discord_style import send_styled
@@ -554,7 +555,7 @@ class BueroUebernehmenView(PulseView):
         # The voice-state listener deliberately leaves an actively claimed request alone.
         try:
             embeds = getattr(interaction.message, "embeds", []) or []
-            accepted_embed = embeds[0].copy() if embeds else discord.Embed(
+            accepted_embed = embeds[0].copy() if embeds else PulseEmbed(
                 title="✅ Büro-Buchung angenommen",
                 color=_pulse_color("success"),
             )
@@ -717,7 +718,7 @@ class BueroSelect(discord.ui.Select):
         # Pro Person nur eine offene Anfrage. Eine ältere Ping-Nachricht wird ersetzt.
         await delete_pending_ping(interaction.client, interaction.user.id)
 
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="🛎️ Neue Warteraum-Anfrage",
             color=_pulse_color("highlight")
         )
@@ -811,7 +812,7 @@ class BueroSystemCog(commands.Cog):
 
         # Replace any stale open request, while keeping the database and message in sync.
         await delete_pending_ping(self.bot, member.id)
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="🛎️ Neue Büro-Anfrage",
             description=f"**{member.display_name}** ist dem Büro-Warteraum beigetreten und wartet auf Unterstützung.",
             color=_pulse_color("highlight"),
@@ -915,7 +916,7 @@ class BueroSystemCog(commands.Cog):
 
             try:
                 # DM an den Nutzer senden
-                embed = discord.Embed(
+                embed = PulseEmbed(
                     title="🏢 Büro-Warteraum",
                     description=f"Willkommen im Warteraum auf **{member.guild.name}**!\nBitte wähle unten aus, in welches Büro du möchtest.",
                     color=_pulse_color("info")

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_embed_design import color as _pulse_color, is_modern
 from discord.ext import commands
 
@@ -17,7 +18,7 @@ HONEYPOT_FOOTERS = {HONEYPOT_WARNING_MARKER, HONEYPOT_FOOTER}
 
 def build_honeypot_embed() -> discord.Embed:
     """Warning shown in the channel before anyone can trigger the honeypot."""
-    embed = discord.Embed(
+    embed = PulseEmbed(
         title="🚨 HONEYPOT – HIER AUF KEINEN FALL SCHREIBEN!",
         description=(
             "**Dieser Kanal ist ausschließlich eine Sicherheitsfalle gegen Spam-Bots und gehackte Accounts.**\n\n"

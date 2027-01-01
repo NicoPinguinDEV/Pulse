@@ -1,6 +1,7 @@
 """Tickets evidence routes and helpers."""
 
 import webserver as ws
+from pulse_discord_icons import PulseEmbed
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -281,7 +282,7 @@ async def pulse_tickets_dashboard_action(
                 return ws.back("/tickets?status=closed", "Ticket konnte nicht wieder geöffnet werden.", False)
             updated = ws.pulse_db.get_ticket(ticket_id=ticket_id) or ticket
             label, _, emoji, _, _ = category_meta(str(updated.get("category") or "support"))
-            embed = ws.discord.Embed(
+            embed = PulseEmbed(
                 title=f"{emoji} {label} – Ticket erneut geöffnet",
                 description=f"Dieses Ticket wurde von {ctx.member.mention} erneut geöffnet. Der bisherige Verlauf bleibt in der Transcript-Datei erhalten.",
                 color=ws._pulse_color("success"),
@@ -377,7 +378,7 @@ async def pulse_tickets_dashboard_action(
         try:
             owner = ctx.guild.get_member(int(ticket.get("user_id") or 0))
             if owner:
-                dm = ws.discord.Embed(title="🎫 Dein Ticket wurde geschlossen", color=ws._pulse_color("info"))
+                dm = PulseEmbed(title="🎫 Dein Ticket wurde geschlossen", color=ws._pulse_color("info"))
                 dm.description = f"Ticket {ticket_id} wurde von {actor_name} geschlossen.\n\nGrund: {reason}"
                 await ws.send_styled(owner, embed=dm)
         except (ws.discord.Forbidden, ws.discord.HTTPException, ValueError):

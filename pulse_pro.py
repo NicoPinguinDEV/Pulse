@@ -19,6 +19,7 @@ from types import SimpleNamespace
 from urllib.parse import quote, urlencode, urlparse
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_discord_style import send_styled
 from pulse_embed_design import color as _pulse_color
 from fastapi import Cookie, Form, HTTPException, Request
@@ -417,7 +418,7 @@ def register(app):
         if not channel:
             print(f"Team-Updates-Kanal nicht erreichbar: {ws.TEAM_UPDATE_CHANNEL_ID}")
             return None
-        embed=discord.Embed(title=title,description=content,color=color,timestamp=discord.utils.utcnow())
+        embed=PulseEmbed(title=title,description=content,color=color,timestamp=discord.utils.utcnow())
         embed.set_footer(text=f"{guild.name} · Pulse TeamOS")
         try:
             return await send_styled(channel, embed=embed)

@@ -1,6 +1,7 @@
 """Team meetings routes and helpers."""
 
 import webserver as ws
+from pulse_discord_icons import PulseEmbed
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -322,7 +323,7 @@ async def notify_new_application(request: ws.Request, application_id: str, appli
     percent = max(0, min(100, int(application.get("test_percent") or 0)))
     result_label = "Richtwert erreicht" if application.get("test_passed") else "Richtwert nicht erreicht"
 
-    embed = ws.discord.Embed(
+    embed = PulseEmbed(
         title="📝 Neue Bewerbung eingegangen",
         description="Eine neue Bewerbung wurde über das externe Pulse-Bewerbungsformular eingereicht.",
         color=ws._pulse_color("info"),

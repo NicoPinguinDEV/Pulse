@@ -18,6 +18,7 @@ import discord
 from discord import ui
 from discord.utils import MISSING
 
+from pulse_discord_icons import PulseEmbed, component_icon, decorate_label
 from pulse_embed_design import branding, is_modern, layout_from_spec, layout_text_blocks, truncate
 
 # --------------------------------------------------------------------------- conversion
@@ -26,8 +27,6 @@ from pulse_embed_design import branding, is_modern, layout_from_spec, layout_tex
 def embed_to_spec(embed: discord.Embed) -> dict:
     """Plain spec (as used by layout_from_spec) from an existing embed – nothing is dropped."""
     title = embed.title or ""
-    if title and embed.url:
-        title = f"[{title}]({embed.url})"
     description = embed.description or ""
     author = getattr(embed.author, "name", None)
     if author:
@@ -36,6 +35,8 @@ def embed_to_spec(embed: discord.Embed) -> dict:
     return {
         "color": color,
         "title": title,
+        "title_url": embed.url if title else None,
+        "icon_kind": getattr(embed, "icon_kind", None),
         "description": description,
         "fields": [(f.name or "\u200b", f.value or "–", bool(f.inline)) for f in embed.fields],
         "thumbnail_url": getattr(embed.thumbnail, "url", None) or "",
@@ -54,6 +55,12 @@ def view_rows(view) -> list[list]:
     rows: dict[int, list] = {}
     auto_row = 100
     for item in list(view.children):
+        for component in (item, *getattr(item, "options", ())):
+            emoji = getattr(component, "emoji", None)
+            if emoji is not None and emoji.id is None:
+                updated = component_icon(emoji.name)
+                if updated != emoji.name:
+                    component.emoji = updated
         is_select = not isinstance(item, ui.Button)
         row = item.row if item.row is not None else None
         if row is None:
@@ -101,7 +108,8 @@ def layout_from_embeds(embeds) -> ui.LayoutView:
 
 def text_layout(text: str) -> ui.LayoutView:
     layout = ui.LayoutView(timeout=None)
-    layout.add_item(ui.Container(ui.TextDisplay(truncate(text, 3900))))
+    text = truncate(text, 3900)
+    layout.add_item(ui.Container(ui.TextDisplay(decorate_label(text, room=3900 - len(text), limit=3900))))
     return layout
 
 
@@ -112,9 +120,23 @@ def is_v2(message) -> bool:
 
 def _bar_free(embed: discord.Embed) -> discord.Embed:
     """Copy a classic embed without Discord's colored left rail."""
-    clean = discord.Embed.from_dict(embed.to_dict())
+    clean = embed.copy() if isinstance(embed, PulseEmbed) else PulseEmbed.from_dict(embed.to_dict())
     clean.color = None
     return clean
+
+
+def classic_batch(embeds) -> list[discord.Embed]:
+    """Spend only the room available across all embeds in one Discord message."""
+    room = max(0, 6000 - sum(map(len, embeds)))
+    result = []
+    for embed in embeds:
+        if isinstance(embed, PulseEmbed):
+            styled = discord.Embed.from_dict(embed.wire_dict(room=room))
+            room -= len(styled) - len(embed)
+        else:
+            styled = embed
+        result.append(styled)
+    return result
 
 
 # --------------------------------------------------------------------------- reading
@@ -231,12 +253,18 @@ async def send_styled_many(destination, *, embeds, allowed_mentions=None, modern
         raise TypeError("Alle Einträge müssen discord.Embed-Objekte sein.")
     use_modern = is_modern() if modern is None else modern
     mentions = allowed_mentions if allowed_mentions is not None else discord.AllowedMentions.none()
+
+    async def send_classic():
+        return await destination.send(embeds=classic_batch([_bar_free(embed) for embed in items]),
+                                      allowed_mentions=mentions)
+
     if not use_modern:
-        return await destination.send(embeds=[_bar_free(embed) for embed in items], allowed_mentions=mentions)
+        return await send_classic()
     raw_text_chars = 0
     for embed in items:
         spec = embed_to_spec(embed)
-        title = f"## {spec['title']}" if spec.get("title") else ""
+        blocks = layout_text_blocks(spec, heading="##")
+        title = spec.get("title") or ""
         body = str(spec.get("description") or "")
         fields = sum(
             len(f"**{name}**\n{value}")
@@ -246,18 +274,20 @@ async def send_styled_many(destination, *, embeds, allowed_mentions=None, modern
         if footer or spec.get("timestamp"):
             # Reserve enough room for the rendered timestamp and Markdown separators.
             footer += " " * (40 if spec.get("timestamp") else 3)
-        raw_text_chars += len(title) + len(body) + fields + len(footer) + 8
+        raw_size = len(title) + len(spec.get("title_url") or "") + len(body) + fields + len(footer) + 12
+        rendered_size = len(blocks["main"]) + sum(map(len, blocks["fields"])) + len(blocks["footer"])
+        raw_text_chars += max(raw_size, rendered_size)
     if raw_text_chars > 4000:
         # Check the untruncated source: layout_text_blocks() intentionally truncates descriptions.
-        return await destination.send(embeds=[_bar_free(embed) for embed in items], allowed_mentions=mentions)
+        return await send_classic()
     try:
         layout = layout_from_embeds(items)
         # Keep a generous guard for Discord's message-wide component budget.
         if sum(1 for _ in layout.walk_children()) > 40:
-            return await destination.send(embeds=[_bar_free(embed) for embed in items], allowed_mentions=mentions)
+            return await send_classic()
     except ValueError:
         # A modern component tree that exceeds a platform limit falls back without dropping cards.
-        return await destination.send(embeds=[_bar_free(embed) for embed in items], allowed_mentions=mentions)
+        return await send_classic()
     return await destination.send(view=layout, allowed_mentions=mentions)
 
 

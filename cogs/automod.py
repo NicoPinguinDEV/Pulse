@@ -22,6 +22,7 @@ from collections import defaultdict, deque
 from datetime import timedelta
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from discord import app_commands
 from discord.ext import commands
 
@@ -361,7 +362,7 @@ class PulseAutoMod(commands.Cog):
         try:
             await send_styled(
                 member,
-                embed=discord.Embed(title=title, description=text),
+                embed=PulseEmbed(title=title, description=text),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
         except discord.Forbidden:
@@ -436,7 +437,7 @@ class PulseAutoMod(commands.Cog):
                 ephemeral=True,
             )
             return
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="🟨 AutoMod-Fehlalarm dokumentiert",
             description=(
                 f"Fall-ID: `{row['event_id']}`\n"
@@ -462,7 +463,7 @@ class PulseAutoMod(commands.Cog):
             f"{row['reviewer_name']} · {row['reason'][:180]}"
             for row in rows
         ]
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="📋 AutoMod-Fehlalarmprüfungen",
             description="\n".join(lines) if lines else "Noch keine Fehlalarme dokumentiert.",
         )

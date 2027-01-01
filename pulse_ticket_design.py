@@ -382,16 +382,19 @@ def load_line(name: str, emoji: str, current: int, maximum: int) -> str:
     return f"- {load_indicator(current, maximum)} {label} {state} `{current}/{maximum}` ({percent} %)"
 
 
-def category_block(entries, *, show_load: bool, list_categories: bool = True) -> str:
+def category_block(entries, *, show_load: bool, list_categories: bool = True,
+                   load_icon: str = "📊", category_icon: str = "📂") -> str:
     """Text block below the panel description. entries: (name, emoji, current, maximum)."""
     entries = list(entries)
     if not entries:
         return ""
     if show_load:
         lines = [load_line(*entry) for entry in entries]
-        return "### 📊 Ticket-Auslastung\n" + LOAD_INTRO + "\n\n" + "\n".join(lines)
+        return f"### {load_icon} Ticket-Auslastung\n" + LOAD_INTRO + "\n\n" + "\n".join(lines)
     if list_categories:
-        return "### 📂 Verfügbare Kategorien\n" + "\n".join(f"- {emoji} **{name}**" for name, emoji, _, _ in entries)
+        return f"### {category_icon} Verfügbare Kategorien\n" + "\n".join(
+            f"- {emoji} **{name}**" for name, emoji, _, _ in entries
+        )
     return ""
 
 

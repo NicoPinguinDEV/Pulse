@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_embed_design import color as _pulse_color
 from discord import app_commands
 from discord.ext import commands
@@ -309,7 +310,7 @@ class AnnouncementArchive(commands.Cog):
         _score, message, material = matches[0]
         title = self._title_for(message, material)
         explanation = build_announcement_explanation(title, material)
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=f"🧾 Einfach erklärt: {title[:230]}",
             description=explanation[:4000],
             color=_pulse_color("info"),

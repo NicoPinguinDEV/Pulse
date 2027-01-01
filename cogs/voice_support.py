@@ -8,6 +8,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import discord
+from pulse_discord_icons import PulseEmbed, plain_label
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
 from pulse_embed_design import color as _pulse_color, is_modern
 from pulse_discord_style import card_info, edit_styled, is_v2, layout_from_embed, respond_edit_styled, same_content, send_styled
@@ -301,7 +302,7 @@ class VoiceSupport(commands.Cog):
             f"**{active_channel_label}:** {active_channel.mention if active_channel else ('Warteraum (bis zur Übernahme)' if waiting_in_shared_room else 'Wird beim Übernehmen zugewiesen')}\n"
             f"{status}{after_hours_note}"
         )
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=f"🎧 Supportfall · {case.get('room_name') or 'Support'}",
             description=description,
             color=color,
@@ -655,7 +656,7 @@ class VoiceSupport(commands.Cog):
             return
         staff = await self._on_duty(guild, cfg)
         names = [f"🟢 {m.mention} · **{m.display_name}**" for m in sorted(staff, key=lambda x: x.display_name.casefold())[:20]]
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="🧠 Support-Bereitschaft",
             description="\n".join(names) if names else "🔴 Aktuell ist niemand im Support-Dienst.",
             color=_pulse_color("success") if staff else _pulse_color("warning"),
@@ -675,7 +676,7 @@ class VoiceSupport(commands.Cog):
             saved_message
             and saved_message.author.id == getattr(self.bot.user, "id", 0)
             and saved_info
-            and saved_info["title"] == "🧠 Support-Bereitschaft"
+            and plain_label(saved_info["title"]) == "Support-Bereitschaft"
             and saved_info["footer"] == DUTY_STATUS_FOOTER
         )
         # Läuft jede Minute: den Verlauf (100 Nachrichten) nur durchsuchen, wenn die gespeicherte ID fehlt oder
@@ -686,7 +687,7 @@ class VoiceSupport(commands.Cog):
                     if candidate.author.id != getattr(self.bot.user, "id", 0):
                         continue
                     info = card_info(candidate)
-                    if info and info["title"] == "🧠 Support-Bereitschaft" and info["footer"] == DUTY_STATUS_FOOTER:
+                    if info and plain_label(info["title"]) == "Support-Bereitschaft" and info["footer"] == DUTY_STATUS_FOOTER:
                         matches.append(candidate)
             except (discord.Forbidden, discord.HTTPException) as exc:
                 print(f"⚠️ Voice-Support: Verlauf zur Duplikatprüfung nicht lesbar: {exc}")
@@ -787,7 +788,7 @@ class VoiceSupport(commands.Cog):
             detail = "Supportanfragen werden weiterhin aufgenommen und bleiben im gemeinsamen Warteraum."
             color = _pulse_color("warning")
 
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="🎧 Voice-Support · Aktueller Status",
             description=f"**Status:** {state}\n{detail}",
             color=color,
@@ -836,7 +837,7 @@ class VoiceSupport(commands.Cog):
             saved_message
             and saved_message.author.id == getattr(self.bot.user, "id", 0)
             and saved_info
-            and saved_info["title"] == "🎧 Voice-Support · Aktueller Status"
+            and plain_label(saved_info["title"]) == "Voice-Support · Aktueller Status"
             and saved_info["footer"] == SUPPORT_STATUS_FOOTER
         )
         matches = []
@@ -848,7 +849,7 @@ class VoiceSupport(commands.Cog):
                     if candidate.author.id != getattr(self.bot.user, "id", 0):
                         continue
                     info = card_info(candidate)
-                    if info and info["title"] == "🎧 Voice-Support · Aktueller Status" and info["footer"] == SUPPORT_STATUS_FOOTER:
+                    if info and plain_label(info["title"]) == "Voice-Support · Aktueller Status" and info["footer"] == SUPPORT_STATUS_FOOTER:
                         matches.append(candidate)
             except (discord.Forbidden, discord.HTTPException) as exc:
                 print(f"⚠️ Voice-Support: Status-Verlauf konnte nicht geprüft werden: {exc}")
@@ -1023,7 +1024,7 @@ class VoiceSupport(commands.Cog):
             try:
                 await send_styled(
                     destination,
-                    embed=discord.Embed(
+                    embed=PulseEmbed(
                         title="⏰ Support außerhalb der Öffnungszeiten",
                         description=f"{member.mention} hat den Warteraum betreten, aber es ist kein Supportfenster geöffnet.",
                         color=_pulse_color("warning"),
@@ -1305,7 +1306,7 @@ class VoiceSupport(commands.Cog):
                     pass
             await send_styled(
                 thread,
-                embed=discord.Embed(
+                embed=PulseEmbed(
                     title="📝 Support-Notizen",
                     description=f"Fall {case['case_id']} · {member.display_name} · Sprachkanal {case['channel_id']}\nHier Gesprächsverlauf, Maßnahmen und Übergabe dokumentieren.",
                     color=_pulse_color("info"),
@@ -1473,7 +1474,7 @@ class VoiceSupport(commands.Cog):
                 result_description = f"Der Supportfall für {user_label} mit <@{supporter_id}> wurde geschlossen."
             else:
                 result_description = f"Der Supportfall für {user_label} wurde automatisch geschlossen."
-            result_embed = discord.Embed(
+            result_embed = PulseEmbed(
                 title="✅ Support Fall beendet",
                 description=result_description,
                 color=_pulse_color("success") if supporter_id and reason == "Supportfall vom Team beendet" else _pulse_color("neutral"),
@@ -1547,7 +1548,7 @@ class VoiceSupport(commands.Cog):
         try:
             await send_styled(
                 member,
-                embed=discord.Embed(title="⭐ Wie war dein Support?", description=f"Bewerte Fall **{case_id}** bitte mit 1 bis 5 Sternen.", color=_pulse_color("info")),
+                embed=PulseEmbed(title="⭐ Wie war dein Support?", description=f"Bewerte Fall **{case_id}** bitte mit 1 bis 5 Sternen.", color=_pulse_color("info")),
                 view=RatingView(case_id, member.id),
             )
         except (discord.Forbidden, discord.HTTPException):

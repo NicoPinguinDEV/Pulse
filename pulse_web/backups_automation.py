@@ -1,6 +1,7 @@
 """Backups automation routes and helpers."""
 
 import webserver as ws
+from pulse_discord_icons import PulseEmbed
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -39,7 +40,7 @@ async def auto_backup_loop():
                         if channel and hasattr(channel, "send"):
                             full_path = ws.os.path.join(ws.BACKUP_DIR, name)
                             size = ws.os.path.getsize(full_path)
-                            embed = ws.discord.Embed(
+                            embed = PulseEmbed(
                                 title="💾 Automatische Pulse-Sicherung",
                                 description=(
                                     "Eine vollständige Pulse-Panel-Sicherung wurde erstellt. "
