@@ -85,6 +85,7 @@
  "GET /logout -> pulse_web.dashboard.logout_confirm",
  "GET /manifest.webmanifest -> pulse_pro.register.<locals>.manifest",
  "GET /me -> pulse_home.register.<locals>.my_pulse",
+ "GET /me/ingame -> pulse_home.register.<locals>.my_ingame_fragment",
  "GET /me/layouts -> pulse_home.register.<locals>.my_home_layouts",
  "GET /me/month -> pulse_phase7.register.<locals>.my_month_page",
  "GET /me/sessions -> pulse_home.register.<locals>.my_sessions",

@@ -54,11 +54,15 @@ Pulse ist als gemeinsames TeamOS konzipiert: Der Discord-Bot übernimmt Interakt
 
 Eine ausführlichere Beschreibung der Module, Abläufe und Sicherheitsgrenzen findest du im [Funktionskatalog](docs/FUNKTIONEN.md).
 
-### Ingame-Dienst auf „Mein Pulse“ und in Discord
+### Unterwegs im Spiel auf „Mein Pulse“
 
-Unter **Mein Pulse → Ingame-Dienst** stehen der eigene IC/OOC-Status und die Mindestbesetzung direkt im Blick. Einsatzlage, Fahrzeuge und Anfragen lassen sich bei Bedarf aufklappen. Die Teamleitung findet dort auch Up- und Downranks.
+Unter **Mein Pulse → Unterwegs im Spiel** wählen Teammitglieder direkt IC oder OOC. Sie können eigene Fahrzeuge erstellen, in vorhandene Fahrzeuge einsteigen und wieder aussteigen. Ein Fahrzeugwechsel entfernt die eigene Person aus der alten Besatzung. Die Listen zeigen die Namen der aktuell eingetragenen Personen. **Abmelden** beendet den eigenen Status und entfernt die Person aus ihrer Besatzung.
 
-Ein Administrator legt unter **Einrichtung** oder über `/dienst ingame-einrichten` die Discord-Rolle mit tatsächlichen Ingame-Rechten und einen privaten Anfragenkanal fest. Pulse braucht dort Schreibrechte und muss diese Rolle erwähnen können. Dashboard und Discord verwenden denselben Dienststatus, dieselben Besatzungen und dieselben Anfragen.
+Die Übersicht verwendet den bestehenden Dashboard-Zugang als Voraussetzung. Die IC/OOC-Auswahl und Fahrzeugbesatzungen werden auf Mein Pulse geführt und benötigen keine zusätzliche Einrichtung.
+
+### Ingame-Dienst in Discord
+
+Ein Administrator legt über `/dienst ingame-einrichten` die Discord-Rolle mit tatsächlichen Ingame-Rechten und einen privaten Anfragenkanal für die Discord-Dienstbefehle fest.
 
 - `/dienst ic` und `/dienst ooc` wechseln den Status während einer laufenden Schicht. Ein neuer IC-Wechsel ist bei drei oder weniger berechtigten OOC-Kräften gesperrt. Pausierte Schichten zählen nicht mit. Pulse zeigt beim IC-Wechsel den Roblox-Nametag als kopierbaren Befehl für registrierte Roblox-Namen.
 - `/dienst anfrage` speichert eine Anfrage und pingt die Ingame-Rolle. Berechtigte OOC-Kräfte übernehmen Anfragen über `/dienst anfrage-annehmen`. `/dienst anfragen` zeigt den Bearbeitungsstatus. Übernommene Anfragen können abgeschlossen oder wieder freigegeben werden. Ingame-Maßnahmen erfolgen im Spiel durch die zuständige Person.
