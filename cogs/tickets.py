@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timezone
 
 import discord
+from pulse_discord_icons import PulseEmbed, component_icon, icon
 from pulse_embed_design import color as _pulse_color, is_modern
 from pulse_discord_style import edit_styled, embed_to_spec, is_v2, message_texts, send_styled, view_rows
 from pulse_embed_design import layout_from_spec
@@ -327,8 +328,11 @@ def build_panel_layout(guild, panel_config: dict, view, image_urls: dict | None 
     spec = embed_to_spec(embed)
     spec["fields"] = []
     spec["timestamp"] = None  # a pinned panel needs no "today at …" footer
-    block = category_block(entries, show_load=bool(panel.get("show_load")),
-                           list_categories=bool(panel_config.get("list_categories", True)))
+    styled_entries = [(name, component_icon(symbol), current, maximum)
+                      for name, symbol, current, maximum in entries]
+    block = category_block(styled_entries, show_load=bool(panel.get("show_load")),
+                           list_categories=bool(panel_config.get("list_categories", True)),
+                           load_icon=icon("chart"), category_icon=icon("archive"))
     return layout_from_spec(spec, heading="##", extra_blocks=[block] if block else [],
                             action_rows=view_rows(view), rows_outside=True)
 
@@ -348,7 +352,7 @@ def build_panel_embed(
             embed_color = discord.Color(int(panel["color"].lstrip("#"), 16))
         except (TypeError, ValueError):
             embed_color = _pulse_color("info")
-        embed = discord.Embed(title=panel_title, description=panel_description, color=embed_color)
+        embed = PulseEmbed(title=panel_title, description=panel_description, color=embed_color)
         entries = panel_entries(panel, guild_id=getattr(guild, "id", None)) if entries is None else entries
         if panel.get("show_load"):
             lines = [load_line(*entry) for entry in entries]
@@ -380,23 +384,23 @@ def build_panel_embed(
         return embed
 
     lines = [
-        "<:ticket:1360768000235409559> **Ticket-Support**",
+        f"{icon('ticket')} **Ticket-Support**",
         "",
         "Brauchst du Hilfe oder möchtest etwas melden? Unser Team hilft dir schnell und zuverlässig weiter.",
         "",
-        "## 📂 Verfügbare Tickets",
+        f"## {icon('archive')} Verfügbare Tickets",
         "",
-        "🎫 **Allgemeiner Support**",
-        "⚙️ **Bug melden**",
-        "📩 **Entbannungsantrag**",
-        "💢 **Highteam Ticket**",
-        "🐬 **Führungsebene Ticket**",
+        f"{icon('ticket')} **Allgemeiner Support**",
+        f"{icon('settings')} **Bug melden**",
+        f"{icon('form')} **Entbannungsantrag**",
+        f"{icon('shield')} **Highteam Ticket**",
+        f"{icon('team')} **Führungsebene Ticket**",
         "",
         "«Wähle unten einfach die passende Kategorie aus und erstelle dein Ticket.»",
         "",
         "💙 Dein ©𝑩𝑶𝑪𝑯𝑼𝑴 𝑹𝑷 | 𝑽𝟏 Team",
         "",
-        "### <:chartsimple:1492541035497128132> Ticket Auslastung",
+        f"### {icon('chart')} Ticket Auslastung",
         "",
         "Hier siehst du die aktuelle Auslastung unserer Tickets. Bei einer höheren Auslastung kann es zu längeren Bearbeitungszeiten kommen. Ein Ticket kannst du jedoch jederzeit eröffnen, unabhängig von der Auslastung.",
         "",
@@ -406,8 +410,8 @@ def build_panel_embed(
         current = counts.get(key, 0)
         maximum = meta[3]
         percent = int((current / maximum) * 100) if maximum else 0
-        lines.append(f"- <:ut_low:1360768000239769621> **{meta[0]}:** Verfügbar `{current}/{maximum}` ({percent}%)")
-    embed = discord.Embed(title="<:ticket:1360768000235409559> Ticket-Support", description="\n".join(lines), color=_pulse_color("info"))
+        lines.append(f"- {icon('success')} **{meta[0]}:** Verfügbar `{current}/{maximum}` ({percent}%)")
+    embed = PulseEmbed(title="Ticket-Support", description="\n".join(lines), color=_pulse_color("info"))
     embed.add_field(name="🔐 Privat & sicher", value="Tickets sind nur für den Ersteller und die zuständigen Bearbeiter sichtbar.", inline=True)
     embed.add_field(name="⚡ Schnelle Bearbeitung", value="Tickets können übernommen, priorisiert und strukturiert abgeschlossen werden.", inline=True)
     embed.set_footer(text="Pulse Ticket-System • Bochum RP")
@@ -471,7 +475,7 @@ async def send_ticket_log(
         print(f"⚠️ Pulse-Tickets: Protokollkanal {destination_id} fehlt oder ist nicht erreichbar.")
         return False
     channel_id = str(ticket.get("channel_id") or "")
-    embed = discord.Embed(
+    embed = PulseEmbed(
         title=title,
         description=description,
         color=color or _pulse_color("info"),
@@ -523,7 +527,8 @@ def save_ticket_card(ticket_id: str, embed: discord.Embed, files: list[str], met
         if meta is None and isinstance(previous, dict):
             meta = previous.get("meta")
         _pulse_db.set_setting(TICKET_CARD_PREFIX + str(ticket_id),
-                              {"embed": embed.to_dict(), "files": files[:4], "meta": meta or {}})
+                              {"embed": embed.raw_dict() if isinstance(embed, PulseEmbed) else embed.to_dict(),
+                               "files": files[:4], "meta": meta or {}})
     except Exception as exc:
         print(f"⚠️ Pulse-Tickets: Ticketkarte {ticket_id} nicht gespeichert ({type(exc).__name__}).")
 
@@ -540,7 +545,7 @@ def load_ticket_card(ticket_id: str, *, with_meta: bool = False):
         path = panel_image_path(name)
         if path:
             files.append(discord.File(path, filename=os.path.basename(path)))
-    embed = discord.Embed.from_dict(card["embed"])
+    embed = PulseEmbed.from_dict(card["embed"])
     meta = card.get("meta") if isinstance(card.get("meta"), dict) else {}
     return (embed, files, meta) if with_meta else (embed, files)
 
@@ -679,7 +684,7 @@ async def refresh_ticket_embed(channel, ticket: dict, control_view=None):
 
 async def _refresh_classic_ticket_embed(channel, ticket: dict, control_view=None):
     label, _, emoji, _, _ = category_meta(ticket.get("category"))
-    embed = discord.Embed(
+    embed = PulseEmbed(
         title=f"{emoji} {label} – Ticket",
         description=f"Ticket-ID: `{ticket['id']}`\nAnliegen: **{ticket['user_name']}**",
         color=_pulse_color("danger") if ticket.get("priority") == "urgent" else (
@@ -772,7 +777,7 @@ async def archive_ticket(channel, ticket: dict, actor_id, actor_name: str, reaso
     try:
         member = channel.guild.get_member(int(ticket["user_id"]))
         if member:
-            dm = discord.Embed(title="🎫 Dein Ticket wurde geschlossen", color=_pulse_color("info"))
+            dm = PulseEmbed(title="🎫 Dein Ticket wurde geschlossen", color=_pulse_color("info"))
             dm.description = f"Ticket `{ticket['id']}` wurde von **{actor_name}** geschlossen.\n\n**Grund:** {reason}"
             await send_styled(member, embed=dm)
     except Exception:
@@ -973,7 +978,7 @@ async def escalate_overdue_ticket(bot, guild, ticket: dict, kind: str, minutes: 
     if destination is None:
         print(f"⚠️ Pulse-Tickets: Eskalation für {ticket_id} ohne Protokollkanal – nur Dashboard-Hinweis.")
     else:
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="🚨 Ticket überfällig – Eskalation",
             description=f"Bei diesem **{label}** blieb die Erinnerung ohne Wirkung: {reason}.",
             color=_pulse_color("danger"),
@@ -1157,7 +1162,7 @@ async def _create_ticket_channel(interaction: discord.Interaction, key: str, pan
         color = discord.Color(int(str(panel.get("color") or "#5865F2").lstrip("#"), 16))
     except (TypeError, ValueError):
         color = _pulse_color("info")
-    embed = discord.Embed(
+    embed = PulseEmbed(
         title=render_placeholders(welcome_title, **variables)[:256],
         description=(
             render_placeholders(welcome_message, **variables)[:3500]
@@ -1308,11 +1313,11 @@ class TicketSelect(Select):
             options.append(discord.SelectOption(
                 label=name[:100],
                 description=(description + suffix)[:100],
-                emoji=emoji[:100] if emoji else "🎫",
+                emoji=component_icon(emoji[:100] if emoji else "🎫"),
                 value=key[:100],
             ))
         if not options:
-            options = [discord.SelectOption(label="Noch nicht eingerichtet", value="__not_configured__", emoji="⚠️")]
+            options = [discord.SelectOption(label="Noch nicht eingerichtet", value="__not_configured__", emoji=icon("warning"))]
         custom_id = "pulse_ticket_category_v3"
         if panel_id:
             safe_id = re.sub(r"[^a-zA-Z0-9_-]", "", str(panel_id))[:60] or "custom"
@@ -1340,7 +1345,7 @@ class TicketCategoryButton(Button):
         name, _, emoji, _, _ = _category_meta_from_definition(definition)
         super().__init__(
             label=name[:80],
-            emoji=emoji or "🎫",
+            emoji=component_icon(emoji or "🎫"),
             style=self.BUTTON_STYLES.get(str(definition.get("button_style") or "primary"), discord.ButtonStyle.primary),
             custom_id=f"pulse_ticket_btn_{_safe_component_id(panel_id)}_{_safe_component_id(key)}"[:100],
         )
@@ -1417,6 +1422,9 @@ def panel_view(
 class TicketControlView(View):
     def __init__(self):
         super().__init__(timeout=None)
+        for button in self.children:
+            if button.emoji is not None:
+                button.emoji = component_icon(button.emoji.name)
 
     @discord.ui.button(label="Übernehmen", style=discord.ButtonStyle.success, emoji="📥", custom_id="pulse_ticket_claim")
     async def claim(self, interaction: discord.Interaction, button: Button):
@@ -1990,7 +1998,7 @@ class Tickets(commands.Cog):
             percent = int(current / meta[3] * 100) if meta[3] else 0
             lines.append(f"{meta[2]} **{meta[0]}** · `{current}/{meta[3]}` · {percent}%")
 
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="📊 Pulse Ticket-Auslastung",
             description="\n".join(lines),
             color=_pulse_color("info"),

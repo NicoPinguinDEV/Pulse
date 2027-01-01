@@ -9,6 +9,7 @@ Rights are checked on every click: only people who may see the dashboard (team m
 from __future__ import annotations
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from discord import app_commands
 from discord.ext import commands
 
@@ -209,7 +210,7 @@ class DutyPanelView(PulseView):
 
 def panel_embed(guild_name: str = "") -> discord.Embed:
     """Brand-consistent shift-control card; interaction IDs remain in DutyPanelView."""
-    embed = discord.Embed(
+    embed = PulseEmbed(
         title="⏱ DIENSTVERWALTUNG",
         description=(
             "**Deine Schicht – direkt in Discord**\n"

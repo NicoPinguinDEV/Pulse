@@ -111,12 +111,14 @@ class CustomBot(commands.Bot):
             pass  # Windows (local development): no SIGTERM from Docker
 
     async def setup_hook(self):
+        from pulse_discord_icons import prepare_icons
         from webserver import app  # after prepare_process() loaded .env (validate_environment() ran before)
 
         self._install_signal_handlers(asyncio.get_running_loop())
 
         # WICHTIG: Bot-Instanz an die Webserver-App übergeben
         app.state.bot = self
+        await prepare_icons(self)
 
         # Cogs aus dem Ordner /cogs laden
         if os.path.exists("./cogs"):

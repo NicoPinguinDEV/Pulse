@@ -2,6 +2,7 @@ import asyncio
 import time
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_discord_style import send_styled, send_styled_many
 from pulse_embed_design import color as _pulse_color
 from discord.ext import commands
@@ -153,7 +154,8 @@ class AdvancedLogs(commands.Cog):
     async def on_message_edit(self, before, after):
         if before.guild is None or before.author.bot or before.content == after.content or self._skip(before.author, getattr(before, "channel", None)):
             return
-        embed = discord.Embed(title="Nachricht bearbeitet", color=_pulse_color("warning"), timestamp=discord.utils.utcnow())
+        embed = PulseEmbed(title="Nachricht bearbeitet", icon_kind="warning", color=_pulse_color("warning"),
+                           timestamp=discord.utils.utcnow())
         embed.add_field(name="Autor", value=before.author.mention, inline=False)
         if getattr(before, "channel", None) is not None:
             embed.add_field(name="Kanal", value=before.channel.mention, inline=False)
@@ -172,7 +174,8 @@ class AdvancedLogs(commands.Cog):
             return
         if message is None and self._skip(None, channel):
             return
-        embed = discord.Embed(title="Nachricht gelöscht", color=_pulse_color("danger"), timestamp=discord.utils.utcnow())
+        embed = PulseEmbed(title="Nachricht gelöscht", icon_kind="danger", color=_pulse_color("danger"),
+                           timestamp=discord.utils.utcnow())
         embed.add_field(name="Kanal", value=f"<#{payload.channel_id}>", inline=False)
         if message is None:
             embed.description = "Inhalt nicht im Cache (ältere Nachricht)."
@@ -188,8 +191,9 @@ class AdvancedLogs(commands.Cog):
     async def on_member_join(self, member):
         if self._skip(member):
             return
-        embed = discord.Embed(title="Beigetreten", description=f"{member.mention} · {member}", color=_pulse_color("success"),
-                              timestamp=discord.utils.utcnow())
+        embed = PulseEmbed(title="Beigetreten", description=f"{member.mention} · {member}",
+                           icon_kind="success", color=_pulse_color("success"),
+                           timestamp=discord.utils.utcnow())
         embed.add_field(name="Kontoalter", value=account_age(member), inline=True)
         await self.log(member.guild, "members", embed)
 
@@ -197,8 +201,9 @@ class AdvancedLogs(commands.Cog):
     async def on_member_remove(self, member):
         if self._skip(member):
             return
-        embed = discord.Embed(title="Verlassen", description=f"{member.mention} · {member}", color=_pulse_color("danger"),
-                              timestamp=discord.utils.utcnow())
+        embed = PulseEmbed(title="Verlassen", description=f"{member.mention} · {member}",
+                           icon_kind="danger", color=_pulse_color("danger"),
+                           timestamp=discord.utils.utcnow())
         joined = getattr(member, "joined_at", None)
         if joined:
             embed.add_field(name="Dabei seit", value=discord.utils.format_dt(joined, "R"), inline=True)
@@ -211,7 +216,7 @@ class AdvancedLogs(commands.Cog):
         if before.roles != after.roles:
             added = [r.mention for r in after.roles if r not in before.roles]
             removed = [r.mention for r in before.roles if r not in after.roles]
-            embed = discord.Embed(title="Rollen geändert", color=_pulse_color("info"), timestamp=discord.utils.utcnow())
+            embed = PulseEmbed(title="Rollen geändert", color=_pulse_color("info"), timestamp=discord.utils.utcnow())
             embed.add_field(name="Mitglied", value=after.mention, inline=False)
             if added:
                 embed.add_field(name="Hinzugefügt", value=", ".join(added)[:1024], inline=False)
@@ -219,7 +224,7 @@ class AdvancedLogs(commands.Cog):
                 embed.add_field(name="Entfernt", value=", ".join(removed)[:1024], inline=False)
             await self.log(after.guild, "roles", embed)
         if before.nick != after.nick:
-            embed = discord.Embed(title="Nickname geändert", color=_pulse_color("info"), timestamp=discord.utils.utcnow())
+            embed = PulseEmbed(title="Nickname geändert", color=_pulse_color("info"), timestamp=discord.utils.utcnow())
             embed.add_field(name="Mitglied", value=after.mention, inline=False)
             embed.add_field(name="Vorher", value=before.nick or "–", inline=True)
             embed.add_field(name="Nachher", value=after.nick or "–", inline=True)
@@ -243,7 +248,8 @@ class AdvancedLogs(commands.Cog):
         if title is None:
             return
         target = entry.target
-        embed = discord.Embed(title=title[0], color=_pulse_color(title[1]), timestamp=discord.utils.utcnow())
+        embed = PulseEmbed(title=title[0], icon_kind=title[1], color=_pulse_color(title[1]),
+                           timestamp=discord.utils.utcnow())
         embed.add_field(name="Betroffen", value=getattr(target, "mention", str(target)), inline=True)
         embed.add_field(name="Durch", value=getattr(entry.user, "mention", "unbekannt"), inline=True)
         if title[0] == "Timeout":
@@ -253,7 +259,8 @@ class AdvancedLogs(commands.Cog):
 
     # ------------------------------------------------------------------ server roles and channels
     async def _structure(self, guild, category, title, color, text):
-        embed = discord.Embed(title=title, description=text[:2000], color=_pulse_color(color), timestamp=discord.utils.utcnow())
+        embed = PulseEmbed(title=title, description=text[:2000], icon_kind=color, color=_pulse_color(color),
+                           timestamp=discord.utils.utcnow())
         await self.log(guild, category, embed)
 
     @commands.Cog.listener()
@@ -303,13 +310,13 @@ class AdvancedLogs(commands.Cog):
         if not self.voice_throttle.allow(member.id, time.monotonic()):
             return
         if before.channel is None and after.channel is not None:
-            embed = discord.Embed(title="Sprachkanal betreten", description=f"{member.mention} hat **{after.channel.name}** betreten.",
+            embed = PulseEmbed(title="Sprachkanal betreten", description=f"{member.mention} hat **{after.channel.name}** betreten.",
                                   color=_pulse_color("success"), timestamp=discord.utils.utcnow())
         elif before.channel is not None and after.channel is None:
-            embed = discord.Embed(title="Sprachkanal verlassen", description=f"{member.mention} hat **{before.channel.name}** verlassen.",
+            embed = PulseEmbed(title="Sprachkanal verlassen", description=f"{member.mention} hat **{before.channel.name}** verlassen.",
                                   color=_pulse_color("danger"), timestamp=discord.utils.utcnow())
         else:
-            embed = discord.Embed(title="Sprachkanal gewechselt",
+            embed = PulseEmbed(title="Sprachkanal gewechselt",
                                   description=f"{member.mention}: **{before.channel.name}** → **{after.channel.name}**",
                                   color=_pulse_color("info"), timestamp=discord.utils.utcnow())
         await self.log(member.guild, "voice", embed)

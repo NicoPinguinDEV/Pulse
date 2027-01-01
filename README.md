@@ -8,6 +8,8 @@
 
 Pulse verbindet einen leistungsfähigen Discord-Bot mit einem webbasierten Team-Dashboard. Teamverwaltung, Recruiting, Tickets, Moderation, Automatisierung und Systembetrieb greifen dabei auf gemeinsame Abläufe und Daten zu.
 
+Pulse bringt 20 eigene Discord-Emojis für Karten, Embeds und Bedienelemente mit. Beim Start lädt Pulse fehlende Icons aus `assets/discord_icons/` in die Discord-Anwendung und verwendet vorhandene Icons anhand ihrer `pulse_…`-Namen erneut. Kann Discord ein Icon gerade nicht bereitstellen, bleibt die Karte mit der vorhandenen Beschriftung oder dem Unicode-Symbol lesbar.
+
 <p align="center">
   <a href="https://github.com/NicoPinguinDEV/Pulse/actions/workflows/python-syntax.yml">
     <img alt="Quality and Security Checks" src="https://github.com/NicoPinguinDEV/Pulse/actions/workflows/python-syntax.yml/badge.svg?branch=main">

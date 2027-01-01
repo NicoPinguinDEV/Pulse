@@ -2,6 +2,7 @@ import asyncio
 import json
 import sqlite3
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_embed_design import color as _pulse_color
 from pulse_discord_style import edit_styled, send_styled
 from discord import app_commands
@@ -24,11 +25,12 @@ def _embed_signature(embed: discord.Embed) -> tuple:
     """Compare all user-visible embed fields before sending a Discord PATCH."""
     colour = embed.color.value if embed.color else None
     timestamp = embed.timestamp.isoformat() if embed.timestamp else None
-    fields = tuple((field.name, field.value, bool(field.inline)) for field in embed.fields)
+    data = embed.to_dict()
+    fields = tuple((field["name"], field["value"], bool(field.get("inline"))) for field in data.get("fields", []))
     footer = (embed.footer.text, embed.footer.icon_url)
     author = (embed.author.name, embed.author.url, embed.author.icon_url)
     image = (embed.image.url, embed.thumbnail.url)
-    return (embed.title, embed.description, embed.url, colour, timestamp, footer, author, image, fields)
+    return (data.get("title"), embed.description, embed.url, colour, timestamp, footer, author, image, fields)
 
 
 def _retry_after_seconds(exc: discord.HTTPException) -> float:
@@ -426,7 +428,7 @@ class TeamlisteCog(commands.Cog):
         description_text = "\n".join(lines)
 
         # Rot gefärbtes Embed
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=f"{title} | {guild.name.upper()}",
             description=description_text[:4000],
             color=_pulse_color("danger"),

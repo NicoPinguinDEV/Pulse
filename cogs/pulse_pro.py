@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_discord_style import send_styled
 from pulse_embed_design import color as _pulse_color
 from discord import app_commands
@@ -126,7 +127,7 @@ def _quiet_hours_label(start, end) -> str:
 def _event_card_embed(event: dict, data: dict) -> discord.Embed:
     import pulse_event_cards as cards
     fields = cards.card_fields(event, data)
-    embed = discord.Embed(title=fields["title"], description=fields["description"])
+    embed = PulseEmbed(title=fields["title"], description=fields["description"])
     for name, value, inline in fields["fields"]:
         embed.add_field(name=name, value=value[:1000], inline=inline)
     embed.set_footer(text="Antworten über die Buttons · gilt nur für das Team")
@@ -171,7 +172,7 @@ class EventRsvpButton(discord.ui.DynamicItem[discord.ui.Button], template=r"puls
 def _poll_card_embed(poll: dict) -> discord.Embed:
     import pulse_poll_cards as polls
     fields = polls.card_fields(poll)
-    embed = discord.Embed(title=fields["title"], description=fields["description"])
+    embed = PulseEmbed(title=fields["title"], description=fields["description"])
     embed.set_footer(text=fields["footer"])
     return embed
 
@@ -442,7 +443,7 @@ class PulsePro(commands.Cog):
             synced = getattr(self.bot, "pulse_synced_commands", None)
             rss = pulse_ultimate.process_rss_mb()
             ok = not failed and synced is not None
-            embed = discord.Embed(
+            embed = PulseEmbed(
                 title=("✅" if ok else "⚠️") + " Pulse gestartet",
                 description=f"Version **{getattr(webserver, 'PULSE_VERSION', '?')}** ist online.",
                 color=_pulse_color("success") if ok else _pulse_color("warning"),
@@ -481,7 +482,7 @@ class PulsePro(commands.Cog):
             return
 
         url = panel_url("/ultimate")
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="⚡ Pulse Command Center",
             description=(
                 "Öffne die zentrale Team- und Systemübersicht von Pulse. "
@@ -558,7 +559,7 @@ class PulsePro(commands.Cog):
         action = str(getattr(aktion, "value", aktion) or "")
 
         if action == "anzeigen":
-            embed = discord.Embed(
+            embed = PulseEmbed(
                 title="⭐ Deine Pulse-Befehlsfavoriten",
                 description="Deine persönlichen Schnellzugriffe. Ein Klick auf einen Befehlsnamen öffnet die passende Slash-Befehl-Eingabe.",
                 color=_pulse_color("info"),
@@ -618,7 +619,7 @@ class PulsePro(commands.Cog):
             tickets = len([x for x in db.list_tickets(limit=1000, open_only=True) if x.get("status") != "closed"])
             tasks_open = len([x for x in db.list_tasks(limit=1000) if x.get("status") in ("open", "in_progress")])
             promos = len(db.promotion_requests("pending", 100))
-            embed = discord.Embed(title="⚡ Pulse TeamOS", description="Zentrale Teamverwaltung", color=_pulse_color("info"))
+            embed = PulseEmbed(title="⚡ Pulse TeamOS", description="Zentrale Teamverwaltung", color=_pulse_color("info"))
             embed.add_field(name="🟢 Im Dienst", value=str(active), inline=True)
             embed.add_field(name="🎫 Offene Tickets", value=str(tickets), inline=True)
             embed.add_field(name="📋 Aktive Aufgaben", value=str(tasks_open), inline=True)
@@ -695,7 +696,7 @@ class PulsePro(commands.Cog):
         # BOT-04: generated from the registered commands (incl. groups like /dienst), filtered by rights.
         from pulse_command_help import build_help, entries
         sections = build_help(entries(self.bot.tree), perms, getattr(interaction.user, "guild_permissions", None))
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=pulse_i18n.translate(locale, "help_title"),
             description=pulse_i18n.translate(locale, "help_dashboard", url=panel_url('/me')),
             color=_pulse_color("info"),
@@ -751,7 +752,7 @@ class PulsePro(commands.Cog):
                     break
             lines.append(f"{presence}{shift_state} · **{m.display_name}**{activity}")
         text = "\n".join(lines[:40]) or "Keine Teammitglieder gefunden."
-        embed = discord.Embed(title="◉ Pulse Teamstatus", description=text, color=_pulse_color("info"))
+        embed = PulseEmbed(title="◉ Pulse Teamstatus", description=text, color=_pulse_color("info"))
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @app_commands.command(name="mytasks", description="Zeigt deine offenen Pulse-Aufgaben.")
@@ -770,7 +771,7 @@ class PulsePro(commands.Cog):
         if not rows:
             await interaction.response.send_message("✅ Du hast aktuell keine offenen Aufgaben.", ephemeral=True)
             return
-        embed = discord.Embed(title="📋 Meine Aufgaben", color=_pulse_color("info"))
+        embed = PulseEmbed(title="📋 Meine Aufgaben", color=_pulse_color("info"))
         for task in rows[:8]:
             pr = {"urgent":"🚨","high":"🟠","normal":"🟢","low":"⚪"}.get(task.get("priority"),"•")
             embed.add_field(name=f"{pr} {task['title']}", value=f"{task.get('description') or 'Keine Beschreibung'}\n`{task['id']}`", inline=False)
@@ -799,7 +800,7 @@ class PulsePro(commands.Cog):
             "closed": "Geschlossen",
         }
         priority_labels = {"urgent": "Dringend", "high": "Hoch", "normal": "Normal", "low": "Niedrig"}
-        embed = discord.Embed(title="🎫 Deine Tickets", color=_pulse_color("info"))
+        embed = PulseEmbed(title="🎫 Deine Tickets", color=_pulse_color("info"))
         for ticket in rows[:10]:
             ticket_id = _private_label(ticket.get("id"), "Unbekannte ID", 50)
             category = _private_label(ticket.get("category"), "Ohne Kategorie", 70)
@@ -832,7 +833,7 @@ class PulsePro(commands.Cog):
         if not rows:
             await interaction.response.send_message("📅 Du hast aktuell keine kommenden Event- oder Meeting-Anmeldungen.", ephemeral=True)
             return
-        embed = discord.Embed(title="📅 Deine kommenden Events", color=_pulse_color("info"))
+        embed = PulseEmbed(title="📅 Deine kommenden Events", color=_pulse_color("info"))
         for event in rows[:10]:
             title = _private_label(event.get("title"), "Termin ohne Titel", 180)
             response = "✅ Zugesagt" if event.get("response") == "going" else "❌ Abgesagt"
@@ -904,7 +905,7 @@ class PulsePro(commands.Cog):
             ]
             muted_text = ", ".join(muted_labels) if muted_labels else "Keine Bereiche stummgeschaltet"
             quiet = _quiet_hours_label(prefs.get("quiet_from"), prefs.get("quiet_to"))
-            embed = discord.Embed(title="🔔 Deine Benachrichtigungen", color=_pulse_color("info"))
+            embed = PulseEmbed(title="🔔 Deine Benachrichtigungen", color=_pulse_color("info"))
             embed.add_field(name="Discord-Direktnachrichten", value="Aktiviert" if prefs.get("dm") else "Deaktiviert", inline=True)
             embed.add_field(name="Deine Ruhezeit", value=quiet, inline=True)
             embed.add_field(name="Stummgeschaltete Bereiche", value=muted_text, inline=False)
@@ -928,7 +929,7 @@ class PulsePro(commands.Cog):
         if interaction.guild is None:
             await interaction.response.send_message("Dieser Befehl ist nur auf einem Discord-Server verfügbar.", ephemeral=True)
             return
-        embed = discord.Embed(title="🧭 Dein Selbstservice", color=_pulse_color("info"))
+        embed = PulseEmbed(title="🧭 Dein Selbstservice", color=_pulse_color("info"))
         try:
             tickets = db.list_user_tickets(interaction.guild.id, interaction.user.id, limit=10, open_only=True)
             open_tickets = [t for t in tickets if str(t.get("status") or "") != "closed"]
@@ -1039,7 +1040,7 @@ class PulsePro(commands.Cog):
             card = action_cards.ActionCard(owner_id=user_ref.id, action="announcement.publish", title=f"Ankündigung: {title}", run=run,
                                            perms_provider=lambda: webserver.compute_perms(guild_ref, user_ref.id, webserver.load_config())[0],
                                            domain="announcement", action_name="publish", ttl=120)
-            preview = discord.Embed(title=f"Vorschau · {title}"[:250], description=message[:1500])
+            preview = PulseEmbed(title=f"Vorschau · {title}"[:250], description=message[:1500])
             preview.set_footer(text="Mit „Bestätigen“ wird die Ankündigung an das Team gesendet und gespeichert.")
             await interaction.response.send_message(embed=preview, view=action_cards.ActionCardView(card), ephemeral=True)
             return
@@ -1133,7 +1134,7 @@ class PulsePro(commands.Cog):
 
         def render(key):
             data = pulse_menu.section(key, user_id, perms, PUBLIC_BASE_URL)
-            embed = discord.Embed(title=data["title"], description="\n".join(data["lines"]))
+            embed = PulseEmbed(title=data["title"], description="\n".join(data["lines"]))
             embed.set_footer(text="Das Menü führt nichts aus – die Befehle prüfen deine Rechte selbst.")
             return embed, data["links"]
 
@@ -1262,7 +1263,7 @@ class PulsePro(commands.Cog):
                 message = pulse_i18n.translate(
                     locale, "language_saved", language=pulse_i18n.LANGUAGES[preference]
                 )
-            embed = discord.Embed(
+            embed = PulseEmbed(
                 title=pulse_i18n.translate(locale, "language_title"),
                 description=message,
                 color=_pulse_color("info"),
@@ -1344,7 +1345,7 @@ class PulsePro(commands.Cog):
             role_name = getattr(highest_team_role, "name", None) or pulse_i18n.translate(locale, "role_none")
             display_name = getattr(member, "display_name", None) or getattr(interaction.user, "display_name", "Teammitglied")
 
-            embed = discord.Embed(
+            embed = PulseEmbed(
                 title=pulse_i18n.translate(locale, "profile_title", display_name=display_name),
                 description=pulse_i18n.translate(locale, "profile_description"),
                 color=_pulse_color("info"),
@@ -1392,7 +1393,7 @@ class PulsePro(commands.Cog):
         sec=webserver.calculate_weekly_seconds(str(member.id),shifts.get("history",[]),shifts.get("active_shifts",{}))
         tickets=len([t for t in db.list_tickets(limit=2000) if str(t.get("claimed_by_id"))==str(member.id)])
         tasks=len([t for t in db.list_tasks(assignee_id=member.id,limit=200,include_archived=True)])
-        embed=discord.Embed(title=f"👤 {member.display_name}",description=f"[Teamakte öffnen]({panel_url(f'/member/{member.id}')})",color=_pulse_color("info"))
+        embed=PulseEmbed(title=f"👤 {member.display_name}",description=f"[Teamakte öffnen]({panel_url(f'/member/{member.id}')})",color=_pulse_color("info"))
         embed.add_field(name="Rolle",value=webserver.member_role(member,cfg.get("team_role_ids",[])),inline=True); embed.add_field(name="Wochenzeit",value=webserver.fmt_duration(sec),inline=True); embed.add_field(name="Schichten",value=str(len(hist)),inline=True)
         embed.add_field(name="Tickets bearbeitet",value=str(tickets),inline=True); embed.add_field(name="Aufgaben",value=str(tasks),inline=True); embed.add_field(name="Status",value="🟢 Im Dienst" if str(member.id) in shifts.get("active_shifts",{}) else "⚪ Offline",inline=True)
         await interaction.response.send_message(embed=embed,ephemeral=True)
@@ -1418,7 +1419,7 @@ class PulsePro(commands.Cog):
                 cx.execute("SELECT 1")
         except Exception:
             db_ok = False
-        embed = discord.Embed(title="♥ Pulse Systemstatus", color=_pulse_color("success") if bot_ready and db_ok else _pulse_color("warning"))
+        embed = PulseEmbed(title="♥ Pulse Systemstatus", color=_pulse_color("success") if bot_ready and db_ok else _pulse_color("warning"))
         embed.add_field(name="Bot", value="🟢 Online" if bot_ready else "🔴 Offline", inline=True)
         embed.add_field(name="Datenbank", value="🟢 OK" if db_ok else "🔴 Fehler", inline=True)
         embed.add_field(name="Cogs", value=str(len(self.bot.extensions)), inline=True)
@@ -1578,7 +1579,7 @@ class PulsePro(commands.Cog):
         color = _pulse_color("danger") if critical else (
             _pulse_color("warning") if warnings else _pulse_color("success")
         )
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="🩺 Pulse – Systemdiagnose",
             description="Prüfung der wichtigsten Laufzeitkomponenten. Die Diagnose nimmt keine Teamänderungen vor.",
             color=color,

@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from urllib.parse import quote
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
 from pulse_discord_style import send_styled
 from pulse_embed_design import color as _pulse_color
@@ -1074,7 +1075,7 @@ class CommunitySuggestionModal(discord.ui.Modal, title="BOCHUM RP · Community-V
             print(f"Community suggestion notification failed: {type(exc).__name__}")
         visibility = "anonym eingereicht" if self.anonymous else "eingereicht"
         noun = "Vorschlag" if self.kind == "suggestion" else "Feedback"
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=f"✅ {noun} gespeichert",
             description=(
                 f"Dein {noun.lower()} **{discord.utils.escape_markdown(row['title'])}** wurde {visibility}.\n"
@@ -1239,7 +1240,7 @@ class PulseSuite(commands.Cog):
 
     async def daily(self,g):
         web=__import__("webserver");ms=members(g,web);sh=web.load_shifts();d=now().date().isoformat();sec=sum(web.credited_shift_seconds(x) for x in sh.get("history",[]) if x.get("date")==d)+sum(web.shift_elapsed(x) for x in sh.get("active_shifts",{}).values() if x.get("date")==d)
-        e=discord.Embed(title="📊 Pulse Daily Report",color=_pulse_color("info"));e.add_field(name="👥 Team",value=str(len(ms)));e.add_field(name="🟢 Aktiv",value=str(sum(str(m.status) in {"online","idle","dnd"} for m in ms)));e.add_field(name="⏱ Dienstzeit",value=secfmt(sec));e.add_field(name="🎫 Tickets",value=str(sum(x.get("status")!="closed" for x in db.list_tickets(limit=3000))));e.add_field(name="📝 Bewerbungen",value=str(sum(str(a.get("status","pending")) in {"pending","in_review","interview"} for a in web.load_json(web.APPS_FILE,{}).values())));e.add_field(name="⚠ Warnungen",value=str(sum(len(warns(m,web)) for m in ms)));await self._report(g,e)
+        e=PulseEmbed(title="📊 Pulse Daily Report",color=_pulse_color("info"));e.add_field(name="👥 Team",value=str(len(ms)));e.add_field(name="🟢 Aktiv",value=str(sum(str(m.status) in {"online","idle","dnd"} for m in ms)));e.add_field(name="⏱ Dienstzeit",value=secfmt(sec));e.add_field(name="🎫 Tickets",value=str(sum(x.get("status")!="closed" for x in db.list_tickets(limit=3000))));e.add_field(name="📝 Bewerbungen",value=str(sum(str(a.get("status","pending")) in {"pending","in_review","interview"} for a in web.load_json(web.APPS_FILE,{}).values())));e.add_field(name="⚠ Warnungen",value=str(sum(len(warns(m,web)) for m in ms)));await self._report(g,e)
 
     async def weekly_report(self,g):
         # Sent on Monday morning: summarise the last *complete* week (the running week
@@ -1261,7 +1262,7 @@ class PulseSuite(commands.Cog):
         goal=float(web.load_config().get("weekly_goal_hours",setting("weekly_goal_hours",3)) or 0)*3600
         reached=sum(1 for m in ms if goal and last.get(str(m.id),0)>=goal)
         def tr(a,b):arrow,label=trend(a,b);return f"{arrow} {label}"
-        e=discord.Embed(title="📈 Team-Wochenbericht",description=f"Woche **{ls.strftime('%d.%m.')} – {le.strftime('%d.%m.%Y')}** im Vergleich zur Vorwoche.",color=_pulse_color("info"))
+        e=PulseEmbed(title="📈 Team-Wochenbericht",description=f"Woche **{ls.strftime('%d.%m.')} – {le.strftime('%d.%m.%Y')}** im Vergleich zur Vorwoche.",color=_pulse_color("info"))
         e.add_field(name="⏱ Teamstunden",value=f"**{secfmt(total)}**\n{tr(total,total_prev)}")
         e.add_field(name="👥 Aktive Teamler",value=f"**{active}/{len(ms)}**\n{tr(active,active_prev)}")
         e.add_field(name="🎫 Tickets geschlossen",value=f"**{closed}**\n{tr(closed,closed_prev)}")
@@ -1298,7 +1299,7 @@ class PulseSuite(commands.Cog):
                 if not r["ok"]:issues.append(f"Warn {r['level']}: {r['detail']}")
         except Exception as e:issues.append("Warnrollentest: "+str(e))
         fp=hashlib.sha256("|".join(sorted(issues)).encode()).hexdigest();old=setting("role_health_fp","")
-        if issues and fp!=old:await self._report(g,discord.Embed(title="🛡️ Pulse Rollen-Sicherheitsprüfung",description="\n".join("🔴 "+x for x in issues),color=_pulse_color("danger")));set_setting("role_health_fp",fp)
+        if issues and fp!=old:await self._report(g,PulseEmbed(title="🛡️ Pulse Rollen-Sicherheitsprüfung",description="\n".join("🔴 "+x for x in issues),color=_pulse_color("danger")));set_setting("role_health_fp",fp)
         elif not issues and old:set_setting("role_health_fp","")
 
     def safe_target(self,i,m):
@@ -1458,7 +1459,7 @@ class PulseSuite(commands.Cog):
     async def warns_cmd(self,i,member:discord.Member):
         web=__import__("webserver")
         if not allowed(i,"warn",web):return await i.response.send_message("❌ Kein Zugriff.",ephemeral=True)
-        ws=warns(member,web);e=discord.Embed(title=f"⚠ Warnungen · {member.display_name}",description="\n".join(f'{x["id"]} · {x.get("date")} · {x.get("reason")}' for x in ws) or "Keine aktiven Warnungen.",color=_pulse_color("warning"));await i.response.send_message(embed=e,ephemeral=True)
+        ws=warns(member,web);e=PulseEmbed(title=f"⚠ Warnungen · {member.display_name}",description="\n".join(f'{x["id"]} · {x.get("date")} · {x.get("reason")}' for x in ws) or "Keine aktiven Warnungen.",color=_pulse_color("warning"));await i.response.send_message(embed=e,ephemeral=True)
 
     @app_commands.command(name="warn-remove",description="Zieht eine Warnung nach Bestätigung zurück.")
     async def warn_remove(self,i,member:discord.Member,warn_id:str,grund:str=""):
@@ -1767,7 +1768,7 @@ class PulseSuite(commands.Cog):
         loads=db.open_ticket_counts([manager.id for manager in ms],guild_id=i.guild.id)
         ms.sort(key=lambda manager:loads.get(str(manager.id),0))
         if ms:db.notify(ms[0].id,"🎫 Ticket zugewiesen",f"{tid} · {kategorie}","warning","/tickets",f"auto:{tid}",21600)
-        e=discord.Embed(title=f"🎫 Fall {tid}",description=beschreibung[:3500],color=_pulse_color("info"));e.add_field(name="Kategorie",value=kategorie[:80]);e.add_field(name="Priorität",value=prioritaet);await i.response.send_message(embed=e,view=TicketView(tid));audit(i.guild.id,i.user.id,i.user.display_name,tid,"","ticket_created",kategorie)
+        e=PulseEmbed(title=f"🎫 Fall {tid}",description=beschreibung[:3500],color=_pulse_color("info"));e.add_field(name="Kategorie",value=kategorie[:80]);e.add_field(name="Priorität",value=prioritaet);await i.response.send_message(embed=e,view=TicketView(tid));audit(i.guild.id,i.user.id,i.user.display_name,tid,"","ticket_created",kategorie)
 
     @pulse_ticket.autocomplete("kategorie")
     async def pulse_ticket_category_autocomplete(self, i, current: str):
@@ -1863,7 +1864,7 @@ class PulseSuite(commands.Cog):
             return
         import pulse_community_feedback
         rows = pulse_community_feedback.list_voting_feedback(interaction.guild.id, limit=10)
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="🗳️ Community-Abstimmungen",
             description="Stimme mit `/vorschlag-abstimmen` für oder gegen einen freigegebenen Vorschlag."
             if rows else "Aktuell gibt es keine offenen Community-Abstimmungen.",
@@ -1922,7 +1923,7 @@ class PulseSuite(commands.Cog):
         except ValueError as exc:
             await interaction.response.send_message(f"❌ {exc}", ephemeral=True)
             return
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="✅ Stimme gespeichert",
             description=(
                 f"Deine Stimme: **{'Dafür' if result['vote'] == 'for' else 'Dagegen'}**\n"
@@ -2069,7 +2070,7 @@ class PulseSuite(commands.Cog):
             return
         import pulse_player_reports
         rows = pulse_player_reports.list_user_reports(i.guild.id, i.user.id, limit=10)
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="📋 Meine Spielermeldungen",
             description="Hier siehst nur du den Bearbeitungsstand deiner letzten Meldungen."
             if rows else "Du hast in diesem Server noch keine Spielermeldungen eingereicht.",

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, time as datetime_time
 import zoneinfo
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
 from pulse_embed_design import color as _pulse_color
 from discord import app_commands
@@ -308,7 +309,7 @@ class ActivityCheckCog(commands.Cog):
             return None
 
         eligible = await self.eligible_members(channel.guild, role)
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="⟡ Activity Check",
             description=(
                 "Bitte bestätige deine Aktivität über den Button.\n"
@@ -769,7 +770,7 @@ class ActivityCheckCog(commands.Cog):
             value = ", ".join(m.display_name for m in items) or "—"
             return value if len(value) <= 1000 else value[:997] + "…"
 
-        embed = discord.Embed(title=f"📊 Activity Check · {today}", color=_pulse_color("info"))
+        embed = PulseEmbed(title=f"📊 Activity Check · {today}", color=_pulse_color("info"))
         embed.add_field(name=f"✅ Bestätigt · {len(confirmed)}", value=names(confirmed), inline=False)
         embed.add_field(name=f"⏳ Noch offen · {len(open_members)}", value=names(open_members), inline=False)
         embed.set_footer(text="Für die vollständige Liste: Pulse Dashboard → Activity Check")

@@ -1,6 +1,7 @@
 """Team activity APIs, ticket configuration/workflows, moderation cases and checklists."""
 
 import webserver as ws
+from pulse_discord_icons import PulseEmbed
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -162,7 +163,7 @@ def _ticket_dashboard_embed(ticket: dict, actor, kind: str, guild) -> ws.discord
     }
     channel_id = str(ticket.get("channel_id") or "")
     is_claimed = bool(ticket.get("claimed_by_id"))
-    embed = ws.discord.Embed(
+    embed = PulseEmbed(
         title=titles.get(kind, "🎫 Pulse-Ticket aktualisiert"),
         description=descriptions.get(kind, "Ein Pulse-Ticket wurde aktualisiert."),
         color=ws._pulse_color("success") if kind in {"created", "reopened"} else (

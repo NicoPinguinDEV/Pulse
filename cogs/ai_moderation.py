@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
 from pulse_embed_design import color as _pulse_color
 import httpx
@@ -461,7 +462,7 @@ class AIModeration(commands.Cog):
             if len(candidate) <= 1024:
                 link_lines.append(note)
 
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="⚠️ KI-Moderation pausiert – manuelle Prüfung",
             description=(
                 f"**{count} Nachrichten** konnten während eines API-Ausfalls nicht automatisch geprüft werden.\n"
@@ -1084,7 +1085,7 @@ class AIModeration(commands.Cog):
             )
             title = "✅ Moderationsfall erledigt" if resolved else "🛡️ KI-Moderationsprüfung"
         timestamp_value = case.get("source_created_at") if manual_outage else case.get("created_at")
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=title,
             description=description,
             color=color,

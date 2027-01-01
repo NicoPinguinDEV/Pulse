@@ -32,6 +32,7 @@ from typing import Optional
 from collections import OrderedDict, deque
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_embed_design import color as _pulse_color
 from pulse_discord_style import send_styled
 from fastapi import Cookie, File, Form, HTTPException, Request, UploadFile
@@ -863,7 +864,7 @@ async def _run_automation(bot, automation: dict):
         desc = "\n".join(f"{i}. {m.display_name} · {score}/100" for i,(score,m) in enumerate(top,1)) or "Keine Teamdaten"
         channel = guild.get_channel(TEAM_UPDATE_CHANNEL_ID)
         if channel:
-            embed = discord.Embed(title="📊 Pulse Team-Report", description=desc, color=_pulse_color("info"))
+            embed = PulseEmbed(title="📊 Pulse Team-Report", description=desc, color=_pulse_color("info"))
             await send_styled(
                 channel,
                 embed=embed,

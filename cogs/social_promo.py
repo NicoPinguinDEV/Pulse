@@ -17,6 +17,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qs, quote, urlparse
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_embed_design import color as _pulse_color
 import httpcore
 import httpx
@@ -855,7 +856,7 @@ class SocialPromo(commands.Cog):
         channel_url = profile_url(platform, source.get("source_key") or source.get("name", ""), source.get("feed_url", ""))
         content = f"<@&{SOCIAL_PING_ROLE_ID}>\n" + announcement_text(name, platform, item["url"], creator_mention)
 
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title=item["title"][:256],
             url=item["url"],
             timestamp=datetime.now(timezone.utc),
@@ -1226,7 +1227,7 @@ class SocialPromo(commands.Cog):
                 + _clean_text(source.get("name", "Unbenannt"), 100) + "** ("
                 + str(source.get("platform_label", source.get("platform", "Social"))) + ")"
             )
-        embed = discord.Embed(title="📡 Social-Promo · Quellen", description="\n".join(lines), color=_pulse_color("info"))
+        embed = PulseEmbed(title="📡 Social-Promo · Quellen", description="\n".join(lines), color=_pulse_color("info"))
         embed.add_field(name="Ankündigungskanal", value="<#" + str(TARGET_CHANNEL_ID) + ">", inline=False)
         embed.set_footer(text="Verwaltung: /social_add · /social_remove · /social_toggle · /social_test")
         await interaction.response.send_message(embed=embed, ephemeral=True)

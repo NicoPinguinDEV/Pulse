@@ -5,6 +5,7 @@ import asyncio
 import sqlite3
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from discord import app_commands
 from discord.ext import commands
 
@@ -49,7 +50,7 @@ COPYRIGHT_DESCRIPTION = (
 
 def build_copyright_embed() -> discord.Embed:
     """Build the complete notice in one comfortably limit-safe red embed."""
-    embed = discord.Embed(
+    embed = PulseEmbed(
         title=COPYRIGHT_TITLE,
         description=COPYRIGHT_DESCRIPTION,
     )

@@ -4,6 +4,8 @@ import pulse_sqlite
 from typing import Optional
 
 import discord
+from pulse_discord_icons import PulseEmbed
+from pulse_discord_style import classic_batch
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
 from pulse_embed_design import color as _pulse_color
 from discord import app_commands
@@ -24,11 +26,12 @@ def _embed_signature(embed: discord.Embed) -> tuple:
     including it made each 15-minute sync PATCH an unchanged message (repeated HTTP 429).
     """
     colour = embed.color.value if embed.color else None
-    fields = tuple((field.name, field.value, bool(field.inline)) for field in embed.fields)
+    data = embed.to_dict()
+    fields = tuple((field["name"], field["value"], bool(field.get("inline"))) for field in data.get("fields", []))
     footer = (embed.footer.text, embed.footer.icon_url)
     author = (embed.author.name, embed.author.url, embed.author.icon_url)
     image = (embed.image.url, embed.thumbnail.url)
-    return (embed.title, embed.description, embed.url, colour, footer, author, image, fields)
+    return (data.get("title"), embed.description, embed.url, colour, footer, author, image, fields)
 
 
 
@@ -625,7 +628,7 @@ class AbmeldungCog(commands.Cog):
         embeds = []
 
         for index, chunk in enumerate(chunks, start=1):
-            embed = discord.Embed(
+            embed = PulseEmbed(
                 title="📌 AKTUELLE ABMELDUNGEN"
                 + (f" · Seite {index}/{len(chunks)}" if len(chunks) > 1 else ""),
                 color=_pulse_color("danger"),
@@ -701,7 +704,7 @@ class AbmeldungCog(commands.Cog):
         finally:
             conn.close()
 
-        embeds = self._build_embeds(rows)
+        embeds = classic_batch(self._build_embeds(rows))
 
         try:
             message = await channel.fetch_message(message_id)
@@ -892,7 +895,7 @@ class AbmeldungCog(commands.Cog):
         if existing_message:
             self.set_config("list_message_id", existing_message.id)
         else:
-            embeds = self._build_embeds([])
+            embeds = classic_batch(self._build_embeds([]))
             message = await interaction.channel.send(
                 embeds=embeds,
                 view=AbmeldungView(self),

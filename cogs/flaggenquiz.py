@@ -2,6 +2,7 @@ import asyncio
 import random
 import pulse_sqlite
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
 from pulse_discord_style import send_styled
 from pulse_embed_design import color as _pulse_color
@@ -413,7 +414,7 @@ class FlaggenQuizCog(commands.Cog):
         f"Schreibe den **vollständigen Namen** einfach in den Chat!"
     )
 
-    embed = discord.Embed(
+    embed = PulseEmbed(
         title=f"🚩 Flaggen-Raten | {guild.name.upper()}",
         description=description_text,
         color=_pulse_color("danger"),

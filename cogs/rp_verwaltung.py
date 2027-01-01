@@ -3,6 +3,7 @@ import pulse_sqlite
 import time
 
 import discord
+from pulse_discord_icons import PulseEmbed
 from pulse_interactions import PulseView  # BOT-01: error IDs, double-click guard, timeout
 from pulse_discord_style import send_styled
 from pulse_embed_design import color as _pulse_color
@@ -271,7 +272,7 @@ class RPVerwaltungCog(commands.Cog):
         target_ch = ankündigungs_kanal or interaction.channel
         set_config("announcement_channel_id", target_ch.id)
 
-        embed = discord.Embed(
+        embed = PulseEmbed(
             title="💻 Roleplay Verwaltung",
             description="Nutze das Menü unten, um das RP offiziell zu starten oder zu beenden.",
             color=_pulse_color("danger")
