@@ -3,7 +3,7 @@
 Automatisch erzeugt von `python tools/route_map.py` aus dem laufenden FastAPI-Objekt (nicht von Hand bearbeiten).
 Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, `admin_ctx`, `perm=`) – Hinweis, kein Beweis.
 
-- **Effektive Routen (Methode × Pfad):** 511
+- **Effektive Routen (Methode × Pfad):** 512
 - **Doppelt registriert:** 1 → `GET /ultimate`
 - **Im Quelltext registriert, zur Laufzeit verdrängt:** 60
 - **Ohne erkennbare Prüfung:** 67 (Login/OAuth/Health/Bewerbungsportal/öffentliche Seiten – einzeln prüfen)
@@ -74,7 +74,7 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | GET | `/ticket/{ticket_id}` | `ticket_detail_v5` | pulse_pro_routes/system.py:157 | `pulse_pro.register.<locals>.ticket_detail_v5` |
 | GET | `/ticket/{ticket_id}/summary` | `ticket_summary_v5` | pulse_pro_routes/system.py:158 | `pulse_pro.register.<locals>.ticket_summary_v5` |
 | GET | `/tickets` | `tickets_v5` | pulse_pro_routes/system.py:141 | `pulse_pro.register.<locals>.tickets_v5` |
-| GET | `/tickets` | `pulse_tickets_dashboard` | pulse_web/tickets.py:253 | `pulse_pro.register.<locals>.tickets_v5` |
+| GET | `/tickets` | `pulse_tickets_dashboard` | pulse_web/tickets.py:254 | `pulse_pro.register.<locals>.tickets_v5` |
 | POST | `/tickets/update` | `ticket_update_v5` | pulse_pro_routes/system.py:144 | `pulse_pro.register.<locals>.ticket_update_v5` |
 | GET | `/voice-support` | `voice_support_v5` | pulse_pro_routes/system.py:142 | `pulse_pro.register.<locals>.voice_support_v5` |
 | POST | `/voice-support/save` | `voice_support_save` | pulse_pro_routes/system.py:143 | `pulse_pro.register.<locals>.voice_support_save` |
@@ -135,9 +135,9 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | GET | `/admin/features` | `pulse_phase7.register.<locals>.features_page` | pulse_phase7.py:124 | Admin |
 | POST | `/admin/features/maintenance` | `pulse_phase7.register.<locals>.features_maintenance` | pulse_phase7.py:166 | Admin |
 | POST | `/admin/features/toggle` | `pulse_phase7.register.<locals>.features_toggle` | pulse_phase7.py:153 | Admin |
-| GET | `/admin/live-console` | `pulse_web.ui.admin_live_console` | pulse_web/ui.py:557 | Admin |
-| POST | `/admin/live-console/command` | `pulse_web.ui.admin_live_console_command` | pulse_web/ui.py:635 | Admin |
-| GET | `/admin/live-console/logs` | `pulse_web.ui.admin_live_console_logs` | pulse_web/ui.py:629 | Admin |
+| GET | `/admin/live-console` | `pulse_web.ui.admin_live_console` | pulse_web/ui.py:711 | Admin |
+| POST | `/admin/live-console/command` | `pulse_web.ui.admin_live_console_command` | pulse_web/ui.py:789 | Admin |
+| GET | `/admin/live-console/logs` | `pulse_web.ui.admin_live_console_logs` | pulse_web/ui.py:783 | Admin |
 | GET | `/admin/panels` | `pulse_admin.register.<locals>.admin_panels` | pulse_admin.py:688 | Admin |
 | POST | `/admin/panels/republish` | `pulse_admin.register.<locals>.admin_panels_republish` | pulse_admin.py:714 | Admin |
 | GET | `/admin/privacy` | `pulse_admin.register.<locals>.admin_privacy` | pulse_admin.py:481 | Admin |
@@ -212,17 +212,17 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| GET | `/api/events/poll` | `pulse_live.register.<locals>.events_poll` | pulse_live.py:114 | can_view_dashboard |
-| GET | `/api/events/stream` | `pulse_live.register.<locals>.events_stream` | pulse_live.py:123 | can_view_dashboard |
-| GET | `/api/live/feed` | `pulse_live.register.<locals>.live_feed` | pulse_live.py:104 | angemeldet |
-| GET | `/api/live/status` | `pulse_live.register.<locals>.live_status` | pulse_live.py:99 | can_view_dashboard |
+| GET | `/api/events/poll` | `pulse_live.register.<locals>.events_poll` | pulse_live.py:119 | can_view_dashboard |
+| GET | `/api/events/stream` | `pulse_live.register.<locals>.events_stream` | pulse_live.py:131 | can_view_dashboard |
+| GET | `/api/live/feed` | `pulse_live.register.<locals>.live_feed` | pulse_live.py:109 | angemeldet |
+| GET | `/api/live/status` | `pulse_live.register.<locals>.live_status` | pulse_live.py:104 | can_view_dashboard |
 | GET | `/api/melonly/player-file` | `pulse_pro.register.<locals>.melonly_player_file_api` | pulse_pro_routes/melonly.py:14 | can_view_dashboard |
 | GET | `/api/pulse/live` | `pulse_pro.register.<locals>.api_live` | pulse_pro_routes/system.py:111 | can_view_dashboard |
-| GET | `/api/roblox-search` | `pulse_web.ui.roblox_search` | pulse_web/ui.py:424 | can_view_dashboard |
-| GET | `/api/roblox-user` | `pulse_web.ui.roblox_user_lookup` | pulse_web/ui.py:360 | can_view_dashboard |
-| GET | `/api/team/activity` | `pulse_web.tickets.team_activity_api` | pulse_web/tickets.py:12 | can_view_dashboard |
+| GET | `/api/roblox-search` | `pulse_web.ui.roblox_search` | pulse_web/ui.py:578 | can_view_dashboard |
+| GET | `/api/roblox-user` | `pulse_web.ui.roblox_user_lookup` | pulse_web/ui.py:514 | can_view_dashboard |
+| GET | `/api/team/activity` | `pulse_web.tickets.team_activity_api` | pulse_web/tickets.py:13 | can_view_dashboard |
 | GET | `/api/team/discord-status` | `pulse_pro.register.<locals>.discord_status_api` | pulse_pro_routes/team.py:67 | angemeldet (+ can_view_team_status) |
-| GET | `/api/team/warn-roles` | `pulse_web.tickets.warn_roles_api` | pulse_web/tickets.py:49 | can_warn |
+| GET | `/api/team/warn-roles` | `pulse_web.tickets.warn_roles_api` | pulse_web/tickets.py:50 | can_warn |
 | POST | `/api/tutorials/{tutorial_id}/complete` | `pulse_tutorial.register.<locals>.complete_tutorial` | pulse_tutorial.py:51 | can_view_dashboard |
 
 ### `/applications` (14)
@@ -258,13 +258,13 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| GET | `/approvals` | `pulse_pro.register.<locals>.approvals_page` | pulse_pro_routes/promotions.py:116 | can_view_dashboard (+ can_manage_applications, can_promote, is_admin) |
+| GET | `/approvals` | `pulse_pro.register.<locals>.approvals_page` | pulse_pro_routes/promotions.py:123 | can_view_dashboard (+ can_manage_applications, can_promote, is_admin) |
 
 ### `/backup` (10)
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| POST | `/backup/create` | `pulse_web.backups.create_backup` | pulse_web/backups_automation.py:182 | Admin |
+| POST | `/backup/create` | `pulse_web.backups.create_backup` | pulse_web/backups_automation.py:183 | Admin |
 | POST | `/backup/delete` | `pulse_web.backups.delete_backup` | pulse_web/backups_downloads.py:148 | Admin |
 | GET | `/backup/download/{filename}` | `pulse_web.backups.download_backup` | pulse_web/backups_downloads.py:8 | Admin |
 | POST | `/backup/full/create` | `pulse_web.backups.full_backup_create` | pulse_web/backups_downloads.py:274 | Admin |
@@ -273,13 +273,13 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | GET | `/backup/full/preview/{filename}` | `pulse_web.backups.full_backup_preview` | pulse_web/backups_downloads.py:296 | Admin |
 | POST | `/backup/full/restore` | `pulse_web.backups.full_backup_restore` | pulse_web/backups_downloads.py:342 | Admin |
 | POST | `/backup/restore` | `pulse_web.backups.restore_backup` | pulse_web/backups_downloads.py:30 | Admin |
-| POST | `/backup/upload` | `pulse_web.backups.upload_backup` | pulse_web/backups_automation.py:194 | Admin |
+| POST | `/backup/upload` | `pulse_web.backups.upload_backup` | pulse_web/backups_automation.py:195 | Admin |
 
 ### `/backups` (1)
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| GET | `/backups` | `pulse_web.backups.backups_page` | pulse_web/backups_automation.py:107 | Admin |
+| GET | `/backups` | `pulse_web.backups.backups_page` | pulse_web/backups_automation.py:108 | Admin |
 
 ### `/besprechungen` (7)
 
@@ -371,7 +371,7 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| GET | `/favicon.ico` | `webserver.favicon` | webserver.py:284 | — (öffentlich/keine erkennbare Prüfung) |
+| GET | `/favicon.ico` | `webserver.favicon` | webserver.py:285 | — (öffentlich/keine erkennbare Prüfung) |
 
 ### `/fraktionen` (1)
 
@@ -414,7 +414,7 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| GET | `/loa` | `pulse_web.team.loa_page` | pulse_web/team_meetings.py:144 | can_view_dashboard |
+| GET | `/loa` | `pulse_web.team.loa_page` | pulse_web/team_meetings.py:145 | can_view_dashboard |
 
 ### `/log` (3)
 
@@ -443,25 +443,26 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 |---|---|---|---|---|
 | GET | `/manifest.webmanifest` | `pulse_pro.register.<locals>.manifest` | pulse_pro_routes/system.py:126 | — (öffentlich/keine erkennbare Prüfung) |
 
-### `/me` (17)
+### `/me` (18)
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| GET | `/me` | `pulse_home.register.<locals>.my_pulse` | pulse_home.py:136 | can_view_dashboard (+ can_add_notes, can_manage_applications, can_manage_tickets, can_moderate_bans) |
-| POST | `/me/favorites/add` | `pulse_home.register.<locals>.my_favorite_add` | pulse_home.py:698 | can_view_dashboard |
-| POST | `/me/favorites/remove` | `pulse_home.register.<locals>.my_favorite_remove` | pulse_home.py:716 | can_view_dashboard |
-| GET | `/me/layouts` | `pulse_home.register.<locals>.my_home_layouts` | pulse_home.py:576 | can_view_dashboard |
-| POST | `/me/layouts/activate` | `pulse_home.register.<locals>.my_home_layout_activate` | pulse_home.py:674 | can_view_dashboard |
-| POST | `/me/layouts/default` | `pulse_home.register.<locals>.my_home_layout_default` | pulse_home.py:692 | can_view_dashboard |
-| POST | `/me/layouts/delete` | `pulse_home.register.<locals>.my_home_layout_delete` | pulse_home.py:683 | can_view_dashboard |
-| POST | `/me/layouts/save` | `pulse_home.register.<locals>.my_home_layout_save` | pulse_home.py:659 | can_view_dashboard |
+| GET | `/me` | `pulse_home.register.<locals>.my_pulse` | pulse_home.py:138 | can_view_dashboard (+ can_add_notes, can_manage_applications, can_manage_tickets, can_moderate_bans) |
+| POST | `/me/favorites/add` | `pulse_home.register.<locals>.my_favorite_add` | pulse_home.py:709 | can_view_dashboard |
+| POST | `/me/favorites/remove` | `pulse_home.register.<locals>.my_favorite_remove` | pulse_home.py:727 | can_view_dashboard |
+| POST | `/me/ingame` | `pulse_home.register.<locals>.my_ingame_action` | pulse_home.py:798 | can_view_dashboard |
+| GET | `/me/layouts` | `pulse_home.register.<locals>.my_home_layouts` | pulse_home.py:587 | can_view_dashboard |
+| POST | `/me/layouts/activate` | `pulse_home.register.<locals>.my_home_layout_activate` | pulse_home.py:685 | can_view_dashboard |
+| POST | `/me/layouts/default` | `pulse_home.register.<locals>.my_home_layout_default` | pulse_home.py:703 | can_view_dashboard |
+| POST | `/me/layouts/delete` | `pulse_home.register.<locals>.my_home_layout_delete` | pulse_home.py:694 | can_view_dashboard |
+| POST | `/me/layouts/save` | `pulse_home.register.<locals>.my_home_layout_save` | pulse_home.py:670 | can_view_dashboard |
 | GET | `/me/month` | `pulse_phase7.register.<locals>.my_month_page` | pulse_phase7.py:581 | can_view_dashboard |
 | POST | `/me/month/optin` | `pulse_phase7.register.<locals>.my_month_optin` | pulse_phase7.py:610 | can_view_dashboard |
-| GET | `/me/sessions` | `pulse_home.register.<locals>.my_sessions` | pulse_home.py:729 | can_view_dashboard |
-| POST | `/me/sessions/revoke` | `pulse_home.register.<locals>.my_session_revoke` | pulse_home.py:758 | can_view_dashboard |
-| POST | `/me/sessions/revoke-all` | `pulse_home.register.<locals>.my_session_revoke_all` | pulse_home.py:777 | can_view_dashboard |
-| POST | `/me/sessions/revoke-others` | `pulse_home.register.<locals>.my_session_revoke_others` | pulse_home.py:767 | can_view_dashboard |
-| POST | `/me/start-page` | `pulse_home.register.<locals>.my_start_page` | pulse_home.py:561 | can_view_dashboard |
+| GET | `/me/sessions` | `pulse_home.register.<locals>.my_sessions` | pulse_home.py:740 | can_view_dashboard |
+| POST | `/me/sessions/revoke` | `pulse_home.register.<locals>.my_session_revoke` | pulse_home.py:769 | can_view_dashboard |
+| POST | `/me/sessions/revoke-all` | `pulse_home.register.<locals>.my_session_revoke_all` | pulse_home.py:788 | can_view_dashboard |
+| POST | `/me/sessions/revoke-others` | `pulse_home.register.<locals>.my_session_revoke_others` | pulse_home.py:778 | can_view_dashboard |
+| POST | `/me/start-page` | `pulse_home.register.<locals>.my_start_page` | pulse_home.py:572 | can_view_dashboard |
 | POST | `/me/views/save` | `pulse_views.register.<locals>.views_save` | pulse_views.py:144 | can_view_dashboard |
 | POST | `/me/views/{view_id}/delete` | `pulse_views.register.<locals>.views_delete` | pulse_views.py:158 | can_view_dashboard |
 
@@ -469,7 +470,7 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
-| GET | `/meetings` | `pulse_web.team.meetings_page` | pulse_web/team_meetings.py:8 | can_view_dashboard |
+| GET | `/meetings` | `pulse_web.team.meetings_page` | pulse_web/team_meetings.py:9 | can_view_dashboard |
 
 ### `/meetings-history` (1)
 
@@ -507,10 +508,10 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 |---|---|---|---|---|
 | GET | `/mod-cases` | `pulse_web.tickets.mod_cases_page` | pulse_web/tickets_categories.py:190 | — (öffentlich/keine erkennbare Prüfung) |
 | GET | `/mod-cases/beweise` | `pulse_web.tickets.mod_case_evidence_page` | pulse_web/tickets_categories.py:349 | angemeldet |
-| POST | `/mod-cases/beweise/add` | `pulse_web.tickets.mod_case_evidence_add` | pulse_web/tickets_evidence.py:16 | angemeldet |
-| POST | `/mod-cases/beweise/remove` | `pulse_web.tickets.mod_case_evidence_remove` | pulse_web/tickets_evidence.py:36 | angemeldet |
-| GET | `/mod-cases/stats` | `pulse_web.tickets.mod_cases_stats_page` | pulse_web/tickets_evidence.py:56 | — (öffentlich/keine erkennbare Prüfung) |
-| GET | `/mod-cases/stats.csv` | `pulse_web.tickets.mod_cases_stats_csv` | pulse_web/tickets_evidence.py:122 | — (öffentlich/keine erkennbare Prüfung) |
+| POST | `/mod-cases/beweise/add` | `pulse_web.tickets.mod_case_evidence_add` | pulse_web/tickets_evidence.py:17 | angemeldet |
+| POST | `/mod-cases/beweise/remove` | `pulse_web.tickets.mod_case_evidence_remove` | pulse_web/tickets_evidence.py:37 | angemeldet |
+| GET | `/mod-cases/stats` | `pulse_web.tickets.mod_cases_stats_page` | pulse_web/tickets_evidence.py:57 | — (öffentlich/keine erkennbare Prüfung) |
+| GET | `/mod-cases/stats.csv` | `pulse_web.tickets.mod_cases_stats_csv` | pulse_web/tickets_evidence.py:123 | — (öffentlich/keine erkennbare Prüfung) |
 | GET | `/mod-cases/verlauf` | `pulse_web.tickets.mod_cases_history_page` | pulse_web/tickets_categories.py:259 | angemeldet |
 
 ### `/mod-cases.csv` (1)
@@ -654,7 +655,7 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | GET | `/static/appearance.js` | `pulse_public_site.register.<locals>.add_static.<locals>.handler` | pulse_public_site.py:850 | — (öffentlich/keine erkennbare Prüfung) |
 | GET | `/static/public.css` | `pulse_public_site.register.<locals>.add_static.<locals>.handler` | pulse_public_site.py:850 | — (öffentlich/keine erkennbare Prüfung) |
 | GET | `/static/public.js` | `pulse_public_site.register.<locals>.add_static.<locals>.handler` | pulse_public_site.py:850 | — (öffentlich/keine erkennbare Prüfung) |
-| GET | `/static/pulse.css` | `pulse_web.ui.static_pulse_css` | pulse_web/ui.py:727 | — (öffentlich/keine erkennbare Prüfung) |
+| GET | `/static/pulse.css` | `pulse_web.ui.static_pulse_css` | pulse_web/ui.py:881 | — (öffentlich/keine erkennbare Prüfung) |
 | GET | `/static/seasonal.css` | `pulse_public_site.register.<locals>.add_static.<locals>.handler` | pulse_public_site.py:850 | — (öffentlich/keine erkennbare Prüfung) |
 | GET | `/static/seasonal.js` | `pulse_public_site.register.<locals>.add_static.<locals>.handler` | pulse_public_site.py:850 | — (öffentlich/keine erkennbare Prüfung) |
 
@@ -702,9 +703,9 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | GET | `/suite/my-schedule` | `cogs.pulse_suite.register_routes.<locals>.my_schedule` | cogs/pulse_suite_routes/schedule.py:22 | can_view_dashboard |
 | GET | `/suite/news` | `cogs.pulse_suite.register_routes.<locals>.news_page` | cogs/pulse_suite_routes/tasks.py:57 | can_view_dashboard |
 | POST | `/suite/news/create` | `cogs.pulse_suite.register_routes.<locals>.news_create` | cogs/pulse_suite_routes/tasks.py:61 | can_view_dashboard |
-| GET | `/suite/promotions` | `cogs.pulse_suite.register_routes.<locals>.promotions_page` | cogs/pulse_suite_routes/promotions.py:13 | can_view_dashboard |
-| POST | `/suite/promotions/create` | `cogs.pulse_suite.register_routes.<locals>.promotions_create` | cogs/pulse_suite_routes/promotions.py:20 | can_view_dashboard (+ is_admin) |
-| POST | `/suite/promotions/{pid}/action` | `cogs.pulse_suite.register_routes.<locals>.promotions_action` | cogs/pulse_suite_routes/promotions.py:35 | can_view_dashboard (+ is_admin) |
+| GET | `/suite/promotions` | `cogs.pulse_suite.register_routes.<locals>.promotions_page` | cogs/pulse_suite_routes/promotions.py:14 | can_view_dashboard |
+| POST | `/suite/promotions/create` | `cogs.pulse_suite.register_routes.<locals>.promotions_create` | cogs/pulse_suite_routes/promotions.py:21 | can_view_dashboard (+ is_admin) |
+| POST | `/suite/promotions/{pid}/action` | `cogs.pulse_suite.register_routes.<locals>.promotions_action` | cogs/pulse_suite_routes/promotions.py:36 | can_view_dashboard (+ is_admin) |
 | GET | `/suite/schedule` | `cogs.pulse_suite.register_routes.<locals>.schedule_page` | cogs/pulse_suite_routes/schedule.py:100 | can_view_dashboard |
 | POST | `/suite/schedule/create` | `cogs.pulse_suite.register_routes.<locals>.schedule_create` | cogs/pulse_suite_routes/schedule.py:149 | can_view_dashboard |
 | POST | `/suite/schedule/minimums/add` | `cogs.pulse_suite.register_routes.<locals>.schedule_minimum_add` | cogs/pulse_suite_routes/schedule.py:183 | can_view_dashboard |
@@ -722,8 +723,8 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | POST | `/suite/tasks/{task_id}/move` | `cogs.pulse_suite.register_routes.<locals>.task_move` | cogs/pulse_suite_routes/tasks.py:48 | can_view_dashboard |
 | GET | `/suite/team` | `cogs.pulse_suite.register_routes.<locals>.team_page` | cogs/pulse_suite_routes/leadership.py:41 | can_view_dashboard |
 | GET | `/suite/time` | `cogs.pulse_suite.register_routes.<locals>.time_page` | cogs/pulse_suite_routes/schedule.py:14 | can_view_dashboard |
-| GET | `/suite/training` | `cogs.pulse_suite.register_routes.<locals>.training_page` | cogs/pulse_suite_routes/promotions.py:78 | can_view_dashboard |
-| POST | `/suite/training/assign` | `cogs.pulse_suite.register_routes.<locals>.training_assign` | cogs/pulse_suite_routes/promotions.py:86 | can_view_dashboard |
+| GET | `/suite/training` | `cogs.pulse_suite.register_routes.<locals>.training_page` | cogs/pulse_suite_routes/promotions.py:85 | can_view_dashboard |
+| POST | `/suite/training/assign` | `cogs.pulse_suite.register_routes.<locals>.training_assign` | cogs/pulse_suite_routes/promotions.py:93 | can_view_dashboard |
 
 ### `/sw.js` (1)
 
@@ -797,11 +798,11 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | Methode | Pfad | Handler | Ort | Prüfung |
 |---|---|---|---|---|
 | GET | `/tickets` | `pulse_pro.register.<locals>.tickets_v5` | pulse_pro_routes/tickets.py:11 | can_view_dashboard (+ can_manage_tickets, can_promote, is_admin) |
-| POST | `/tickets/action` | `pulse_web.tickets.pulse_tickets_dashboard_action` | pulse_web/tickets_evidence.py:212 | can_manage_tickets (+ is_admin) |
+| POST | `/tickets/action` | `pulse_web.tickets.pulse_tickets_dashboard_action` | pulse_web/tickets_evidence.py:213 | can_manage_tickets (+ is_admin) |
 | POST | `/tickets/automation` | `pulse_web.tickets.pulse_ticket_automation_save` | pulse_web/tickets_panels.py:66 | Admin |
 | POST | `/tickets/categories/delete` | `pulse_web.tickets.pulse_ticket_category_delete` | pulse_web/tickets_categories.py:8 | Admin |
 | POST | `/tickets/categories/save` | `pulse_web.tickets.pulse_ticket_category_save` | pulse_web/tickets_panels.py:179 | Admin |
-| GET | `/tickets/panels` | `pulse_web.tickets.pulse_tickets_dashboard` | pulse_web/tickets.py:251 | can_manage_tickets (+ is_admin) |
+| GET | `/tickets/panels` | `pulse_web.tickets.pulse_tickets_dashboard` | pulse_web/tickets.py:252 | can_manage_tickets (+ is_admin) |
 | POST | `/tickets/panels/delete` | `pulse_web.tickets.pulse_ticket_panel_delete` | pulse_web/tickets_panels.py:147 | Admin |
 | POST | `/tickets/panels/duplicate` | `pulse_web.tickets.pulse_ticket_panel_duplicate` | pulse_web/tickets_panels.py:48 | Admin |
 | GET | `/tickets/panels/media/{filename}` | `pulse_web.tickets.pulse_ticket_panel_media` | pulse_web/tickets_panels.py:36 | Admin |
@@ -810,9 +811,9 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | POST | `/tickets/rate` | `pulse_features.register.<locals>.ticket_rate` | pulse_features.py:87 | ctx |
 | POST | `/tickets/settings` | `pulse_web.tickets.pulse_tickets_dashboard_settings` | pulse_web/tickets_configuration.py:8 | Admin |
 | POST | `/tickets/setup-panels` | `pulse_web.tickets.pulse_ticket_panels_setup` | pulse_web/tickets_configuration.py:79 | Admin |
-| GET | `/tickets/tools` | `pulse_web.tickets.pulse_ticket_tools` | pulse_web/tickets_evidence.py:134 | can_manage_tickets (+ is_admin) |
-| POST | `/tickets/tools/replies` | `pulse_web.tickets.pulse_ticket_tools_replies` | pulse_web/tickets_evidence.py:182 | Admin |
-| POST | `/tickets/tools/unblock` | `pulse_web.tickets.pulse_ticket_tools_unblock` | pulse_web/tickets_evidence.py:201 | can_manage_tickets |
+| GET | `/tickets/tools` | `pulse_web.tickets.pulse_ticket_tools` | pulse_web/tickets_evidence.py:135 | can_manage_tickets (+ is_admin) |
+| POST | `/tickets/tools/replies` | `pulse_web.tickets.pulse_ticket_tools_replies` | pulse_web/tickets_evidence.py:183 | Admin |
+| POST | `/tickets/tools/unblock` | `pulse_web.tickets.pulse_ticket_tools_unblock` | pulse_web/tickets_evidence.py:202 | can_manage_tickets |
 | GET | `/tickets/transcript/{ticket_id}` | `pulse_web.tickets.pulse_ticket_transcript` | pulse_web/tickets_categories.py:44 | can_manage_tickets |
 | GET | `/tickets/transcript/{ticket_id}/view` | `pulse_web.tickets.pulse_ticket_transcript_view` | pulse_web/tickets_categories.py:69 | can_manage_tickets |
 | POST | `/tickets/update` | `pulse_pro.register.<locals>.ticket_update_v5` | pulse_pro_routes/tickets.py:21 | can_view_dashboard (+ can_manage_tickets, can_promote, is_admin) |
@@ -887,7 +888,7 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | GET | `/ultimate/cases/{case_id}` | `pulse_ultimate.register.<locals>.ultimate_case_detail` | pulse_ultimate_routes/cases.py:95 | can_view_dashboard |
 | GET | `/ultimate/cases/{case_id}/abschluss` | `pulse_case_report.register.<locals>.closing_form` | pulse_case_report.py:95 | can_view_dashboard |
 | POST | `/ultimate/cases/{case_id}/abschluss` | `pulse_case_report.register.<locals>.closing_save` | pulse_case_report.py:112 | can_view_dashboard |
-| GET | `/ultimate/cases/{case_id}/attachments/{attachment_id}` | `pulse_ultimate.register.<locals>.ultimate_attachment_download` | pulse_ultimate_routes/keys.py:35 | can_view_dashboard |
+| GET | `/ultimate/cases/{case_id}/attachments/{attachment_id}` | `pulse_ultimate.register.<locals>.ultimate_attachment_download` | pulse_ultimate_routes/keys.py:37 | can_view_dashboard |
 | POST | `/ultimate/cases/{case_id}/notiz` | `pulse_case_report.register.<locals>.internal_note` | pulse_case_report.py:126 | can_view_dashboard |
 | POST | `/ultimate/cases/{case_id}/players/add` | `pulse_ultimate.register.<locals>.ultimate_case_player_add` | pulse_ultimate_routes/cases.py:261 | can_view_dashboard |
 | POST | `/ultimate/cases/{case_id}/realm` | `pulse_ultimate.register.<locals>.ultimate_case_realm` | pulse_ultimate_routes/cases.py:77 | can_view_dashboard |
@@ -943,9 +944,9 @@ Spalte *Prüfung* ist eine Quelltext-Heuristik (`auth(...)`, `cctx`, `ctx_for`, 
 | GET | `/ultimate/system` | `pulse_ultimate.register.<locals>.ultimate_system` | pulse_ultimate_routes/system.py:11 | can_view_dashboard |
 | GET | `/ultimate/system-twin` | `pulse_intelligence.register.<locals>.pulse_system_twin` | pulse_intelligence.py:670 | can_view_dashboard |
 | POST | `/ultimate/system/api-key` | `pulse_ultimate.register.<locals>.ultimate_api_key_create` | pulse_ultimate_routes/api_v2.py:11 | can_view_dashboard (+ is_admin) |
-| POST | `/ultimate/system/api-key/{key_id}/revoke` | `pulse_ultimate.register.<locals>.ultimate_api_key_revoke` | pulse_ultimate_routes/keys.py:27 | can_view_dashboard |
-| GET | `/ultimate/system/api-keys` | `pulse_ultimate.register.<locals>.ultimate_api_keys` | pulse_ultimate_routes/keys.py:13 | can_view_dashboard |
-| POST | `/ultimate/system/branding` | `pulse_ultimate.register.<locals>.ultimate_branding` | pulse_ultimate_routes/keys.py:58 | can_view_dashboard |
+| POST | `/ultimate/system/api-key/{key_id}/revoke` | `pulse_ultimate.register.<locals>.ultimate_api_key_revoke` | pulse_ultimate_routes/keys.py:27 | Admin |
+| GET | `/ultimate/system/api-keys` | `pulse_ultimate.register.<locals>.ultimate_api_keys` | pulse_ultimate_routes/keys.py:13 | can_view_dashboard (+ is_admin) |
+| POST | `/ultimate/system/branding` | `pulse_ultimate.register.<locals>.ultimate_branding` | pulse_ultimate_routes/keys.py:60 | can_view_dashboard |
 | GET | `/ultimate/tasks` | `pulse_next.register.<locals>.taskboard` | pulse_next.py:1403 | can_view_dashboard |
 | GET | `/ultimate/team` | `pulse_ultimate.register.<locals>.ultimate_team` | pulse_ultimate_routes/overview.py:99 | can_view_dashboard |
 | GET | `/ultimate/team-trends` | `pulse_next.register.<locals>.team_trends` | pulse_next.py:1432 | can_view_analytics |

@@ -16,6 +16,7 @@ ein Fehler statt eines Skips.
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -1754,6 +1755,33 @@ class LiveAndKeyboardE2ETests(_PreviewE2EBase):
         self.assertTrue(page.get_by_role("button", name="⏸ Pause").count() or page.get_by_role("button", name="▶ Schicht starten").count())
         self.assertFalse(page.locator("#liveStatus").count())
         self.assertEqual(errors, [], f"JavaScript-Fehler: {errors}")
+
+    def test_ingame_controls_are_collapsed_and_fit_desktop_and_mobile(self):
+        from pulse_ids import GUILD_ID
+
+        database, = Path(self.tmp.name).glob("pulse-preview-*/pulse.db")
+        key = f"ingame_operations:{os.environ.get('DISCORD_GUILD_ID') or GUILD_ID}"
+        payload = {"config": {"role_id": 101, "channel_id": 11},
+                   "requests": {"112233aabbcc": {"author": 1, "summary": "Support für Streife Nord", "status": "open"}}}
+        with sqlite3.connect(database) as db:
+            db.execute("INSERT INTO settings (key, value_json) VALUES (?, ?)", (key, json.dumps(payload)))
+        try:
+            for width in (1440, 375):
+                with self.subTest(width=width):
+                    page, errors = self._page(viewport={"width": width, "height": 812}, is_mobile=width == 375)
+                    self.assertEqual(page.goto(self._url("/me")).status, 200)
+                    panel = page.locator("#me-ingame")
+                    disclosure = panel.locator("summary").filter(has_text="Anfragen")
+                    expect(panel.get_by_role("heading", name="Ingame-Dienst")).to_be_visible()
+                    expect(panel.get_by_text("Support für Streife Nord", exact=True)).not_to_be_visible()
+                    disclosure.click()
+                    expect(panel.get_by_text("Support für Streife Nord", exact=True)).to_be_visible()
+                    expect(panel.get_by_role("button", name="Anfrage senden")).to_be_visible()
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 1)
+                    self.assertEqual(errors, [])
+        finally:
+            with sqlite3.connect(database) as db:
+                db.execute("DELETE FROM settings WHERE key=?", (key,))
 
     def test_ticket_page_opens_the_event_stream_and_keeps_its_banner_hidden(self):  # #70
         page, errors = self._page()

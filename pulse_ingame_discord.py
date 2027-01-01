@@ -44,43 +44,46 @@ def _channel_problem(guild, channel, role):
     return ""
 
 
-async def configure(interaction, role, channel):
+def configure_for(guild, member, role, channel):
     import webserver as ws
 
-    guild = interaction.guild
-    if guild is None or guild.id != ws.GUILD_ID or not interaction.user.guild_permissions.administrator:
-        return await reply(interaction, "Nur Administratoren des Pulse-Teamservers können Ingame einrichten.")
-    if role.is_default() or role.managed:
-        return await reply(interaction, "Wähle die Discord-Rolle, die tatsächliche Ingame-Rechte kennzeichnet.")
+    if guild is None or guild.id != ws.GUILD_ID or not member or not member.guild_permissions.administrator:
+        raise ops.OperationError("Nur Administratoren des Pulse-Teamservers können Ingame einrichten.")
+    if role is None or role.is_default() or role.managed:
+        raise ops.OperationError("Wähle die Discord-Rolle, die tatsächliche Ingame-Rechte kennzeichnet.")
     problem = _channel_problem(guild, channel, role)
     if problem:
-        return await reply(interaction, problem)
+        raise ops.OperationError(problem)
     state = ops.load(guild.id)
     state["config"] = {"role_id": role.id, "channel_id": channel.id}
     ops.save(guild.id, state)
-    await reply(interaction, f"Ingame eingerichtet · {role.mention} · {channel.mention}")
+    return f"Ingame eingerichtet · {role.name} · #{channel.name}"
 
 
-def _duty(interaction) -> Duty:
+async def configure(interaction, role, channel):
+    await reply(interaction, configure_for(interaction.guild, interaction.user, role, channel))
+
+
+def duty_for(guild, member, *, shifts=None, ws_config=None) -> Duty:
     import webserver as ws
     from cogs.dienst import may_use_duty
 
-    guild = interaction.guild
-    if guild is None or guild.id != ws.GUILD_ID or not may_use_duty(guild, interaction.user.id):
+    if guild is None or guild.id != ws.GUILD_ID or not member or not may_use_duty(guild, member.id):
         raise ops.OperationError("Diese Funktion ist für Teammitglieder des Pulse-Teamservers.")
     state = ops.load(guild.id)
     config = state["config"]
-    ws_config = ws.load_config()
+    ws_config = ws.load_config() if ws_config is None else ws_config
     role = guild.get_role(ws.resolve_backup_role_id(config.get("role_id", 0), ws_config))
     channel = guild.get_channel(config.get("channel_id", 0))
     if role is None or channel is None:
         raise ops.OperationError("Ingame ist noch nicht eingerichtet. Ein Admin kann /dienst ingame-einrichten verwenden.")
     team_ids = set(map(int, ws_config.get("team_role_ids", [])))
-    if not interaction.user.guild_permissions.administrator and not any(r.id in team_ids for r in interaction.user.roles):
+    if not member.guild_permissions.administrator and not any(r.id in team_ids for r in member.roles):
         raise ops.OperationError("Du brauchst eine konfigurierte Team-Rangrolle.")
     lock_ids = {pulse_ids.WARN_IC_LOCK_ROLE_ID, ws.resolve_backup_role_id(pulse_ids.WARN_IC_LOCK_ROLE_ID, ws_config)}
     member_ids, entitled, trainees, blocked = set(), set(), set(), set()
-    shifts = ws.load_shift_state().get("active_shifts", {})
+    if shifts is None:
+        shifts = ws.load_shift_state().get("active_shifts", {})
     for user_id in shifts:
         member = guild.get_member(int(user_id)) if str(user_id).isdigit() else None
         if not member or member.bot:
@@ -98,13 +101,16 @@ def _duty(interaction) -> Duty:
     return Duty(state, ops.duty_segments(shifts, member_ids), entitled, trainees, blocked, role, channel)
 
 
-def _nametag(interaction) -> str:
+def _duty(interaction) -> Duty:
+    return duty_for(interaction.guild, interaction.user)
+
+
+def nametag_for(client, guild, member):
     from cogs.roblox_team_roster import notruf_hamburg_commands
 
-    roster = interaction.client.get_cog("RobloxTeamRosterCog")
-    member = interaction.user
+    roster = client.get_cog("RobloxTeamRosterCog") if client else None
     if roster:
-        entry = roster.get_entry(interaction.guild.id, member.id)
+        entry = roster.get_entry(guild.id, member.id)
         rank = roster.team_role_for(member)
         if entry and rank:
             try:
@@ -112,16 +118,24 @@ def _nametag(interaction) -> str:
                     entry.get("roblox_username"), member.display_name, rank.name, in_character=True,
                 )
             except ValueError:
-                return "Korrigiere zuerst deinen Roblox-Namen in der Teamliste."
-            return f"**IC-Nametag für Roblox**\n```\n{command}\n```"
-    return "Hinterlege deinen Roblox-Namen in der Teamliste, damit Pulse dir den IC-Nametag anzeigen kann."
+                return None
+            return command
+    return None
 
 
 async def status(interaction, in_character):
     duty = _duty(interaction)
-    ops.change_status(duty.state, interaction.user.id, in_character, duty.segments, duty.entitled, duty.blocked)
-    ops.save(interaction.guild.id, duty.state)
-    await reply(interaction, f"Du bist jetzt **IC**.\n{_nametag(interaction)}" if in_character else "Du bist jetzt **OOC**.")
+    change_status_for(interaction.guild, interaction.user, duty, in_character)
+    if not in_character:
+        return await reply(interaction, "Du bist jetzt **OOC**.")
+    command = nametag_for(interaction.client, interaction.guild, interaction.user)
+    detail = f"**IC-Nametag für Roblox**\n```\n{command}\n```" if command else "Hinterlege einen gültigen Roblox-Namen in der Teamliste, um deinen Nametag zu sehen."
+    await reply(interaction, f"Du bist jetzt **IC**.\n{detail}")
+
+
+def change_status_for(guild, member, duty, in_character):
+    ops.change_status(duty.state, member.id, in_character, duty.segments, duty.entitled, duty.blocked)
+    ops.save(guild.id, duty.state)
 
 
 async def overview(interaction, page):
@@ -154,57 +168,67 @@ async def overview(interaction, page):
     await interaction.response.send_message(embed=embed, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 
-def _may_dispatch(interaction, duty):
-    if interaction.user.id not in duty.entitled and not interaction.user.guild_permissions.administrator:
+def can_dispatch(member, duty):
+    return member.id in duty.entitled or member.guild_permissions.administrator
+
+
+def vehicle_for(guild, member, duty, name, lead_id=None, trainee_id=None):
+    if not can_dispatch(member, duty):
         raise ops.OperationError("Fahrzeuge können Teammitglieder mit Ingame-Rechten im Dienst oder Admins zuweisen.")
-
-
-async def vehicle(interaction, name, lead=None, trainee=None):
-    duty = _duty(interaction)
-    _may_dispatch(interaction, duty)
-    if lead is not None and trainee is not None:
-        ops.assign_vehicle(duty.state, name, lead.id, trainee.id, duty.segments, duty.entitled, duty.trainees)
+    if lead_id is not None and trainee_id is not None:
+        ops.assign_vehicle(duty.state, name, lead_id, trainee_id, duty.segments, duty.entitled, duty.trainees)
         result = "Die Fahrzeugbesatzung wurde eingetragen."
     else:
         key = " ".join(name.split()).casefold()
         if duty.state["crews"].pop(key, None) is None:
             raise ops.OperationError("Diese Fahrzeugkennung ist nicht zugeteilt.")
         result = "Das Fahrzeug ist wieder frei."
-    ops.save(interaction.guild.id, duty.state)
+    ops.save(guild.id, duty.state)
+    return result
+
+
+async def vehicle(interaction, name, lead=None, trainee=None):
+    duty = _duty(interaction)
+    result = vehicle_for(interaction.guild, interaction.user, duty, name,
+                         lead.id if lead else None, trainee.id if trainee else None)
     await reply(interaction, result)
 
 
 async def request_support(interaction, summary):
-    duty = _duty(interaction)
-    problem = _channel_problem(interaction.guild, duty.channel, duty.role)
-    if problem:
-        raise ops.OperationError(problem)
     await interaction.response.defer(ephemeral=True)
     duty = _duty(interaction)
-    problem = _channel_problem(interaction.guild, duty.channel, duty.role)
+    _, result = await submit_request(interaction.guild, interaction.user, duty, summary)
+    await reply(interaction, result)
+
+
+async def submit_request(guild, member, duty, summary):
+    problem = _channel_problem(guild, duty.channel, duty.role)
     if problem:
         raise ops.OperationError(problem)
-    key = ops.create_request(duty.state, interaction.user.id, summary)
-    ops.save(interaction.guild.id, duty.state)
+    key = ops.create_request(duty.state, member.id, summary)
+    ops.save(guild.id, duty.state)
     summary = discord.utils.escape_markdown(summary.strip())
     embed = make_embed("info", title=f"Ingame-Anfrage {key}", description=summary,
-                       fields=[("Angefragt von", interaction.user.mention, False),
+                       fields=[("Angefragt von", member.mention, False),
                                ("Übernehmen", f"`/dienst anfrage-annehmen id:{key}`", False)])
     try:
         await send_styled(duty.channel, content=duty.role.mention, embed=embed,
                           allowed_mentions=discord.AllowedMentions(roles=[duty.role], users=False, everyone=False))
     except discord.HTTPException:
-        return await reply(interaction, f"Anfrage `{key}` gespeichert. Discord konnte den Ping nicht senden. "
-                                        "Die Anfrage ist über /dienst anfragen sichtbar.")
-    await reply(interaction, f"Anfrage `{key}` gespeichert und die zuständige Rolle benachrichtigt.")
+        return False, f"Anfrage {key} gespeichert. Discord konnte den Ping nicht senden."
+    return True, f"Anfrage {key} gespeichert und die zuständige Rolle benachrichtigt."
+
+
+def visible_requests(actor, duty):
+    authorized = duty.role in actor.roles or actor.guild_permissions.administrator
+    return [(key, item) for key, item in reversed(duty.state["requests"].items())
+            if authorized or item["author"] == actor.id]
 
 
 async def requests(interaction, page):
     duty = _duty(interaction)
     actor = interaction.user
-    authorized = duty.role in actor.roles or actor.guild_permissions.administrator
-    rows = [(key, item) for key, item in duty.state["requests"].items() if authorized or item["author"] == actor.id]
-    rows.reverse()
+    rows = visible_requests(actor, duty)
     size = 6
     last = max(1, (len(rows) + size - 1) // size)
     if page > last:
@@ -223,9 +247,7 @@ async def requests(interaction, page):
     await interaction.response.send_message(embed=embed, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 
-async def request_action(interaction, key, note=None):
-    duty = _duty(interaction)
-    actor = interaction.user
+def request_action_for(guild, actor, duty, key, note=None):
     if duty.role not in actor.roles:
         raise ops.OperationError("Du brauchst Ingame-Rechte, um Anfragen zu bearbeiten.")
     if note is None:
@@ -233,13 +255,21 @@ async def request_action(interaction, key, note=None):
         if actor.id not in duty.entitled or actor.id not in duty.segments or actor.id in ic:
             raise ops.OperationError("Eine Anfrage kann nur im laufenden OOC-Dienst übernommen werden.")
     ops.change_request(duty.state, key, actor.id, close=note is not None, note=note or "")
-    ops.save(interaction.guild.id, duty.state)
-    await reply(interaction, "Die Anfrage wurde übernommen." if note is None else "Die Anfrage wurde abgeschlossen.")
+    ops.save(guild.id, duty.state)
+    return "Die Anfrage wurde übernommen." if note is None else "Die Anfrage wurde abgeschlossen."
+
+
+async def request_action(interaction, key, note=None):
+    result = request_action_for(interaction.guild, interaction.user, _duty(interaction), key, note)
+    await reply(interaction, result)
+
+
+def release_request_for(guild, actor, duty, key):
+    ops.release_request(duty.state, key, actor.id, administrator=actor.guild_permissions.administrator)
+    ops.save(guild.id, duty.state)
+    return "Die Anfrage ist wieder offen."
 
 
 async def release_request(interaction, key):
     duty = _duty(interaction)
-    actor = interaction.user
-    ops.release_request(duty.state, key, actor.id, administrator=actor.guild_permissions.administrator)
-    ops.save(interaction.guild.id, duty.state)
-    await reply(interaction, "Die Anfrage ist wieder offen.")
+    await reply(interaction, release_request_for(interaction.guild, interaction.user, duty, key))
