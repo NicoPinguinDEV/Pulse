@@ -174,15 +174,15 @@ async def team_role_manager_save(
             )
             if to_add or to_remove:
                 await member.edit(roles=desired, reason=reason)
-            is_team_member = any(role.id in team_role_ids for role in desired)
-            if was_team_member and not is_team_member:
-                await ws._cleanup_absence_after_team_exit(guild, member)
         else:
             to_add = [role for role in selected if role.id not in current_ids]
             to_remove = []
             if to_add:
                 await member.add_roles(*to_add, reason=reason)
-            is_team_member = bool((current_ids | add_set).intersection(team_role_ids))
+        resulting_role_ids = (current_ids | {r.id for r in to_add}) - {r.id for r in to_remove}
+        is_team_member = bool(resulting_role_ids.intersection(team_role_ids))
+        if was_team_member and not is_team_member:
+            await ws._cleanup_absence_after_team_exit(guild, member)
         add_text = ", ".join(r.mention for r in to_add) or "Keine"
         remove_text = ", ".join(r.mention for r in to_remove) or "Keine"
         audit_ref = ws.log_audit(

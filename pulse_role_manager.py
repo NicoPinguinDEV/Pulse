@@ -1,7 +1,7 @@
 """Clear, grouped role manager for one member (/team/{user_id}/roles).
 
-Same form contract as before (add_role_ids / remove_role_ids / action_reason), so the
-existing save handler with all its rank and hierarchy checks stays in charge.
+The save handler checks rank and hierarchy and computes the resulting roles.
+The rank shortcut explicitly requests a reset even without a removal selection.
 """
 from __future__ import annotations
 
