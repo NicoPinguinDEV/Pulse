@@ -10,11 +10,14 @@ from __future__ import annotations
 
 from collections import deque
 
+import pulse_ids
+
 SETTING_KEY = "log_routing"
+MUTE_LOG_CHANNEL_ID = pulse_ids.MUTE_LOG_CHANNEL_ID
 CATEGORIES = {
     "messages": "Nachrichten (gelöscht/bearbeitet)",
     "members": "Beitritt/Austritt, Nicknames",
-    "moderation": "Bans, Unbans, Kicks, Timeouts",
+    "moderation": "Bans, Unbans, Kicks, Timeouts, Server-Stummschaltungen",
     "roles": "Rollen (Mitglieder und Serverrollen)",
     "channels": "Kanäle (erstellt/gelöscht/geändert)",
     "voice": "Voice (betreten/verlassen/wechseln)",

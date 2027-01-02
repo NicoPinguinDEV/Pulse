@@ -6,6 +6,7 @@ os.environ["PULSE_ALLOWED_GUILD_IDS"] = "*"  # DISC-8: these tests use fake guil
 import json
 import tempfile
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -14,6 +15,7 @@ import discord
 from fastapi.testclient import TestClient
 
 import pulse_db
+from pulse_logcfg import MUTE_LOG_CHANNEL_ID
 import pulse_profanity_strikes as strikes
 import webserver as ws
 from cogs.automod import PulseAutoMod
@@ -78,7 +80,7 @@ class ProfanityCogTests(unittest.TestCase):
         return asyncio.run(coro)
 
     # ---- 9–12: Eskalation ------------------------------------------------------------------------
-    def test_escalation_warns_twice_then_times_out_for_exactly_60_minutes_every_time(self):
+    def test_escalation_warns_twice_then_times_out_for_exactly_60_seconds_every_time(self):
         guild, member, cog = make_guild(), make_member(), make_cog()
 
         async def scenario():
@@ -94,7 +96,7 @@ class ProfanityCogTests(unittest.TestCase):
                         member.timeout.assert_not_awaited()
                     else:
                         self.assertEqual(member.timeout.await_count, number - 2)
-                        self.assertEqual(member.timeout.await_args.args[0].total_seconds(), 3600)
+                        self.assertEqual(member.timeout.await_args.args[0].total_seconds(), 60)
                 self.assertEqual(styled_send.await_count, 5)
             member.send.assert_not_awaited()
             return titles
@@ -102,10 +104,10 @@ class ProfanityCogTests(unittest.TestCase):
         titles = self.run_async(scenario())
         self.assertEqual(titles[0], "⚠️ Pulse AutoMod – Erste Verwarnung")
         self.assertEqual(titles[1], "⚠️ Pulse AutoMod – Zweite Verwarnung")
-        self.assertEqual(set(titles[2:]), {"🔇 Pulse AutoMod – 60 Minuten Timeout"})
+        self.assertEqual(set(titles[2:]), {"🔇 Pulse AutoMod – 60 Sekunden Timeout"})
         rows = list(reversed(strikes.history(1, 123)))
         self.assertEqual([r["strike_number"] for r in rows], [1, 2, 3, 4, 5])
-        self.assertEqual([r["timeout_minutes"] for r in rows], [0, 0, 60, 60, 60])
+        self.assertEqual([r["timeout_minutes"] for r in rows], [0, 0, 1, 1, 1])
         self.assertTrue(all(r["outcome"] == "ok" and r["event_id"] and r["category"] == "de" for r in rows))
         events = pulse_db.events(event_type="AutoMod-Maßnahme")
         self.assertEqual(len(events), 5)
@@ -113,6 +115,42 @@ class ProfanityCogTests(unittest.TestCase):
         self.assertTrue(all(p["rule"] == "profanity" and "content" not in p for p in payloads))
         self.assertNotIn("arschloch", json.dumps(payloads).casefold())  # Nachrichteninhalt wird nie gespeichert
         self.assertNotIn("arschloch", json.dumps(rows).casefold())
+
+    def test_dedicated_log_includes_action_and_skips_duplicate_alert(self):
+        channel = SimpleNamespace(id=MUTE_LOG_CHANNEL_ID)
+        guild, member = make_guild(), make_member()
+        guild.get_channel = lambda cid: channel if cid == channel.id else None
+        cog = make_cog(alert_channel_id=channel.id)
+
+        async def scenario():
+            with patch("cogs.automod.send_styled", new_callable=AsyncMock) as send:
+                for mid, text in enumerate(("douchebag", "Gilipooollas", BAD), 1):
+                    message = make_message(guild, member, mid, text)
+                    await cog.on_message(message)
+                    message.delete.assert_awaited_once()
+            return [call.kwargs["embed"] for call in send.await_args_list if call.args[0] is channel]
+
+        logs = self.run_async(scenario())
+        self.assertEqual(len(logs), 3)
+        fields = {field.name: field.value for field in logs[-1].fields}
+        self.assertEqual(fields["Nachricht"], "Gelöscht")
+        self.assertEqual(fields["Verwarnung per DM"], "Gesendet")
+        self.assertIn("Timeout 60 Sek.", fields["Maßnahme"])
+        self.assertNotIn(BAD, str(logs[-1].to_dict()))
+
+    def test_existing_longer_timeout_is_preserved(self):
+        guild, member, cog = make_guild(), make_member(), make_cog()
+        member.timed_out_until = discord.utils.utcnow() + timedelta(minutes=10)
+
+        async def scenario():
+            for mid in range(1, 4):
+                message = make_message(guild, member, mid)
+                await cog.on_message(message)
+                message.delete.assert_awaited_once()
+
+        self.run_async(scenario())
+        member.timeout.assert_not_awaited()
+        self.assertIn("längerer Timeout", strikes.history(1, 123)[0]["action"])
 
     # ---- 13: andere Regeln zählen nicht ------------------------------------------------------------
     def test_other_rules_do_not_feed_the_profanity_counter(self):
@@ -154,7 +192,7 @@ class ProfanityCogTests(unittest.TestCase):
 
         self.run_async(scenario())
         self.assertEqual(member.timeout.await_count, 1)
-        self.assertEqual(member.timeout.await_args.args[0].total_seconds(), 3600)
+        self.assertEqual(member.timeout.await_args.args[0].total_seconds(), 60)
 
     def test_strike_window_is_respected_and_history_is_kept(self):
         guild, member = make_guild(), make_member()
@@ -191,7 +229,7 @@ class ProfanityCogTests(unittest.TestCase):
         member.timeout.assert_awaited_once()
         rows = list(reversed(strikes.history(1, 123)))
         self.assertEqual([r["strike_number"] for r in rows], [1, 2, 3])
-        self.assertEqual(rows[2]["timeout_minutes"], 60)
+        self.assertEqual(rows[2]["timeout_minutes"], 1)
         self.assertEqual(rows[2]["outcome"], "partial")
         self.assertIn("DM geschlossen", rows[2]["action"])
 
@@ -311,6 +349,23 @@ class ProfanityCogTests(unittest.TestCase):
         self.assertEqual(member.send.await_count, 1)
         member.timeout.assert_not_awaited()
 
+    def test_uncached_edits_are_checked_without_counting_a_cached_event_twice(self):
+        guild, member, cog = make_guild(), make_member(), make_cog()
+        message = make_message(guild, member, 8)
+        message.content = BAD
+        channel = SimpleNamespace(fetch_message=AsyncMock(return_value=message))
+        guild.get_channel_or_thread = lambda _: channel
+        cog.bot.get_guild = lambda _: guild
+        event = SimpleNamespace(cached_message=message, guild_id=guild.id, channel_id=message.channel.id,
+                                message_id=message.id, data={"content": BAD})
+        self.run_async(cog.on_raw_message_edit(event))
+        channel.fetch_message.assert_not_awaited()
+        event.cached_message = None
+        self.run_async(cog.on_raw_message_edit(event))
+        channel.fetch_message.assert_awaited_once_with(message.id)
+        message.delete.assert_awaited_once()
+        self.assertEqual(len(strikes.history(1, 123)), 1)
+
     # ---- 23–24: Test- und Beobachtungsmodus -------------------------------------------------------------
     def test_test_and_observe_modes_never_sanction_or_count(self):
         for mode in ("test", "observe"):
@@ -389,7 +444,7 @@ class ProfanityDashboardTests(unittest.TestCase):
     def test_page_shows_the_profanity_section_and_the_fixed_escalation(self):
         page = self.client.get("/admin/security")
         self.assertEqual(page.status_code, 200)
-        for text in ("Schimpfwortfilter", "60 Minuten", "Verwarnungszeitfenster", "Eigene Wörter", "Standardlisten ansehen",
+        for text in ("Schimpfwortfilter", "60 Sekunden", "Verwarnungszeitfenster", "Eigene Wörter", "Standardlisten ansehen",
                      'name="profanity_cat_de"', "3. Verstoß"):
             self.assertIn(text, page.text)
 

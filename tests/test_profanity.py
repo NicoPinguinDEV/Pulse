@@ -30,6 +30,34 @@ class DetectionTests(unittest.TestCase):
         for text in ("fuck you", "what a bitch", "shit happens", "you asshole", "motherfucker", "bullshit", "son of a bitch", "piece of shit"):
             self.assertFlagged(text)
 
+    def test_expanded_word_lists_flag_inflections_and_phrases(self):
+        examples = {
+            "de": ("Pissnelken", "Hohlbirne", "Halt dein Maul"),
+            "en": ("You're a douchebag", "what a shitstain", "you are a c0ckhead"),
+            "es": ("Gilipooollas", "Vete a la chingada"),
+            "fr": ("Quelle connasse !", "Va te faire enculer"),
+            "it": ("Stronzetta", "Figlio di puttana"),
+            "pt": ("Você é um arrombado", "Filha da puta"),
+            "nl": ("Klootzakken", "Hoerenzoon"),
+            "pl": ("Ty skurwysynu", "Wypierdalaj"),
+            "tr": ("Şerefsizler", "Siktir git"),
+        }
+        for language, messages in examples.items():
+            only_language = {"categories": {key: key == language for key in pp.CATEGORIES}}
+            for message in messages:
+                with self.subTest(language=language, message=message):
+                    self.assertEqual(pp.detect_category(message, only_language), language)
+            self.assertClean(messages[0], {"categories": {key: False for key in pp.CATEGORIES}})
+
+    def test_new_lists_leave_common_word_boundaries_and_match_late_in_long_messages(self):
+        for message in ("Can you put a chair over there?", "send me a pic", "stiamo andando a casa",
+                        "Wir treffen uns vor der Klinik.", "Can you take the dogs out?",
+                        "Już pora iść do domu", "Necesito un cazo de agua", "Cum să nu cazi"):
+            self.assertClean(message)
+        for message in ("porrrra", "cazzzzo", "c a z z i"):
+            self.assertFlagged(message)
+        self.assertFlagged("ja " * 500 + "douchebag")
+
     def test_case_is_ignored(self):
         for text in ("FICK", "ArScHlOcH", "SCHEISSE", "FUCK"):
             self.assertFlagged(text)
@@ -105,10 +133,10 @@ class DetectionTests(unittest.TestCase):
 
 class PolicyTests(unittest.TestCase):
     def test_escalation_steps(self):
-        self.assertEqual(pp.profanity_step(1), {"action": "warn", "level": 1, "minutes": 0})
+        self.assertEqual(pp.profanity_step(1), {"action": "warn", "level": 1, "seconds": 0})
         self.assertEqual(pp.profanity_step(2)["action"], "warn")
         for number in (3, 4, 5, 12):
-            self.assertEqual(pp.profanity_step(number)["minutes"], 60)  # exakt 60, keine Verdoppelung
+            self.assertEqual(pp.profanity_step(number)["seconds"], 60)
             self.assertEqual(pp.profanity_step(number)["action"], "timeout")
 
     def test_dm_texts_follow_the_specification(self):
@@ -117,9 +145,9 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("Dies ist deine erste Verwarnung.", first[1])
         second = pp.dm_text(2, "BOCHUM RP")
         self.assertEqual(second[0], "⚠️ Pulse AutoMod – Zweite Verwarnung")
-        self.assertIn("60 Minuten", second[1])
+        self.assertIn("60 Sekunden", second[1])
         third = pp.dm_text(3, "BOCHUM RP")
-        self.assertEqual(third[0], "🔇 Pulse AutoMod – 60 Minuten Timeout")
+        self.assertEqual(third[0], "🔇 Pulse AutoMod – 60 Sekunden Timeout")
         self.assertEqual(pp.dm_text(9, "BOCHUM RP")[0], third[0])
         self.assertNotIn("@", pp.dm_text(1, "@everyone **x**")[1])  # keine Erwähnungen/Markdown aus dem Servernamen
 

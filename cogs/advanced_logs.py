@@ -116,7 +116,7 @@ class AdvancedLogs(commands.Cog):
                 batch = self.buffer.take(channel.id, max_chars=pulse_logcfg.MESSAGE_CHARS, size=len)  # Discord: 6000/message
                 try:
                     if len(batch) == 1:
-                        await send_styled(channel, embed=batch[0])
+                        await send_styled(channel, embed=batch[0], allowed_mentions=discord.AllowedMentions.none())
                     else:
                         await send_styled_many(
                             channel,
@@ -231,20 +231,71 @@ class AdvancedLogs(commands.Cog):
             await self.log(after.guild, "members", embed)
 
     # ------------------------------------------------------------------ moderation (actor from the audit log)
+    async def _log_mute_change(self, entry: discord.AuditLogEntry):
+        before, after = entry.changes.before, entry.changes.after
+        previous_until = getattr(before, "timed_out_until", None)
+        until = getattr(after, "timed_out_until", None)
+        timestamp = entry.created_at
+        changes = []
+        titles = []
+        color = "success"
+        if previous_until != until:
+            if until:
+                titles.append("Timeout geändert" if previous_until and previous_until > timestamp else "Timeout gesetzt")
+                color = "warning"
+                seconds = max(0, round((until - timestamp).total_seconds()))
+                changes.append(("Restdauer bei Eintrag", f"{seconds} Sekunden"))
+                changes.append(("Ende", discord.utils.format_dt(until, "F")))
+            else:
+                titles.append("Timeout aufgehoben")
+            if previous_until:
+                changes.append(("Bisheriges Ende", discord.utils.format_dt(previous_until, "F")))
+            else:
+                changes.append(("Vorher", "Kein Timeout"))
+        if getattr(before, "mute", None) != getattr(after, "mute", None):
+            muted = after.mute
+            titles.append("Server-Stummschaltung gesetzt" if muted else "Server-Stummschaltung aufgehoben")
+            if muted:
+                color = "warning"
+            voice_channel = getattr(getattr(entry.target, "voice", None), "channel", None)
+            changes.append(("Sprachkanal", f"{voice_channel.mention} · `{voice_channel.id}`" if voice_channel else "Unbekannt"))
+            changes.append(("Server-Stummschaltung", "Aus → An" if muted else "An → Aus"))
+        if not titles:
+            return
+
+        embed = PulseEmbed(title=" · ".join(titles), icon_kind=color, color=_pulse_color(color), timestamp=timestamp)
+        for label, user, user_id in (
+            ("Betroffen", entry.target, getattr(entry.target, "id", None)),
+            ("Durch", entry.user, entry.user_id),
+        ):
+            name = discord.utils.escape_markdown(str(user)) if isinstance(user, (discord.User, discord.Member)) else ""
+            identity = f"<@{user_id}> · `{user_id}`" if user_id else "Unbekannt"
+            embed.add_field(name=label, value=f"{name} · {identity}" if name else identity)
+        for label, value in changes:
+            embed.add_field(name=label, value=value)
+        embed.add_field(name="Grund laut Discord", value=(entry.reason or "Kein Grund angegeben")[:1024], inline=False)
+        embed.add_field(name="Server", value=f"{entry.guild.name} · `{entry.guild.id}`")
+        embed.add_field(name="Discord-Audit-ID", value=f"`{entry.id}`")
+        embed.set_footer(text="Discord-Audit-Log")
+
+        # Resolve the requested channel in the source guild so events never cross server boundaries.
+        dedicated = entry.guild.get_channel(pulse_logcfg.MUTE_LOG_CHANNEL_ID)
+        configured = await self.get_log_channel(entry.guild, "moderation")
+        if dedicated is not None:
+            await self._send(dedicated, embed)
+        if configured is not None and (dedicated is None or configured.id != dedicated.id):
+            await self._send(configured, embed)
+
     @commands.Cog.listener()
     async def on_audit_log_entry_create(self, entry: discord.AuditLogEntry):
-        """Needs the bot permission "Audit-Log anzeigen". Bans, unbans, kicks and timeouts with actor and reason."""
+        """Log bans, kicks, timeouts and server voice mutes with Discord's recorded actor and reason."""
         action = entry.action
+        if action == discord.AuditLogAction.member_update:
+            await self._log_mute_change(entry)
+            return
         titles = {discord.AuditLogAction.ban: ("Gebannt", "danger"), discord.AuditLogAction.unban: ("Entbannt", "success"),
                   discord.AuditLogAction.kick: ("Gekickt", "danger")}
         title = titles.get(action)
-        if action == discord.AuditLogAction.member_update:
-            until = getattr(getattr(entry.changes, "after", None), "timed_out_until", None)
-            was = getattr(getattr(entry.changes, "before", None), "timed_out_until", None)
-            if until:
-                title = ("Timeout", "warning")
-            elif was:
-                title = ("Timeout aufgehoben", "success")
         if title is None:
             return
         target = entry.target
@@ -252,8 +303,6 @@ class AdvancedLogs(commands.Cog):
                            timestamp=discord.utils.utcnow())
         embed.add_field(name="Betroffen", value=getattr(target, "mention", str(target)), inline=True)
         embed.add_field(name="Durch", value=getattr(entry.user, "mention", "unbekannt"), inline=True)
-        if title[0] == "Timeout":
-            embed.add_field(name="Bis", value=discord.utils.format_dt(entry.changes.after.timed_out_until, "f"), inline=True)
         embed.add_field(name="Grund", value=(entry.reason or "kein Grund angegeben")[:1024], inline=False)
         await self.log(entry.guild, "moderation", embed)
 

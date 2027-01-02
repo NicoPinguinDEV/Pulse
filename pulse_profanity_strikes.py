@@ -122,7 +122,7 @@ def summary(guild_id, days: int = 7, *, now: float | None = None) -> dict:
         _table(db)
         row = db.execute(
             "SELECT COUNT(*) AS total, COUNT(DISTINCT user_id) AS users, "
-            "COALESCE(SUM(CASE WHEN timeout_minutes>0 AND outcome='ok' THEN 1 ELSE 0 END),0) AS timeouts "
+            "COALESCE(SUM(CASE WHEN timeout_minutes>0 THEN 1 ELSE 0 END),0) AS timeouts "
             "FROM profanity_strikes WHERE guild_id=? AND created_ts>=?",
             (str(guild_id), since),
         ).fetchone()
