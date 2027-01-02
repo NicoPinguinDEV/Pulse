@@ -18,7 +18,7 @@ PULSE_EMH_SERVER_NAME=Bochum RP
 ```
 
 - `PULSE_EMH_PRIVATE_SERVER_ID`: die mit `server getid` ermittelte UUID.
-- `PULSE_EMH_JOIN_URL`: der teilbare Roblox-Beitrittslink.
+- `PULSE_EMH_JOIN_URL`: optionaler Roblox-Beitrittslink. Bei einem Serverwechsel den Link des neuen Servers setzen oder den Wert leeren, bis der neue Link verfügbar ist.
 - `PULSE_EMH_CHANNEL_ID`: Discord-Textkanal für die Dashboard-Nachricht.
 - `PULSE_EMH_BANNER_URL`: optionale öffentliche HTTPS-Bild-URL für den Banner unter den Serverdaten.
 - Die übrigen Werte sind Anzeige-Fallbacks; Name und Besitzer werden bei erfolgreichem Abruf aus der API übernommen.
@@ -32,7 +32,7 @@ Das Dashboard nutzt Pulse's zentrales Discord-Designsystem (`pulse_embed_design.
 - Im Stil **Modern** zeigt die Components-V2-Karte den Servernamen mit Bot-Avatar und darunter Status, Spielerstand, Inhaber und Servercode. Der zehnstufige Balken zeigt die Auslastung in Grün, Gelb oder Rot mit Prozentwert und freien Plätzen. Die Warteschlange steht neben der Spielerzahl und zählt bei der Auslastung nicht mit.
 - Im Stil **Classic** bleibt es ein gebrandetes Embed mit derselben Informationsstruktur.
 - Die Akzentfarbe in **Modern** und der Footer folgen der Konfiguration unter **Verwaltung → Discord-Auftritt → Embed-Design**.
-- Der Roblox-Beitrittsbutton bleibt in beiden Darstellungsarten erhalten.
+- Mit gültigem Roblox-Beitrittslink erscheint der Beitrittsbutton in beiden Darstellungsarten.
 - Wenn der Administrator den Nachrichten-Stil ändert, ersetzt Pulse die bestehende Dashboard-Nachricht einmalig und speichert die neue Nachrichten-ID. Anschließend wird wieder dieselbe Nachricht aktualisiert.
 
 ## Datenquelle und Grenzen
@@ -43,7 +43,7 @@ Emergency Hamburg dokumentiert, dass nur öffentlich gelistete private Server au
 
 - Pulse sucht ausschließlich nach einer exakten `privateServerId`-Übereinstimmung.
 - Wird der Server nicht zurückgegeben, zeigt Pulse „nicht in der öffentlichen Serverliste gefunden“ und setzt die Spielerzahl nicht auf null.
-- Bei API-Fehlern bleibt der letzte erfolgreiche Stand mit seinem Zeitstempel als veraltet erkennbar.
+- Bei API-Fehlern bleibt der letzte erfolgreiche Stand für die konfigurierte Server-ID mit seinem Zeitstempel als veraltet erkennbar.
 - Die Warteschlange stammt aus `queueLength`. Bei einem fehlenden oder ungültigen Wert steht dort „–“. Eine gemeldete leere Warteschlange erscheint als „0“.
 - Die Anzeige „Online“ bedeutet nur, dass die öffentliche API den Server bei diesem Abruf geliefert hat.
 

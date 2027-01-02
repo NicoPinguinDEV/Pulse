@@ -217,10 +217,12 @@ def build_dashboard_embed(
     )
 
 
-def build_dashboard_layout(embed: discord.Embed, join_button: discord.ui.Button) -> discord.ui.LayoutView:
+def build_dashboard_layout(
+    embed: discord.Embed, join_button: discord.ui.Button | None = None,
+) -> discord.ui.LayoutView:
     return layout_from_spec(
         embed_to_spec(embed),
-        action_items=(join_button,),
+        action_items=(join_button,) if join_button is not None else (),
         accent_colour=color_int("info"),
         separate_sections=True,
     )
@@ -246,13 +248,20 @@ class NotrufHamburgStats(commands.Cog):
 
     def _configured(self) -> bool:
         valid_id = bool(re.fullmatch(r"[0-9a-fA-F-]{20,64}", self.private_server_id))
-        return bool(self.channel_id > 0 and valid_id and _is_join_url(self.join_url))
+        return self.channel_id > 0 and valid_id
+
+    def _last_success(self, state: dict) -> dict | None:
+        previous = state.get("last_success")
+        # A persisted message can be reused after changing the configured server.
+        if isinstance(previous, dict) and previous.get("private_server_id") == self.private_server_id.casefold():
+            return previous
+        return None
 
     async def cog_load(self) -> None:
         if not self._configured():
             print(
                 "ℹ️ Notruf-Hamburg-Dashboard deaktiviert: "
-                "PULSE_EMH_PRIVATE_SERVER_ID und eine gültige PULSE_EMH_JOIN_URL fehlen."
+                "PULSE_EMH_PRIVATE_SERVER_ID oder der Zielkanal fehlt oder ist ungültig."
             )
             return
         self.http = httpx.AsyncClient(
@@ -270,7 +279,9 @@ class NotrufHamburgStats(commands.Cog):
             raise RuntimeError("Der konfigurierte Discord-Zielkanal kann keine Nachrichten verwalten.")
         return channel
 
-    def _join_button(self) -> discord.ui.Button:
+    def _join_button(self) -> discord.ui.Button | None:
+        if not _is_join_url(self.join_url):
+            return None
         return discord.ui.Button(
             label="Jetzt beitreten",
             emoji="🎮",
@@ -278,8 +289,9 @@ class NotrufHamburgStats(commands.Cog):
             url=self.join_url,
         )
 
-    def _join_view(self) -> discord.ui.View:
-        return discord.ui.View(timeout=None).add_item(self._join_button())
+    def _join_view(self) -> discord.ui.View | None:
+        button = self._join_button()
+        return discord.ui.View(timeout=None).add_item(button) if button is not None else None
 
     def _bot_avatar_url(self) -> str:
         avatar = getattr(self.bot.user, "display_avatar", None)
@@ -298,7 +310,7 @@ class NotrufHamburgStats(commands.Cog):
             status="starting",
             checked_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
             current=None,
-            last_success=state.get("last_success") if isinstance(state.get("last_success"), dict) else None,
+            last_success=self._last_success(state),
             server_name=self.server_name,
             owner_name=self.owner_name,
             server_code=self.server_code,
@@ -333,7 +345,7 @@ class NotrufHamburgStats(commands.Cog):
         channel = await self._get_channel()
         message, state = await self._get_or_create_message(channel)
         checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        last_success = state.get("last_success") if isinstance(state.get("last_success"), dict) else None
+        last_success = self._last_success(state)
         current = None
         status = "error"
         error_hint = ""

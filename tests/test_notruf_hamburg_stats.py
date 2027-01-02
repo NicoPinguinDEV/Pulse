@@ -200,11 +200,12 @@ class NotrufHamburgModernLayoutTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_refresh_updates_existing_message_with_live_queue(self):
         stats = NotrufHamburgStats(SimpleNamespace(user=None))
+        stats.private_server_id = SERVER_ID
         stats.join_url = "https://www.roblox.com/share"
         message = SimpleNamespace(id=42, flags=SimpleNamespace(components_v2=True), edit=AsyncMock())
         state = {"message_id": message.id}
         channel = SimpleNamespace(fetch_message=AsyncMock(return_value=message), send=AsyncMock())
-        live = {"current_players": 35, "max_players": 50, "queue_length": 2}
+        live = {"private_server_id": SERVER_ID, "current_players": 35, "max_players": 50, "queue_length": 2}
         brand = pulse_embed_design.normalize_branding({})
 
         with (
@@ -221,6 +222,28 @@ class NotrufHamburgModernLayoutTests(unittest.IsolatedAsyncioTestCase):
         card, = message.edit.await_args.kwargs["view"].to_components()
         self.assertIn("Warteschlange: 2", card["components"][3]["content"])
         self.assertEqual(state["last_success"]["queue_length"], 2)
+
+    async def test_server_change_hides_previous_server_data_and_can_run_without_link(self):
+        stats = NotrufHamburgStats(SimpleNamespace(user=None))
+        stats.private_server_id = SERVER_ID
+        stats.channel_id = 42
+        stats.join_url = ""
+        state = {"last_success": {"private_server_id": "old-id", "current_players": 46}}
+        brand = pulse_embed_design.normalize_branding({})
+
+        with patch.object(pulse_embed_design, "branding", return_value=brand):
+            embed = build_dashboard_embed(
+                status="not_listed",
+                checked_at="2026-12-21T20:45:00+00:00",
+                current=None,
+                last_success=stats._last_success(state),
+            )
+            card, = build_dashboard_layout(embed, stats._join_button()).to_components()
+
+        self.assertTrue(stats._configured())
+        self.assertIsNone(stats._join_view())
+        self.assertNotIn("📌 LETZTER BEKANNTER STAND", [field.name for field in embed.fields])
+        self.assertFalse(any(component["type"] == 1 for component in card["components"]))
 
 
 if __name__ == "__main__":
