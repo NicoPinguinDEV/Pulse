@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from collections import deque
 
+import pulse_ids
+
 SETTING_KEY = "log_routing"
-MUTE_LOG_CHANNEL_ID = 1535376076577054751
+MUTE_LOG_CHANNEL_ID = pulse_ids.MUTE_LOG_CHANNEL_ID
 CATEGORIES = {
     "messages": "Nachrichten (gelöscht/bearbeitet)",
     "members": "Beitritt/Austritt, Nicknames",
