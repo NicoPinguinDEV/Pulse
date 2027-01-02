@@ -325,7 +325,8 @@ async def edit_styled(message, *, embed=MISSING, content=MISSING, view=MISSING, 
     return await message.edit(content=content, embed=embed, view=view, **extra)
 
 
-async def upsert_styled(channel, message, *, embed: discord.Embed, view=MISSING, allowed_mentions=None, content=MISSING):
+async def upsert_styled(channel, message, *, embed: discord.Embed, view=MISSING, allowed_mentions=None, content=MISSING,
+                        layout=None):
     """Edit the board/panel in place, or replace it exactly once when the style changed."""
     if message is not None and is_v2(message) != is_modern():
         try:
@@ -335,8 +336,9 @@ async def upsert_styled(channel, message, *, embed: discord.Embed, view=MISSING,
         message = None
     if message is None:
         return await send_styled(channel, content=None if content is MISSING else content, embed=embed,
-                                 view=None if view is MISSING else view, allowed_mentions=allowed_mentions)
-    await edit_styled(message, embed=embed, content=content, view=view, allowed_mentions=allowed_mentions)
+                                 view=None if view is MISSING else view, allowed_mentions=allowed_mentions,
+                                 layout=layout)
+    await edit_styled(message, embed=embed, content=content, view=view, allowed_mentions=allowed_mentions, layout=layout)
     return message
 
 

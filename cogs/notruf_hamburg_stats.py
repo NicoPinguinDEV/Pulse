@@ -18,8 +18,8 @@ from discord.ext import commands, tasks
 import pulse_db
 import pulse_jobs
 import pulse_ids as _pulse_ids
-from pulse_embed_design import footer_text as _brand_footer_text, make_embed as _make_brand_embed
-from pulse_discord_style import send_styled, upsert_styled
+from pulse_discord_style import embed_to_spec, send_styled, upsert_styled
+from pulse_embed_design import color_int, footer_text, layout_from_spec, make_embed, progress_bar
 
 API_URL = "https://api.emergency-hamburg.com/public/servers"
 POLL_INTERVAL_SECONDS = 600
@@ -87,12 +87,16 @@ def parse_server_list(
         maximum = _as_count(entry.get("maxPlayers"), "maxPlayers", optional=True)
         if maximum is not None and maximum < 1:
             maximum = None
+        queue_length = entry.get("queueLength")
+        if type(queue_length) is not int or queue_length < 0:
+            queue_length = None
         return {
             "private_server_id": found,
             "server_name": str(entry.get("serverName") or fallback_server_name).strip()[:100],
             "owner_name": str(entry.get("ownerName") or fallback_owner_name).strip()[:80],
             "current_players": current,
             "max_players": maximum,
+            "queue_length": queue_length,
         }
     return None
 
@@ -101,6 +105,11 @@ def _safe_text(value: str, limit: int = 100) -> str:
     value = discord.utils.escape_mentions(str(value or "").strip())
     value = discord.utils.escape_markdown(value)
     return value[:limit] or "Nicht angegeben"
+
+
+def _info_box(value: str, limit: int = 100) -> str:
+    text = " ".join(str(value or "").replace("`", "").splitlines()).strip()[:limit]
+    return f"```\n{text or 'Nicht angegeben'}\n```"
 
 
 def _parse_iso(value: str | None) -> datetime | None:
@@ -133,26 +142,23 @@ def _save_state(state: dict) -> None:
     pulse_db.set_setting(STATE_KEY, state)
 
 
-def _occupancy_display(current: int, maximum: int | None, *, width: int = 20) -> str:
-    """Return a clearly segmented capacity meter with occupancy-aware colours."""
-    try:
-        current_value = max(0, int(current))
-        maximum_value = int(maximum) if maximum is not None else 0
-    except (TypeError, ValueError, OverflowError):
+def _occupancy_display(current: int | None, maximum: int | None) -> str:
+    bar = progress_bar(current, maximum, width=10)
+    if not bar:
         return ""
-    if maximum_value < 1:
-        return ""
+    free_slots = max(0, int(maximum) - int(current))
+    free_label = "Platz frei" if free_slots == 1 else "Plätze frei"
+    return f"{bar} Auslastung · {free_slots} {free_label}"
 
-    percent = min(100, max(0, int(round(100 * current_value / maximum_value))))
-    filled = max(0, min(width, int(round(width * percent / 100))))
-    # Traffic-light colours show how close the server is to full capacity.
-    marker = "🟥" if percent >= 90 else "🟨" if percent >= 70 else "🟩"
-    bar = marker * filled + "▫️" * (width - filled)
-    free_slots = max(0, maximum_value - current_value)
-    return (
-        f"{bar}\n"
-        f"**{percent}% AUSLASTUNG** · **{free_slots} Plätze frei**"
-    )
+
+def _player_display(snapshot: dict) -> str:
+    players = snapshot.get("current_players")
+    maximum = snapshot.get("max_players")
+    queue = snapshot.get("queue_length")
+    slots = f"{players if players is not None else '–'} / {maximum if maximum is not None else '–'}"
+    value = _info_box(f"{slots}  |  Warteschlange: {queue if queue is not None else '–'}")
+    occupancy = _occupancy_display(players, maximum)
+    return f"{value}\n{occupancy}" if occupancy else value
 
 
 def build_dashboard_embed(
@@ -167,106 +173,60 @@ def build_dashboard_embed(
     radio_code: str = DEFAULT_RADIO_CODE,
     error_hint: str = "",
     thumbnail_url: str = "",
+    banner_url: str = "",
 ) -> discord.Embed:
     """Build the Notruf-Hamburg card using Pulse's configurable Discord design system."""
     states = {
-        "online": (
-            "success",
-            "🟢 SERVER ONLINE",
-            "Der private Server wurde bei der letzten Abfrage in der Serverliste gefunden.",
-        ),
-        "not_listed": (
-            "warning",
-            "🟠 SERVER NICHT GELISTET",
-            "Der Server ist aktuell nicht in der öffentlichen Liste sichtbar. Das bedeutet nicht automatisch, dass er offline ist.",
-        ),
-        "error": (
-            "danger",
-            "🔴 DATENQUELLE NICHT ERREICHBAR",
-            "Die aktuelle Spielerabfrage ist fehlgeschlagen. Vorhandene ältere Werte werden separat als letzter bekannter Stand angezeigt.",
-        ),
-        "starting": (
-            "info",
-            "🟡 SERVERABFRAGE STARTET",
-            "Pulse bereitet die erste Live-Abfrage für diesen Server vor.",
-        ),
+        "online": "🟢 Online",
+        "not_listed": "🟠 Server nicht gelistet",
+        "error": "🔴 Datenquelle nicht erreichbar",
+        "starting": "🟡 Erste Abfrage läuft",
     }
-    kind, status_title, status_description = states.get(status, states["error"])
-    shown = current if isinstance(current, dict) else None
-    previous = last_success if isinstance(last_success, dict) else None
-
-    display_server = (shown or previous or {}).get("server_name") or server_name
-    display_owner = (shown or previous or {}).get("owner_name") or owner_name
-    description = (
-        f"**{_safe_text(display_server, 80)}**\n"
-        f"{status_title}\n"
-        f"{status_description}\n\n"
-        "Automatische Aktualisierung alle **10 Minuten**."
+    snapshot = current or last_success or {}
+    display_server = snapshot.get("server_name") or server_name
+    display_owner = snapshot.get("owner_name") or owner_name
+    players = (
+        _player_display(current)
+        if current is not None
+        else _info_box("Aktuell nicht verfügbar  |  Warteschlange: –")
     )
-
-    fields: list[tuple[str, str, bool]] = []
-    if shown is not None:
-        players = shown.get("current_players", 0)
-        maximum = shown.get("max_players")
-        maximum_text = str(maximum) if maximum is not None else "–"
-        player_value = f"# {players} / {maximum_text}\n**SPIELER ONLINE**"
-        occupancy = _occupancy_display(players, maximum)
-        if occupancy:
-            player_value += f"\n{occupancy}"
-        fields.append(("👥 LIVE-SPIELERSTAND", player_value, False))
-    else:
-        fields.append((
-            "👥 LIVE-SPIELERSTAND",
-            "**Aktuell nicht verfügbar**\nPulse zeigt keine erfundene Null-Spielerzahl an.",
-            False,
-        ))
-        if previous is not None:
-            old_players = previous.get("current_players", "–")
-            old_maximum = previous.get("max_players")
-            old_maximum_text = str(old_maximum) if old_maximum is not None else "–"
-            previous_value = (
-                f"**{old_players} / {old_maximum_text} Spieler**\n"
-                f"Zuletzt erfolgreich {_timestamp(previous.get('fetched_at'))}"
-            )
-            old_occupancy = _occupancy_display(old_players, old_maximum)
-            if old_occupancy:
-                previous_value += f"\n{old_occupancy}"
-            fields.append(("📌 LETZTER BEKANNTER STAND", previous_value, False))
-
+    fields = [
+        ("📶 STATUS", _info_box(states.get(status, states["error"])), False),
+        ("👥 SPIELER", players, False),
+    ]
+    if current is None and last_success is not None:
+        previous_value = f"{_player_display(last_success)}\nStand {_timestamp(last_success.get('fetched_at'))}"
+        fields.append(("📌 LETZTER BEKANNTER STAND", previous_value, False))
     fields.extend((
-        (
-            "🖥️ SERVERINFORMATIONEN",
-            f"**Servername**\n{_safe_text(display_server, 100)}\n\n"
-            f"**Besitzer**\n`{_safe_text(display_owner, 80)}`",
-            True,
-        ),
-        (
-            "🔐 SERVERKENNUNGEN",
-            f"**Servercode**\n`{_safe_text(server_code, 32)}`\n\n"
-            f"**Funkcode**\n`{_safe_text(radio_code, 32)}`",
-            True,
-        ),
-        (
-            "🕒 ÜBERWACHUNG",
-            f"**Letzte Prüfung**\n{_timestamp(checked_at)}\n\n"
-            "**Aktualisierungsintervall**\nAlle 10 Minuten",
-            False,
-        ),
+        ("👑 INHABER", _info_box(display_owner, 80), False),
+        ("🔑 SERVERCODE", _info_box(server_code, 32), False),
     ))
+    if radio_code:
+        fields.append(("📻 FUNKCODE", _info_box(radio_code, 32), False))
     if error_hint:
         fields.append(("⚠️ HINWEIS", _safe_text(error_hint, 250), False))
 
-    return _make_brand_embed(
-        kind,
-        title="🚨 NOTRUF HAMBURG",
-        description=description,
+    return make_embed(
+        title=_safe_text(display_server),
+        description="Serverinformationen · Notruf Hamburg",
         fields=fields,
-        author_name="BOCHUM RP · SERVERMONITORING",
-        author_icon_url=thumbnail_url,
         thumbnail_url=thumbnail_url,
-        footer=_brand_footer_text("NOTRUF HAMBURG · LIVE-ÜBERWACHUNG"),
+        image_url=banner_url if banner_url.startswith("https://") else "",
+        footer=footer_text("Aktualisiert alle 10 Minuten"),
         timestamp=_parse_iso(checked_at) or datetime.now(timezone.utc),
     )
+
+
+def build_dashboard_layout(
+    embed: discord.Embed, join_button: discord.ui.Button | None = None,
+) -> discord.ui.LayoutView:
+    return layout_from_spec(
+        embed_to_spec(embed),
+        action_items=(join_button,) if join_button is not None else (),
+        accent_colour=color_int("info"),
+        separate_sections=True,
+    )
+
 
 class NotrufHamburgStats(commands.Cog):
     """Maintains one persistent Discord message for the configured private server."""
@@ -283,17 +243,25 @@ class NotrufHamburgStats(commands.Cog):
         self.owner_name = _env_text("PULSE_EMH_OWNER_NAME", DEFAULT_OWNER_NAME)
         self.server_code = _env_text("PULSE_EMH_SERVER_CODE", DEFAULT_SERVER_CODE)
         self.radio_code = _env_text("PULSE_EMH_RADIO_CODE", DEFAULT_RADIO_CODE)
+        self.banner_url = _env_text("PULSE_EMH_BANNER_URL")
         self.http: httpx.AsyncClient | None = None
 
     def _configured(self) -> bool:
         valid_id = bool(re.fullmatch(r"[0-9a-fA-F-]{20,64}", self.private_server_id))
-        return bool(self.channel_id > 0 and valid_id and _is_join_url(self.join_url))
+        return self.channel_id > 0 and valid_id
+
+    def _last_success(self, state: dict) -> dict | None:
+        previous = state.get("last_success")
+        # A persisted message can be reused after changing the configured server.
+        if isinstance(previous, dict) and previous.get("private_server_id") == self.private_server_id.casefold():
+            return previous
+        return None
 
     async def cog_load(self) -> None:
         if not self._configured():
             print(
                 "ℹ️ Notruf-Hamburg-Dashboard deaktiviert: "
-                "PULSE_EMH_PRIVATE_SERVER_ID und eine gültige PULSE_EMH_JOIN_URL fehlen."
+                "PULSE_EMH_PRIVATE_SERVER_ID oder der Zielkanal fehlt oder ist ungültig."
             )
             return
         self.http = httpx.AsyncClient(
@@ -311,17 +279,19 @@ class NotrufHamburgStats(commands.Cog):
             raise RuntimeError("Der konfigurierte Discord-Zielkanal kann keine Nachrichten verwalten.")
         return channel
 
-    def _join_view(self) -> discord.ui.View:
-        view = discord.ui.View(timeout=None)
-        view.add_item(
-            discord.ui.Button(
-                label="Notruf Hamburg beitreten",
-                emoji="🎮",
-                style=discord.ButtonStyle.link,
-                url=self.join_url,
-            )
+    def _join_button(self) -> discord.ui.Button | None:
+        if not _is_join_url(self.join_url):
+            return None
+        return discord.ui.Button(
+            label="Jetzt beitreten",
+            emoji="🎮",
+            style=discord.ButtonStyle.link,
+            url=self.join_url,
         )
-        return view
+
+    def _join_view(self) -> discord.ui.View | None:
+        button = self._join_button()
+        return discord.ui.View(timeout=None).add_item(button) if button is not None else None
 
     def _bot_avatar_url(self) -> str:
         avatar = getattr(self.bot.user, "display_avatar", None)
@@ -340,17 +310,19 @@ class NotrufHamburgStats(commands.Cog):
             status="starting",
             checked_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
             current=None,
-            last_success=state.get("last_success") if isinstance(state.get("last_success"), dict) else None,
+            last_success=self._last_success(state),
             server_name=self.server_name,
             owner_name=self.owner_name,
             server_code=self.server_code,
             radio_code=self.radio_code,
             thumbnail_url=self._bot_avatar_url(),
+            banner_url=self.banner_url,
         )
         message = await send_styled(
             channel,
             embed=initial,
             view=self._join_view(),
+            layout=build_dashboard_layout(initial, self._join_button()),
             allowed_mentions=discord.AllowedMentions.none(),
         )
         state["message_id"] = message.id
@@ -373,7 +345,7 @@ class NotrufHamburgStats(commands.Cog):
         channel = await self._get_channel()
         message, state = await self._get_or_create_message(channel)
         checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        last_success = state.get("last_success") if isinstance(state.get("last_success"), dict) else None
+        last_success = self._last_success(state)
         current = None
         status = "error"
         error_hint = ""
@@ -382,10 +354,6 @@ class NotrufHamburgStats(commands.Cog):
             current = await self._fetch_server()
             if current is None:
                 status = "not_listed"
-                error_hint = (
-                    "Der Server ist in der aktuellen öffentlichen Serverliste nicht enthalten. "
-                    "Das bedeutet nicht automatisch, dass er offline ist."
-                )
             else:
                 status = "online"
                 last_success = dict(current, fetched_at=checked_at)
@@ -411,12 +379,14 @@ class NotrufHamburgStats(commands.Cog):
             radio_code=self.radio_code,
             error_hint=error_hint,
             thumbnail_url=self._bot_avatar_url(),
+            banner_url=self.banner_url,
         )
         updated_message = await upsert_styled(
             channel,
             message,
             embed=embed,
             view=self._join_view(),
+            layout=build_dashboard_layout(embed, self._join_button()),
             allowed_mentions=discord.AllowedMentions.none(),
         )
         if updated_message.id != state.get("message_id"):
