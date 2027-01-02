@@ -424,8 +424,9 @@ def progress_bar(current, total, *, width: int = 20) -> str:
         return ""
     if current_value < 0 or total_value < 1 or width_value < 1 or width_value > 40:
         return ""
-    percent = min(100, max(0, int(round(100 * current_value / total_value))))
-    filled = max(0, min(width_value, int(round(width_value * percent / 100))))
+    is_full = current_value >= total_value
+    percent = min(100 if is_full else 99, round(100 * current_value / total_value))
+    filled = min(width_value if is_full else width_value - 1, round(width_value * percent / 100))
     segment = "🟥" if percent >= 90 else "🟨" if percent >= 70 else "🟩"
     return f"{segment * filled}{'▫️' * (width_value - filled)}  **{percent}%**"
 
@@ -477,7 +478,8 @@ def layout_text_blocks(spec: dict, *, mention_line: str = "", heading: str = "##
 
 
 def layout_from_spec(spec: dict, *, mention_line: str = "", action_items=(), action_rows=(), view=None,
-                     brand: dict | None = None, heading: str = "##", extra_blocks=(), rows_outside: bool = False):
+                     brand: dict | None = None, heading: str = "##", extra_blocks=(), rows_outside: bool = False,
+                     accent_colour: int | None = None, separate_sections: bool = False):
     """Discord Components V2 message (container with text, avatar on the right, banner, footer).
 
     action_items: buttons placed in an action row inside the container (e.g. verification).
@@ -495,6 +497,8 @@ def layout_from_spec(spec: dict, *, mention_line: str = "", action_items=(), act
         children.append(ui.Section(ui.TextDisplay(blocks["main"] or "\u200b"), accessory=ui.Thumbnail(spec["thumbnail_url"])))
     elif blocks["main"]:
         children.append(ui.TextDisplay(blocks["main"]))
+    if separate_sections and children and blocks["fields"]:
+        children.append(ui.Separator(spacing=discord.SeparatorSpacing.small))
     for field in blocks["fields"]:
         children.append(ui.TextDisplay(field))
     for block in extra_blocks:
@@ -502,16 +506,20 @@ def layout_from_spec(spec: dict, *, mention_line: str = "", action_items=(), act
         children.append(ui.TextDisplay(block))
     if spec.get("image_url"):
         children.append(ui.MediaGallery(discord.MediaGalleryItem(spec["image_url"])))
+    rows = [ui.ActionRow(*row) for row in action_rows if row]
+    has_actions = bool(action_items or rows and not rows_outside)
+    if separate_sections and has_actions and children:
+        children.append(ui.Separator(spacing=discord.SeparatorSpacing.small))
     if action_items:
         children.append(ui.ActionRow(*action_items))
-    rows = [ui.ActionRow(*row) for row in action_rows if row]
     if not rows_outside:
         children.extend(rows)
     if blocks["footer"]:
-        children.append(ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small))
+        if not (separate_sections and has_actions):
+            children.append(ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small))
         children.append(ui.TextDisplay(blocks["footer"]))
     layout = view if view is not None else ui.LayoutView(timeout=None)
-    layout.add_item(ui.Container(*children))
+    layout.add_item(ui.Container(*children, accent_colour=accent_colour))
     if rows_outside:
         # Like GalaxyBot panels: the selection menu sits directly below the card.
         for row in rows:

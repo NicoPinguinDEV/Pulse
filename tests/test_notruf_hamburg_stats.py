@@ -1,9 +1,18 @@
 """Regression tests for the Emergency Hamburg private-server dashboard parser."""
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import discord
 
 import pulse_embed_design
-from cogs.notruf_hamburg_stats import _occupancy_display, build_dashboard_embed, parse_server_list
+from cogs.notruf_hamburg_stats import (
+    NotrufHamburgStats,
+    _occupancy_display,
+    build_dashboard_embed,
+    build_dashboard_layout,
+    parse_server_list,
+)
 
 
 SERVER_ID = "11111111-2222-4333-8444-555555555555"
@@ -17,6 +26,7 @@ class NotrufHamburgParserTests(unittest.TestCase):
             "ownerName": "example_owner",
             "currentPlayers": 18,
             "maxPlayers": 44,
+            "queueLength": 3,
         }]
 
     def test_extracts_the_exact_private_server(self):
@@ -25,6 +35,17 @@ class NotrufHamburgParserTests(unittest.TestCase):
             (result["server_name"], result["owner_name"], result["current_players"], result["max_players"]),
             ("Example Server", "example_owner", 18, 44),
         )
+        self.assertEqual(result["queue_length"], 3)
+
+    def test_queue_length_distinguishes_empty_from_unavailable(self):
+        for value, expected in ((0, 0), (None, None), (-1, None), (True, None), ("unknown", None)):
+            with self.subTest(value=value):
+                self.payload[0]["queueLength"] = value
+                result = parse_server_list(self.payload, SERVER_ID)
+                self.assertEqual(result["queue_length"], expected)
+                self.assertEqual(result["current_players"], 18)
+        del self.payload[0]["queueLength"]
+        self.assertIsNone(parse_server_list(self.payload, SERVER_ID)["queue_length"])
 
     def test_does_not_match_another_server_by_name_or_owner(self):
         result = parse_server_list(self.payload, "00000000-0000-0000-0000-000000000000")
@@ -64,22 +85,28 @@ class NotrufHamburgDashboardDesignTests(unittest.TestCase):
                 "owner_name": "oilfilter",
                 "current_players": 46,
                 "max_players": 50,
+                "queue_length": 0,
             },
             last_success=None,
             server_code="borp",
             radio_code="bo-rp",
             thumbnail_url="https://cdn.example.test/pulse-avatar.png",
+            banner_url="https://cdn.example.test/bochum-banner.png",
         )
 
-        self.assertEqual(embed.title, "🚨 NOTRUF HAMBURG")
-        self.assertIn("SERVER ONLINE", embed.description)
-        self.assertEqual(embed.fields[0].name, "👥 LIVE-SPIELERSTAND")
-        self.assertIn("46 / 50", embed.fields[0].value)
-        self.assertIn("92% AUSLASTUNG", embed.fields[0].value)
-        self.assertEqual(embed.author.name, "BOCHUM RP · SERVERMONITORING")
+        self.assertEqual(embed.title, "Bochum RP")
+        self.assertEqual(
+            [field.name for field in embed.fields],
+            ["📶 STATUS", "👥 SPIELER", "👑 INHABER", "🔑 SERVERCODE", "📻 FUNKCODE"],
+        )
+        self.assertTrue(all(not field.inline for field in embed.fields))
+        self.assertIn("🟢 Online", embed.fields[0].value)
+        self.assertIn("46 / 50  |  Warteschlange: 0", embed.fields[1].value)
+        self.assertIn("**92%** Auslastung", embed.fields[1].value)
         self.assertEqual(embed.thumbnail.url, "https://cdn.example.test/pulse-avatar.png")
+        self.assertEqual(embed.image.url, "https://cdn.example.test/bochum-banner.png")
         self.assertIn("© BOCHUM RP | V1", embed.footer.text)
-        self.assertIn("NOTRUF HAMBURG", embed.footer.text)
+        self.assertIn("Aktualisiert alle 10 Minuten", embed.footer.text)
 
     def test_missing_public_listing_keeps_last_known_count_clearly_separate(self):
         embed = self.build(
@@ -91,39 +118,110 @@ class NotrufHamburgDashboardDesignTests(unittest.TestCase):
                 "owner_name": "oilfilter",
                 "current_players": 46,
                 "max_players": 50,
+                "queue_length": 4,
                 "fetched_at": "2026-12-21T20:35:00+00:00",
             },
             server_code="borp",
             radio_code="bo-rp",
         )
 
-        self.assertIn("SERVER NICHT GELISTET", embed.description)
-        self.assertEqual(embed.fields[0].name, "👥 LIVE-SPIELERSTAND")
-        self.assertIn("Aktuell nicht verfügbar", embed.fields[0].value)
-        self.assertEqual(embed.fields[1].name, "📌 LETZTER BEKANNTER STAND")
-        self.assertIn("46 / 50", embed.fields[1].value)
+        self.assertIn("Server nicht gelistet", embed.fields[0].value)
+        self.assertIn("Aktuell nicht verfügbar  |  Warteschlange: –", embed.fields[1].value)
+        self.assertEqual(embed.fields[2].name, "📌 LETZTER BEKANNTER STAND")
+        self.assertIn("46 / 50  |  Warteschlange: 4", embed.fields[2].value)
+        self.assertIn("Stand <t:", embed.fields[2].value)
         self.assertNotIn("0 / 50", " ".join(field.value for field in embed.fields))
+
+    def test_older_snapshot_can_lack_queue_and_capacity(self):
+        embed = self.build(
+            status="error",
+            checked_at="2026-12-21T20:45:00+00:00",
+            current=None,
+            last_success={"current_players": 18},
+        )
+        self.assertIn("18 / –  |  Warteschlange: –", embed.fields[2].value)
+        self.assertNotIn("Auslastung", embed.fields[2].value)
 
     def test_capacity_bar_fills_and_changes_colour_with_occupancy(self):
         low = _occupancy_display(10, 50)
         medium = _occupancy_display(40, 50)
         high = _occupancy_display(46, 50)
 
-        self.assertIn("20% AUSLASTUNG", low)
-        self.assertEqual(low.count("🟩"), 4)
-        self.assertIn("80% AUSLASTUNG", medium)
-        self.assertEqual(medium.count("🟨"), 16)
-        self.assertIn("92% AUSLASTUNG", high)
-        self.assertEqual(high.count("🟥"), 18)
-        self.assertEqual(high.count("▫️"), 2)
+        self.assertIn("**20%** Auslastung", low)
+        self.assertEqual(low.count("🟩"), 2)
+        self.assertIn("**80%** Auslastung", medium)
+        self.assertEqual(medium.count("🟨"), 8)
+        self.assertIn("**92%** Auslastung", high)
+        self.assertEqual(high.count("🟥"), 9)
+        self.assertEqual(high.count("▫️"), 1)
         self.assertIn("4 Plätze frei", high)
 
     def test_capacity_bar_handles_unknown_capacity_and_overflow(self):
         self.assertEqual(_occupancy_display(46, None), "")
         full = _occupancy_display(55, 50)
-        self.assertIn("100% AUSLASTUNG", full)
-        self.assertEqual(full.count("🟥"), 20)
+        self.assertIn("**100%** Auslastung", full)
+        self.assertEqual(full.count("🟥"), 10)
         self.assertIn("0 Plätze frei", full)
+
+        almost_full = _occupancy_display(49, 50)
+        self.assertEqual(almost_full.count("▫️"), 1)
+        self.assertIn("1 Platz frei", almost_full)
+
+
+class NotrufHamburgModernLayoutTests(unittest.IsolatedAsyncioTestCase):
+    async def test_banner_and_join_button_are_inside_the_accented_card(self):
+        brand = pulse_embed_design.normalize_branding({})
+        with patch.object(pulse_embed_design, "branding", return_value=brand):
+            embed = build_dashboard_embed(
+                status="online",
+                checked_at="2026-12-21T20:45:00+00:00",
+                current={"current_players": 50, "max_players": 50, "queue_length": 8},
+                last_success=None,
+                thumbnail_url="https://cdn.example.test/avatar.png",
+                banner_url="https://cdn.example.test/banner.png",
+            )
+            join_url = "https://www.roblox.com/share"
+            button = discord.ui.Button(label="Jetzt beitreten", url=join_url)
+            card, = build_dashboard_layout(embed, button).to_components()
+
+        self.assertEqual(card["accent_color"], pulse_embed_design.color_int("info", brand))
+        header, divider, status, players, owner, code, banner, action_divider, action, footer = card["components"]
+        self.assertEqual(header["accessory"]["media"]["url"], "https://cdn.example.test/avatar.png")
+        self.assertEqual(divider["type"], 14)
+        self.assertIn("🟢 Online", status["content"])
+        self.assertIn("50 / 50  |  Warteschlange: 8", players["content"])
+        self.assertIn("**100%** Auslastung", players["content"])
+        self.assertIn("INHABER", owner["content"])
+        self.assertIn("SERVERCODE", code["content"])
+        self.assertEqual(banner["items"][0]["media"]["url"], "https://cdn.example.test/banner.png")
+        self.assertEqual(action_divider["type"], 14)
+        self.assertEqual(action["components"][0]["url"], join_url)
+        self.assertIn("Aktualisiert", footer["content"])
+
+    async def test_refresh_updates_existing_message_with_live_queue(self):
+        stats = NotrufHamburgStats(SimpleNamespace(user=None))
+        stats.join_url = "https://www.roblox.com/share"
+        message = SimpleNamespace(id=42, flags=SimpleNamespace(components_v2=True), edit=AsyncMock())
+        state = {"message_id": message.id}
+        channel = SimpleNamespace(fetch_message=AsyncMock(return_value=message), send=AsyncMock())
+        live = {"current_players": 35, "max_players": 50, "queue_length": 2}
+        brand = pulse_embed_design.normalize_branding({})
+
+        with (
+            patch.object(pulse_embed_design, "branding", return_value=brand),
+            patch("cogs.notruf_hamburg_stats._load_state", return_value=state),
+            patch("cogs.notruf_hamburg_stats._save_state"),
+            patch.object(stats, "_get_channel", return_value=channel),
+            patch.object(stats, "_fetch_server", return_value=live),
+        ):
+            await stats._refresh_once()
+
+        channel.send.assert_not_awaited()
+        message.edit.assert_awaited_once()
+        card, = message.edit.await_args.kwargs["view"].to_components()
+        self.assertIn("Warteschlange: 2", card["components"][3]["content"])
+        self.assertEqual(state["last_success"]["queue_length"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()
