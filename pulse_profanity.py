@@ -251,6 +251,12 @@ _EMOJI_RE = re.compile(r"<a?:\w{1,32}:\d{1,20}>")
 _TOKEN_RE = re.compile(r"[a-z0-9@$!+*_|]+")
 _WILD_SPLIT = re.compile(r"[*_|]+")
 _REPEAT_RE = re.compile(r"(.)\1+")
+# In these pairs the double consonant distinguishes the profane word from an ordinary word.
+_SIGNIFICANT_DOUBLES = {
+    "pora": ("rr", "porra"),
+    "cazo": ("zz", "cazzo"),
+    "cazi": ("zz", "cazzi"),
+}
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
 _LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i", "+": "t"})
 _HOMOGLYPHS = str.maketrans({
@@ -271,7 +277,11 @@ def fold(text: str) -> str:
 
 
 def _collapse(word: str) -> str:
-    return _REPEAT_RE.sub(r"\1", word)
+    collapsed = _REPEAT_RE.sub(r"\1", word)
+    double = _SIGNIFICANT_DOUBLES.get(collapsed)
+    if double and double[0] in word:
+        return double[1]
+    return collapsed
 
 
 def _letters(token: str) -> list[str]:

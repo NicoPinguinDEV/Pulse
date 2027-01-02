@@ -51,8 +51,11 @@ class DetectionTests(unittest.TestCase):
 
     def test_new_lists_leave_common_word_boundaries_and_match_late_in_long_messages(self):
         for message in ("Can you put a chair over there?", "send me a pic", "stiamo andando a casa",
-                        "Wir treffen uns vor der Klinik.", "Can you take the dogs out?"):
+                        "Wir treffen uns vor der Klinik.", "Can you take the dogs out?",
+                        "Już pora iść do domu", "Necesito un cazo de agua", "Cum să nu cazi"):
             self.assertClean(message)
+        for message in ("porrrra", "cazzzzo", "c a z z i"):
+            self.assertFlagged(message)
         self.assertFlagged("ja " * 500 + "douchebag")
 
     def test_case_is_ignored(self):
