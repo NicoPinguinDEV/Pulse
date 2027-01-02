@@ -9,7 +9,7 @@ normalised by pulse_moderation.normalize_automod, so the dashboard and the bot u
   (warning → timeout, doubling up to a maximum, see pulse_moderation.automod_step).
 * rule "profanity" (Schimpfwortfilter, opt-in): the message is deleted and the violation is counted in the
   persistent table profanity_strikes (pulse_profanity_strikes.py, per server and user, inside the strike window).
-  1st/2nd violation: warning DM; from the 3rd on: warning DM + timeout of exactly 60 minutes (never doubled).
+  1st/2nd violation: warning DM; from the 3rd on: warning DM + timeout of 60 seconds.
   Other rules never touch this counter. Edited messages are re-checked; the (guild, message) pair is counted once.
 * Message contents are never stored: the flood detector keeps only a hash per recent message,
   and the case log only rule, channel, action and strike number.
@@ -26,8 +26,10 @@ from pulse_discord_icons import PulseEmbed
 from discord import app_commands
 from discord.ext import commands
 
+import pulse_logcfg
 from pulse_discord_style import send_styled
 from pulse_moderation import AUTOMOD_RULE_LABELS, automod_rule_is_exempt, automod_step, match_rules, normalize_automod
+from pulse_profanity import category_label
 
 RULE_LABELS = AUTOMOD_RULE_LABELS
 STRIKE_WINDOW_SECONDS = 60 * 60  # default; the configured window (strike_window_minutes) wins
@@ -74,26 +76,27 @@ class PulseAutoMod(commands.Cog):
         config = webserver.load_config().get("pulse_automod", {})
         return config if isinstance(config, dict) else {}
 
-    def _hits(self, message: discord.Message, config: dict) -> list[tuple[str, str]]:
+    def _hits(self, message: discord.Message, config: dict, *, edited: bool = False) -> list[tuple[str, str]]:
         if not config.get("enabled") or not config.get("rules"):
             return []
         key = (message.guild.id, message.author.id, str(config.get("mode") or "enforce"))
         now = time.monotonic()
-        recent = self._messages[key]
+        recent = self._messages.get(key, ()) if edited else self._messages[key]
         cutoff = now - config["flood_seconds"]
-        while recent and recent[0][0] < cutoff:
-            recent.popleft()
         content = (message.clean_content or "").strip()
         digest = hash(content.casefold())
-        recent.append((now, digest))
-        duplicate_count = sum(1 for _, value in recent if value == digest) if content else 0
+        if not edited:
+            while recent and recent[0][0] < cutoff:
+                recent.popleft()
+            recent.append((now, digest))
+        duplicate_count = sum(1 for stamp, value in recent if stamp >= cutoff and value == digest) if content else 0
         return match_rules(
             content,
             rules=config["rules"],
             mention_count=len(message.mentions) + len(message.role_mentions) + int(message.mention_everyone),
             mention_limit=config["mention_limit"],
             duplicate_count=duplicate_count,
-            message_count=len(recent),
+            message_count=sum(1 for stamp, _ in recent if stamp >= cutoff),
             blocked_terms=config["blocked_terms"],
             blocked_domains=config["blocked_domains"],
             allowed_domains=config["allowed_domains"],
@@ -102,6 +105,7 @@ class PulseAutoMod(commands.Cog):
             duplicate_limit=config["duplicate_limit"],
             flood_messages=config["flood_messages"],
             profanity=config["profanity"],
+            profanity_text=getattr(message, "content", None),
         )
 
     def _rule(self, message: discord.Message, config: dict) -> str | None:
@@ -110,6 +114,9 @@ class PulseAutoMod(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
+        await self._moderate(message)
+
+    async def _moderate(self, message: discord.Message, *, edited: bool = False):
         guild = message.guild
         if guild is None or message.author.bot or message.webhook_id or not isinstance(message.author, discord.Member):
             return
@@ -131,7 +138,7 @@ class PulseAutoMod(commands.Cog):
         if parent_id and parent_id in set(config["exempt_channel_ids"]):
             return  # a category ID in the channel list exempts all its channels
 
-        hits = self._hits(message, config)
+        hits = self._hits(message, config, edited=edited)
         if not hits:
             return
         channel_ids = {
@@ -219,9 +226,9 @@ class PulseAutoMod(commands.Cog):
                     except discord.HTTPException as exc:
                         print(f"⚠️ AutoMod-Warnung für {message.author.id} fehlgeschlagen: HTTP {exc.status}.")
 
+        bot_user = getattr(self.bot, "user", None)
         try:
             import pulse_db
-            bot_user = getattr(self.bot, "user", None)
             event_id = pulse_db.record_event(
                 "AutoMod-Testtreffer" if test_mode else "AutoMod-Maßnahme",
                 "user",
@@ -233,6 +240,7 @@ class PulseAutoMod(commands.Cog):
                     "rule": rule,
                     "reason": reason[:160],
                     "channel_id": message.channel.id,
+                    "message_id": getattr(message, "id", None),
                     "action": action,
                     "strike": strike_count,
                     "mode": config["mode"],
@@ -250,9 +258,30 @@ class PulseAutoMod(commands.Cog):
             event_id = None
             print(f"⚠️ AutoMod-Maßnahme für {message.author.id} konnte nicht dauerhaft protokolliert werden: {type(exc).__name__}.")
 
+        log_channel = guild.get_channel(pulse_logcfg.MUTE_LOG_CHANNEL_ID) if rule == "profanity" and not dry_run else None
+        if log_channel is not None:
+            embed = PulseEmbed(title="Pulse AutoMod · Schimpfwortfilter", timestamp=discord.utils.utcnow())
+            embed.add_field(name="Betroffen", value=f"<@{message.author.id}> · `{message.author.id}`")
+            if bot_user is not None:
+                embed.add_field(name="Durch", value=f"<@{bot_user.id}> · `{bot_user.id}`")
+            embed.add_field(name="Quelle", value=f"<#{message.channel.id}> · `{message.channel.id}`")
+            embed.add_field(name="Nachrichten-ID", value=f"`{message.id}`")
+            embed.add_field(name="Wortliste", value=category_label(extra["category"]))
+            embed.add_field(name="Verstoß im Zeitfenster", value=f"{strike_count} · {config['strike_window_minutes']} Min.")
+            embed.add_field(name="Nachricht", value=extra["deletion"])
+            dm_status = {"sent": "Gesendet", "closed": "Geschlossen", "error": "Fehlgeschlagen"}
+            embed.add_field(name="Verwarnung per DM", value=dm_status.get(extra.get("dm"), "Nicht versucht"))
+            embed.add_field(name="Maßnahme", value=action, inline=False)
+            if event_id:
+                embed.add_field(name="Pulse-Ereignis-ID", value=f"`{event_id}`")
+            try:
+                await send_styled(log_channel, embed=embed, allowed_mentions=discord.AllowedMentions.none())
+            except discord.HTTPException as exc:
+                print(f"⚠️ AutoMod-Protokoll in Kanal {log_channel.id} fehlgeschlagen: HTTP {exc.status}.")
+
         alert_id = config["alert_channel_id"]
         alert_channel = guild.get_channel(alert_id) if alert_id else None
-        if alert_channel is not None:
+        if alert_channel is not None and (log_channel is None or alert_channel.id != log_channel.id):
             prefix = ("🧪 AutoMod (Testmodus)" if test_mode else
                       "👁️ AutoMod (Beobachtung)" if observe else "🛡️ AutoMod")
             try:
@@ -287,7 +316,7 @@ class PulseAutoMod(commands.Cog):
         return None
 
     async def _enforce_profanity(self, message: discord.Message, config: dict):
-        """Delete, count persistently, warn (1st/2nd) or time out for exactly 60 minutes (3rd and later).
+        """Delete, count persistently, warn and time out for 60 seconds from the third violation.
 
         Returns (action text, strike number, log extras) or None when the message was already counted.
         A failed delete is logged but never counted; a closed DM or failed timeout never undoes the count.
@@ -295,8 +324,8 @@ class PulseAutoMod(commands.Cog):
         import pulse_profanity as pp
         import pulse_profanity_strikes as strikes
         guild, member = message.guild, message.author
-        category = pp.detect_category(message.clean_content or "", config["profanity"]) or "custom"
-        extra: dict = {"category": category, "outcome": "ok", "timeout_minutes": 0}
+        category = pp.detect_category(getattr(message, "content", message.clean_content) or "", config["profanity"]) or "custom"
+        extra: dict = {"category": category, "outcome": "ok", "timeout_minutes": 0, "deletion": "Löschen fehlgeschlagen"}
 
         me = getattr(guild, "me", None)
         try:
@@ -309,8 +338,9 @@ class PulseAutoMod(commands.Cog):
             return "Löschen nicht möglich (fehlende Berechtigung)", 0, extra
         try:
             await message.delete()
+            extra["deletion"] = "Gelöscht"
         except discord.NotFound:
-            pass  # already removed – still a violation
+            extra["deletion"] = "Bereits entfernt"
         except discord.Forbidden:
             extra["outcome"] = "error"
             print(f"⚠️ AutoMod konnte eine Nachricht nicht löschen: fehlende Berechtigung in Kanal {message.channel.id}.")
@@ -336,25 +366,32 @@ class PulseAutoMod(commands.Cog):
 
         timed_out = False
         if step["action"] == "timeout":
-            minutes = step["minutes"]
-            blocker = self._timeout_blocker(guild, member)
-            if blocker is None:
-                try:
-                    await member.timeout(
-                        timedelta(minutes=minutes),
-                        reason=f"Pulse AutoMod: Schimpfwortfilter (Verstoß {number})",
-                    )
-                    timed_out = True
-                    extra["timeout_minutes"] = minutes
-                    action = f"{number}. Verwarnung + Timeout {minutes} Min."
-                except discord.Forbidden:
-                    blocker = "Berechtigung/Rollenhierarchie"
-                except discord.HTTPException as exc:
-                    blocker = f"HTTP {exc.status}"
-            if not timed_out:
-                extra["outcome"] = "error"
-                action = f"{number}. Verwarnung, Timeout fehlgeschlagen ({blocker})"
-                print(f"⚠️ AutoMod konnte {member.id} nicht timeouten: {blocker}.")
+            seconds = step["seconds"]
+            duration = timedelta(seconds=seconds)
+            current_end = getattr(member, "timed_out_until", None)
+            if current_end is not None and current_end >= discord.utils.utcnow() + duration:
+                action = f"{number}. Verwarnung, längerer Timeout besteht bis {discord.utils.format_dt(current_end, 'F')}"
+            else:
+                blocker = self._timeout_blocker(guild, member)
+                if blocker is None:
+                    try:
+                        await member.timeout(
+                            duration,
+                            reason=(f"Pulse AutoMod: Schimpfwortfilter (Verstoß {number}, "
+                                    f"Nachricht {message.id}, Kanal {message.channel.id})"),
+                        )
+                        timed_out = True
+                        extra["timeout_minutes"] = seconds // 60
+                        extra["timeout_seconds"] = seconds
+                        action = f"{number}. Verwarnung + Timeout {seconds} Sek."
+                    except discord.Forbidden:
+                        blocker = "Berechtigung/Rollenhierarchie"
+                    except discord.HTTPException as exc:
+                        blocker = f"HTTP {exc.status}"
+                if blocker is not None:
+                    extra["outcome"] = "error"
+                    action = f"{number}. Verwarnung, Timeout fehlgeschlagen ({blocker})"
+                    print(f"⚠️ AutoMod konnte {member.id} nicht timeouten: {blocker}.")
         else:
             action = f"{number}. Verwarnung"
 
@@ -365,6 +402,7 @@ class PulseAutoMod(commands.Cog):
                 embed=PulseEmbed(title=title, description=text),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
+            extra["dm"] = "sent"
         except discord.Forbidden:
             action += " (DM geschlossen)"
             extra["dm"] = "closed"
@@ -471,18 +509,26 @@ class PulseAutoMod(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message_edit(self, before: discord.Message, after: discord.Message):
-        # A harmless post edited into a violation must not slip through. Unchanged text (embeds loading,
-        # pins) is ignored; the edit is not counted for flood/duplicate detection a second time.
-        if (before.content or "") == (after.content or ""):
+        if before.content != after.content:
+            await self._moderate(after, edited=True)
+
+    @commands.Cog.listener()
+    async def on_raw_message_edit(self, event: discord.RawMessageUpdateEvent):
+        # Cached edits are handled above. Discord can also report an edit to an older message.
+        if event.cached_message is not None or event.guild_id is None or "content" not in event.data:
             return
-        mode = normalize_automod(self._config())["mode"]
-        key = (getattr(after.guild, "id", 0), getattr(after.author, "id", 0), mode)
-        recent = self._messages.get(key)
-        snapshot = list(recent) if recent is not None else None
-        await self.on_message(after)
-        if snapshot is not None and key in self._messages:
-            self._messages[key].clear()
-            self._messages[key].extend(snapshot)
+        import pulse_guild_guard
+        if not pulse_guild_guard.is_allowed_guild(event.guild_id) or not normalize_automod(self._config())["enabled"]:
+            return
+        guild = self.bot.get_guild(event.guild_id)
+        if guild is None:
+            return
+        try:
+            channel = guild.get_channel_or_thread(event.channel_id) or await guild.fetch_channel(event.channel_id)
+            message = await channel.fetch_message(event.message_id)
+        except (discord.HTTPException, discord.InvalidData):
+            return
+        await self._moderate(message, edited=True)
 
 
 async def setup(bot: commands.Bot):

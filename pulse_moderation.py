@@ -205,13 +205,14 @@ def match_rules(
     duplicate_limit: int = 3,
     flood_messages: int = 6,
     profanity: dict | None = None,
+    profanity_text: str | None = None,
 ) -> list[tuple[str, str]]:
     """Every enabled rule that matches, in check order, as (rule, human readable reason)."""
     enabled = set(rules) & AUTOMOD_RULES
     text = str(content or "")
     hits: list[tuple[str, str]] = []
     if "profanity" in enabled:
-        category = _profanity_category(text, profanity)
+        category = _profanity_category(text if profanity_text is None else profanity_text, profanity)
         if category:  # the reason names the category only – never the word, never the message
             hits.append(("profanity", f"Schimpfwortfilter ({_profanity_label(category)})"))
     if "mentions" in enabled and mention_count > max(0, int(mention_limit)):

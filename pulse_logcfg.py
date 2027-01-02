@@ -11,10 +11,11 @@ from __future__ import annotations
 from collections import deque
 
 SETTING_KEY = "log_routing"
+MUTE_LOG_CHANNEL_ID = 1535376076577054751
 CATEGORIES = {
     "messages": "Nachrichten (gelöscht/bearbeitet)",
     "members": "Beitritt/Austritt, Nicknames",
-    "moderation": "Bans, Unbans, Kicks, Timeouts",
+    "moderation": "Bans, Unbans, Kicks, Timeouts, Server-Stummschaltungen",
     "roles": "Rollen (Mitglieder und Serverrollen)",
     "channels": "Kanäle (erstellt/gelöscht/geändert)",
     "voice": "Voice (betreten/verlassen/wechseln)",

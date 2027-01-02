@@ -2,6 +2,7 @@
 import asyncio
 import tempfile
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -180,6 +181,50 @@ class CogTests(unittest.TestCase):
                                 user=SimpleNamespace(mention="<@1>"), reason="Spam", guild=self.guild, changes=None)
         self.run_and_flush(self.cog.on_audit_log_entry_create(entry))
         self.assertEqual(len(self.log.sent), 1)
+
+    def test_dedicated_mute_log_records_actor_reason_timing_and_unmute(self):
+        dedicated = FakeChannel(lc.MUTE_LOG_CHANNEL_ID, "mute-log")
+        self.guild.name = "Testserver"
+        self.guild.get_channel = {dedicated.id: dedicated}.get
+        pulse_db.set_setting("moderation_log_channel_id", str(dedicated.id))
+        now = discord.utils.utcnow()
+        end = now + timedelta(seconds=60)
+        voice_channel = SimpleNamespace(mention="<#11>", id=11)
+        target = SimpleNamespace(id=9, voice=SimpleNamespace(channel=voice_channel))
+        captured = []
+
+        async def capture(channel, embed, **kwargs):
+            self.assertIs(channel, dedicated)
+            self.assertFalse(kwargs["allowed_mentions"].users)
+            captured.append(embed)
+
+        entries = (
+            (SimpleNamespace(), SimpleNamespace(timed_out_until=end)),
+            (SimpleNamespace(timed_out_until=end), SimpleNamespace(timed_out_until=None)),
+            (SimpleNamespace(mute=False), SimpleNamespace(mute=True)),
+            (SimpleNamespace(mute=True), SimpleNamespace(mute=False)),
+            (SimpleNamespace(nick="A"), SimpleNamespace(nick="B")),
+        )
+        with patch("cogs.advanced_logs.send_styled", capture):
+            for before, after in entries:
+                entry = SimpleNamespace(
+                    id=732, action=discord.AuditLogAction.member_update, target=target, user=None, user_id=1,
+                    reason="Wiederholte Verstöße", guild=self.guild, created_at=now,
+                    changes=SimpleNamespace(before=before, after=after),
+                )
+                self.run_and_flush(self.cog.on_audit_log_entry_create(entry))
+
+        self.assertEqual([embed.title for embed in captured], [
+            "Timeout gesetzt", "Timeout aufgehoben", "Server-Stummschaltung gesetzt", "Server-Stummschaltung aufgehoben",
+        ])
+        fields = {field.name: field.value for field in captured[0].fields}
+        self.assertEqual(fields["Durch"], "<@1> · `1`")
+        self.assertEqual(fields["Betroffen"], "<@9> · `9`")
+        self.assertEqual(fields["Restdauer bei Eintrag"], "60 Sekunden")
+        self.assertEqual(fields["Grund laut Discord"], "Wiederholte Verstöße")
+        self.assertEqual(fields["Discord-Audit-ID"], "`732`")
+        voice_fields = {field.name: field.value for field in captured[2].fields}
+        self.assertEqual(voice_fields["Sprachkanal"], "<#11> · `11`")
 
 
 class AdminFormTests(unittest.TestCase):

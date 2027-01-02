@@ -35,13 +35,20 @@ from functools import lru_cache
 
 # --------------------------------------------------------------------------- policy (binding, see docs)
 PROFANITY_TIMEOUT_AFTER = 3          # 3rd violation inside the window …
-PROFANITY_TIMEOUT_MINUTES = 60       # … and every further one: exactly 60 minutes (no doubling)
-CATEGORIES = ("de", "en", "discrimination", "gaming")
+PROFANITY_TIMEOUT_SECONDS = 60
+CATEGORIES = ("de", "en", "discrimination", "gaming", "es", "fr", "it", "pt", "nl", "pl", "tr")
 CATEGORY_LABELS = {
     "de": "Deutsche Schimpfwörter",
     "en": "Englische Schimpfwörter",
     "discrimination": "Diskriminierende Beleidigungen",
     "gaming": "Gaming- und Discord-Beleidigungen",
+    "es": "Spanische Schimpfwörter",
+    "fr": "Französische Schimpfwörter",
+    "it": "Italienische Schimpfwörter",
+    "pt": "Portugiesische Schimpfwörter",
+    "nl": "Niederländische Schimpfwörter",
+    "pl": "Polnische Schimpfwörter",
+    "tr": "Türkische Schimpfwörter",
     "custom": "Eigene Wörter",
 }
 # Safety limits (not a feature limit): the own list is practically unlimited. 50,000 entries are far more than
@@ -52,7 +59,6 @@ MAX_REMOVED_TERMS = 2_000
 MAX_TERM_LENGTH = 100
 MAX_INPUT_CHARS = 2_500_000  # accepted size of one submitted word list (characters)
 _MAX_TEXT = 4000
-_MAX_TOKENS = 400
 
 # --------------------------------------------------------------------------- default word lists
 DEFAULT_WORDS: dict[str, tuple[str, ...]] = {
@@ -71,6 +77,30 @@ DEFAULT_WORDS: dict[str, tuple[str, ...]] = {
         "schwanz", "schwanzlutscher", "pimmel", "möse", "titten",
         "hundesohn", "hundesöhne", "mistkerl", "arschficker",
         "verpiss dich", "halt die fresse", "halt die fresse du",
+        "piss dich", "verreck", "verrecke", "geh kacken", "halt dein maul", "halt die schnauze",
+        "leck mich am arsch", "hundsfott", "hurenbock", "hurenpack", "hurengesicht",
+        "hosenscheißer", "hosenscheißerin", "scheißendreck", "scheißhaufen", "scheißdreck",
+        "scheißtyp", "scheißgesicht", "scheißlappen", "scheißvieh",
+        "kackgesicht", "kacklappen", "kackvogel", "kackarsch", "kackwurst", "dünnschiss", "dünnschiß",
+        "dummwichser", "dummficker", "dummbratze", "dummbeutel", "dummschwätzer", "dummschwatzer",
+        "dummsau", "dummbrot", "flachwichser",
+        "vollspaten", "volldepp", "vollhorst", "vollhonk", "vollversager", "pissnelke", "pissnelken",
+        "pisskopf", "pissgesicht", "pissflitsche", "pissbirne", "pissratte", "pissbacke",
+        "pisslappen", "pissarsch", "drecksfresse", "drecksgesicht", "drecksbastard", "drecksratte",
+        "drecksloch", "drecksbratze", "rotzfresse", "rotzlöffel", "rotzbengel", "rotzgöre",
+        "kackfresse", "fickfresse", "fickgesicht", "fotzengesicht", "schwanzgesicht",
+        "schwanzkopf", "schwanzlutscherin", "pimmelfresse", "pimmelkopf",
+        "blödmann", "blödfrau", "blödbacke", "blödbirne", "blödkopf", "blöddepp",
+        "hirnamputiert", "hirnamputierte", "hirnamputierter", "hirnverbrannt", "hirnverbrannte",
+        "hirnverbrannter", "hirnloser idiot", "flachpfeife", "knalltüte", "hohlbirne",
+        "hohlkopf", "hohlbratze", "hohlfritte", "grenzdebiler idiot", "pfeifenarsch",
+        "hackfresse", "hässliche fratze", "kotzbrocken", "sackgesicht", "lappenfresse",
+        "schmierlappen", "dumpfbacke", "dumpfkopf", "miesling", "mistsau", "miststück",
+        "mistvieh", "mistbock", "mistgesicht", "mistbratze", "elendiger bastard",
+        "wixxen", "wichst", "wichsen", "gewichst", "wichsfresse", "wixxfresse",
+        "wichslappen", "wichsgriffel", "arschlecker", "arschleckerin", "arschgeburt",
+        "arschmade", "arschratte", "arschpfeife", "arschgesichter", "arschkriecherin",
+        "unterbelichteter idiot", "müllmensch", "ekelpaket", "drecksköter", "blödes bastardkind",
     ),
     "en": (
         "fuck*", "fck", "fuk", "fuq", "fcking", "*fucker", "motherfucker", "motherfuckers", "motherfucking",
@@ -79,6 +109,28 @@ DEFAULT_WORDS: dict[str, tuple[str, ...]] = {
         "bitch", "bitches", "bitchy", "bastard", "bastards", "cunt", "cunts", "pussy", "pussies",
         "slut", "sluts", "whore", "whores", "crap", "wanker", "twat", "prick", "cocksucker",
         "son of a bitch", "sonofabitch", "piece of shit",
+        "fucking hell", "what the fuck", "fuckwit", "fuckwits", "fucknut", "fucknuts",
+        "fuking", "fukin", "fkn", "fuct", "dafuq", "motherfucken", "motherfukin",
+        "motherfuckin", "mothafucka", "mothafuckas", "motha fucka", "motherfuka", "mofo", "mofos",
+        "shitbag", "shitbags", "shitheads", "shitstain", "shitstains", "shitshow",
+        "shitstorm", "dipshit", "dipshits", "dipsht", "horseshit", "dogshit", "batshit",
+        "chickenshit", "bullshits", "bullshitting", "bullshitter", "bullshitters", "full of shit",
+        "eat shit", "shite", "shitebag", "shitehawk", "shitter", "shitters", "shitting",
+        "asshat", "asshats", "assface", "assfaces", "arsehole", "arseholes", "arsewipe",
+        "assclown", "assclowns", "asslicker", "asslickers", "bootlicker", "butthole", "buttholes",
+        "fatass", "fatasses", "jackasses", "dumbasses", "asswad", "asswipes", "lameass",
+        "dickwad", "dickwads", "dickface", "dickfaces", "dickweed", "dickweeds", "dickbag",
+        "dickless", "dickmunch", "suck my dick", "suck my cock", "cockhead", "cockheads", "cockface",
+        "cocksuckers", "cock sucker", "cock suckers", "cockbag", "cumdump", "cumdumpster", "cumstain",
+        "wankers", "wankstain", "wankstains", "wankshaft", "tosser", "tossers", "twats",
+        "twatwaffle", "twatwaffles", "twatface", "pricks", "prickface", "cuntface", "cuntbag",
+        "slutty", "slutbag", "dumb bitch", "biatch", "biatches", "beyotch", "bitchass",
+        "whorebag", "manwhore", "whoremonger", "whoreface", "trashbag", "scumbag", "scumbags",
+        "douchebag", "douchebags", "douchecanoe", "douchelord", "douche nozzle", "douchebaggy",
+        "shit for brains", "piss off", "pisshead", "pissheads", "go to hell", "bloody bastard",
+        "pissflaps", "bollocks", "ballocks", "bollox", "knobhead", "knobheads", "bellend", "bellends",
+        "numbnuts", "numbskull", "numbskulls", "bonehead", "boneheads",
+        "buttface", "buttfaces", "jerkoff", "jerkoffs", "dick sucker", "ass kissing", "ass kisser",
     ),
     "discrimination": (
         # rassistisch
@@ -101,6 +153,95 @@ DEFAULT_WORDS: dict[str, tuple[str, ...]] = {
     "gaming": (
         "kys", "kill yourself", "kill urself", "stfu", "gtfo",
         "bring dich um", "bring dich selbst um", "geh sterben", "geh doch sterben",
+    ),
+    "es": (
+        "gilipollas", "gilipollas integral", "gilipolla", "gilipollez", "gilipolleces", "capullo", "capullos",
+        "cabronazo", "cabrona", "cabrón", "cabrones", "jilipollas", "imbécil", "imbéciles", "estúpido de mierda",
+        "idiota de mierda", "hijo de puta", "hija de puta", "hijos de puta", "hijas de puta", "hijoputa", "hijaputa",
+        "putamadre", "puta", "putas", "puto", "putos", "putón", "putero", "putarraca", "putazo",
+        "joder", "jodete", "jodido", "jodida", "que te jodan", "vete a la mierda", "vete al carajo", "vete a tomar por culo",
+        "mierda", "mierdas", "mierdoso", "mierdosa", "come mierda", "comemierda", "me cago en tu puta madre",
+        "cojones", "cojonazos", "carajo", "pendejo", "pendeja", "pendejos", "pendejas", "pendejada",
+        "chingada", "chingado", "chingadera", "chingaderas", "chinga tu madre", "vete a la chingada",
+        "pinche cabrón", "pinche pendejo", "verga", "vales verga", "chúpame la verga",
+        "pelotudo", "pelotuda", "pelotudos", "pelotudas", "conchudo", "conchuda", "la concha de tu madre",
+        "la concha de tu hermana", "reverendo pelotudo", "malparido", "malparida", "gonorrea hijueputa",
+        "hijueputa", "hijueputas", "carepicha", "culero", "culera", "culeros", "mamahuevo", "mamaguevo",
+    ),
+    "fr": (
+        "connard", "connarde", "connards", "connardes", "connasse", "connasses", "connerie", "conneries",
+        "sac à merde", "gros con", "grosse conne", "petit con", "pauvre con", "espèce de con",
+        "putain", "putaing", "putains", "putasse", "putasses", "fils de pute", "fille de pute",
+        "ta mère la pute", "nique ta mère", "nique tes morts", "va te faire niquer", "va te faire enculer",
+        "enculé", "enculée", "enculés", "enculées", "enculeur", "enculade", "enfoiré", "enfoirée",
+        "enfoirés", "enfoirées", "merde", "merdes", "merdeux", "merdeuse", "fais chier", "va chier",
+        "je t emmerde", "emmerdeur", "emmerdeuse", "salaud", "salauds", "salope", "salopes", "salopard",
+        "salopards", "gros dégueulasse", "trou du cul", "ta gueule", "ferme ta gueule", "face de pet",
+        "tête de cul", "tête de bite", "ordure de merde", "bâtard de merde", "débile de merde",
+        "sous merde", "suce ma bite", "bouffon de merde", "branleur", "branleuse", "pétasse", "pétasses",
+    ),
+    "it": (
+        "vaffanculo", "affanculo", "fanculo", "vai a cagare", "vai a farti fottere",
+        "cazzo", "cazzi", "cazzata", "cazzate", "cazzone", "cazzoni", "cazzaro", "cazzari", "cazzarola",
+        "testa di cazzo", "faccia di cazzo", "rompicazzo", "rompicoglioni", "rompipalle",
+        "coglione", "coglioni", "coglionazzo", "sputtanato", "sputtanata", "sputtanare", "puttana",
+        "puttane", "puttanata", "puttanate", "puttaniere", "troione", "figlio di puttana",
+        "figlia di puttana", "figli di puttana", "stronzo", "stronza", "stronzi", "stronze",
+        "stronzata", "stronzate", "stronzetto", "stronzetta", "stronzissimo",
+        "pezzo di merda", "merda", "merdaccia", "merdoso", "merdosa", "faccia di merda",
+        "porca puttana", "porco dio", "dio cane", "dio porco", "inculato", "inculata", "inculati",
+        "frocio", "froci", "ricchione", "ricchioni", "bastardo di merda", "leccaculo",
+        "leccapalle", "segaiolo", "segaiola", "succhiacazzi", "mangi merda", "cornuto di merda",
+    ),
+    "pt": (
+        "caralho", "caralhos", "porra", "porras", "porrão", "porra nenhuma", "vai para o caralho",
+        "vai pro caralho", "do caralho", "vai se foder", "vá se foder", "vai te foder", "foda se",
+        "foda se você", "fodasse", "fodesse", "fudido", "fudida", "fodido", "fodida",
+        "arrombado", "arrombada", "arrombados", "arrombadas", "filho da puta", "filha da puta",
+        "filhos da puta", "filhas da puta", "puta que pariu", "pqp", "puta merda", "puta vadia",
+        "merdinha", "merdoso", "merdosa", "vai à merda", "vai tomar no cu", "vai tomar no cú",
+        "vai tomar no teu cu", "que se foda", "cuzão", "cuzões", "cuzona", "cuzeiro",
+        "buceta", "boceta do caralho", "bucetinha", "bucetão", "pau no cu", "chupa meu pau",
+        "chupa meu cacete", "otário", "otária", "otários", "corno do caralho", "vagabunda de merda",
+        "vagabundo de merda", "desgraçado", "desgraçada", "escroto do caralho", "merda de gente",
+    ),
+    "nl": (
+        "klootzak", "klootzakken", "kloothommel", "klotekop", "klotenkop", "klootviool", "klojo",
+        "klootjo", "klootmongool", "teringlijer", "teringlijers", "tyfuslijer", "tyfuslijers",
+        "kankerlijer", "kankerlijers", "kankermongool", "kankerhoer", "kankersukkel",
+        "stomkop", "stomme lul", "rotlul", "rotlullen", "lulhannes", "lulkoek", "lullekop",
+        "eikelkop", "godverdomme", "godverdomd", "godver", "verdomme", "verdomd kutwijf",
+        "kuthoer", "kutkop", "kutwijf", "kutkind", "kutzooi", "kuttroep", "kutmongool",
+        "hoerenzoon", "hoerenjong", "hoerenkind", "hoerenkop", "grafhoer", "tyfushoer",
+        "opflikkeren", "flikker op", "rot op", "rotzak", "rotzakken", "rotwijf", "rotkind",
+        "achterlijke idioot", "teringdebiel", "teringmongool", "pestlijer", "pleurislijer",
+        "pleuriswijf", "schijtzooi", "schijtkop", "schijtvent", "schijtlul", "krijg de tyfus",
+    ),
+    "pl": (
+        "kurwa", "kurwy", "kurwo", "kurwie", "kurwiszon", "kurwisko", "skurwysyn",
+        "skurwysynu", "skurwysyny", "skurwiel", "skurwiele", "kurewski", "kurewska",
+        "jebać", "jebac", "jebany", "jebana", "jebane", "jebak", "jebanko", "jebnij", "jebnięty",
+        "zajebany", "dojebany", "pojeb", "pojeby", "pojebany", "pojebana", "pojebane", "pojebany idiota",
+        "pierdol", "pierdolić", "pierdolony", "pierdolona", "pierdolone", "pierdolnij", "pierdolnik",
+        "spierdalaj", "wypierdalaj", "odpierdol się", "odpierdalaj się", "popierdolony", "popierdolona",
+        "chuj", "chuje", "chuju", "chujek", "chujki", "chujnia", "chujowy", "chujowa", "chujowe",
+        "huj", "huje", "hujek", "hujowy", "hujowa", "fiut", "fiuta", "fiuty", "pizda", "pizdo",
+        "pizdy", "pizdą", "cipa", "cipy", "w dupę", "dupek", "dupku", "dupki", "gówniarz",
+        "gówniara", "gówniarzu", "gównojad", "gówno", "gówniany", "gówniana", "zasraniec",
+        "zasrańcu", "obsraniec", "srajdek", "sukinsyn", "sukinsynu", "szmata jebana",
+    ),
+    "tr": (
+        "orospu", "orospular", "orospuya", "orospu çocuğu", "orospu çocukları", "orospu cocugu",
+        "kahpe", "kahpeler", "kahpe piç", "pezevenk", "pezevenkler", "pezeveng", "pezevenk oğlu",
+        "seni piç", "piçler", "piçlik", "siktir", "siktirin", "siktirgit", "siktir git",
+        "sikik", "sikikler", "sikerim", "siksin", "sikeyim", "siktim", "sikiyim", "sikicem",
+        "siktiğimin", "siktigimin", "sik kırığı", "ananı sikeyim", "ananı sikerim", "annenizi sikeyim",
+        "amına koyayım", "amina koyayim", "amk", "amına koyduğum", "amina koydugum", "amcık",
+        "amcik", "amcık ağızlı", "amına kodum", "amına koduğum", "göt herif",
+        "göt lalesi", "götveren", "gotveren", "götlek", "götlekler", "göt oğlanı", "bok herif",
+        "bok yiyen", "bok çuvalı", "bok kafalı", "boktan pezevenk", "yarrak", "yarak",
+        "yarram", "yarrağım", "yarragim", "gerizekalı", "geri zekalı", "gerizekalılar",
+        "beyinsiz herif", "şerefsiz", "şerefsizler", "serefsiz", "it oğlu it",
     ),
 }
 
@@ -266,7 +407,7 @@ def _prepare(text: str) -> str:
 
 def _scan(matcher: _Matcher, text: str) -> str | None:
     tokens: list[str] = []
-    for raw in _TOKEN_RE.findall(_prepare(text))[:_MAX_TOKENS]:
+    for raw in _TOKEN_RE.findall(_prepare(text)):
         token = raw.strip("*_|+").rstrip("!")
         if token:
             tokens.append(token)
@@ -311,7 +452,8 @@ def _scan(matcher: _Matcher, text: str) -> str | None:
             singles = all(len(p) == 1 for p in stream[start:end + 1])
             if (singles and len(joined) >= 3) or (pieces <= 3 and len(joined) >= 4):
                 hit = _word_hit(matcher, joined, compounds=False)
-                if hit:
+                # Do not join ordinary words such as English "put a" into Spanish "puta".
+                if hit and (singles or hit in {"de", "en", "discrimination", "gaming", "custom"}):
                     return hit
             if len(joined) > 24:
                 break
@@ -378,17 +520,17 @@ def default_words(category: str) -> list[str]:
 
 
 def profanity_step(strike_number: int) -> dict:
-    """1st/2nd violation in the window: warning; from the 3rd on: timeout of exactly 60 minutes (never doubled)."""
+    """Warn for the first two violations. Apply a fixed timeout from the third one on."""
     number = max(1, int(strike_number or 1))
     if number < PROFANITY_TIMEOUT_AFTER:
-        return {"action": "warn", "level": number, "minutes": 0}
-    return {"action": "timeout", "level": number, "minutes": PROFANITY_TIMEOUT_MINUTES}
+        return {"action": "warn", "level": number, "seconds": 0}
+    return {"action": "timeout", "level": number, "seconds": PROFANITY_TIMEOUT_SECONDS}
 
 
 def escalation_overview() -> list[str]:
     return ["1. Verstoß: Nachricht löschen + 1. Verwarnung", "2. Verstoß: Nachricht löschen + 2. Verwarnung",
-            f"3. Verstoß: Nachricht löschen + 3. Verwarnung + {PROFANITY_TIMEOUT_MINUTES} Min. Timeout",
-            f"4. Verstoß und weitere: Nachricht löschen + erneut {PROFANITY_TIMEOUT_MINUTES} Min. Timeout"]
+            f"3. Verstoß: Nachricht löschen + 3. Verwarnung + {PROFANITY_TIMEOUT_SECONDS} Sekunden Timeout",
+            f"4. Verstoß und weitere: Nachricht löschen + erneut {PROFANITY_TIMEOUT_SECONDS} Sekunden Timeout"]
 
 
 def dm_text(strike_number: int, server_name: str, *, timeout_applied: bool = True) -> tuple[str, str]:
@@ -405,11 +547,11 @@ def dm_text(strike_number: int, server_name: str, *, timeout_applied: bool = Tru
         return ("⚠️ Pulse AutoMod – Zweite Verwarnung",
                 "Deine Nachricht wurde erneut wegen eines verbotenen Schimpfwortes gelöscht.\n\n"
                 "Dies ist deine zweite Verwarnung.\n\n"
-                f"Bei deinem dritten Verstoß erhältst du automatisch einen Timeout von {PROFANITY_TIMEOUT_MINUTES} Minuten.")
+                f"Bei deinem dritten Verstoß erhältst du automatisch einen Timeout von {PROFANITY_TIMEOUT_SECONDS} Sekunden.")
     if timeout_applied:
-        return (f"🔇 Pulse AutoMod – {PROFANITY_TIMEOUT_MINUTES} Minuten Timeout",
+        return (f"🔇 Pulse AutoMod – {PROFANITY_TIMEOUT_SECONDS} Sekunden Timeout",
                 "Du hast wiederholt verbotene Schimpfwörter verwendet.\n\n"
-                f"Du erhältst deshalb einen automatischen Timeout von {PROFANITY_TIMEOUT_MINUTES} Minuten.\n\n"
+                f"Du erhältst deshalb einen automatischen Timeout von {PROFANITY_TIMEOUT_SECONDS} Sekunden.\n\n"
                 f"Bitte beachte künftig die Regeln von {server}.")
     return ("⚠️ Pulse AutoMod – Verwarnung",
             "Du hast wiederholt verbotene Schimpfwörter verwendet. Deine Nachricht wurde gelöscht.\n\n"

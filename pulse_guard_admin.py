@@ -543,7 +543,7 @@ def register(app) -> None:
                         else "AutoMod ist im Modus „Durchsetzen“: Nachrichten werden gelöscht, Verwarnungen und Timeouts ausgeführt.")
         profanity_form = f'''
 <section id="profanity" class="pulse-card mt-5"><div class="pulse-card-h"><div><div class="pulse-section-title">🚫 Schimpfwortfilter</div>
-<div class="pulse-section-sub">Löscht Schimpfwörter und Beleidigungen (ganze Wörter, auch bei Umgehungen wie „f.u.c.k“ oder „H3ure“), verwarnt per DM und vergibt ab dem 3. Verstoß 60 Minuten Timeout. Die Verstöße werden dauerhaft gezählt; Nachrichteninhalte werden nie gespeichert.</div></div>
+<div class="pulse-section-sub">Löscht Nachrichten mit erkannten Schimpfwörtern, verwarnt per DM und vergibt ab dem {pp.PROFANITY_TIMEOUT_AFTER}. Verstoß im Zeitfenster {pp.PROFANITY_TIMEOUT_SECONDS} Sekunden Timeout. Der Filter speichert Verstöße ohne Nachrichteninhalt.</div></div>
 <span class="pulse-pill {"good" if prof_on else ""}">{"aktiv" if prof_on else "aus"}</span></div>
 <div class="pulse-card-b"><form method="post" action="/admin/security/profanity" class="guard-form">
  <label class="guard-check"><input type="checkbox" name="profanity_enabled" value="1"{" checked" if prof_on else ""}><span><strong>Schimpfwortfilter aktivieren</strong><small>Ändert weder die globale AutoMod-Aktivierung noch den Betriebsmodus.</small></span></label>
@@ -567,7 +567,7 @@ def register(app) -> None:
  <details class="pulse-card" style="padding:12px"><summary style="cursor:pointer;font-weight:750">Standardlisten ansehen (enthalten Schimpfwörter)</summary>{default_lists}</details>
  <div class="pulse-section-title" style="margin-top:6px">Eskalation (fest)</div>
  <div class="guard-kv"><span>Verwarnungszeitfenster</span><span><strong>{automod["strike_window_minutes"]} Minuten</strong> · einstellbar im AutoMod-Formular unter „Verstöße zählen für“</span></div>
- <div class="guard-kv"><span>Timeout ab Verstoß Nr. {pp.PROFANITY_TIMEOUT_AFTER}</span><span><strong>{pp.PROFANITY_TIMEOUT_MINUTES} Minuten</strong> (nicht verdoppelt)</span></div>
+ <div class="guard-kv"><span>Timeout ab Verstoß Nr. {pp.PROFANITY_TIMEOUT_AFTER}</span><span><strong>{pp.PROFANITY_TIMEOUT_SECONDS} Sekunden</strong></span></div>
  <div class="guard-hint">Stufen: <span class="guard-steps">{prof_steps}</span></div>
  <div class="guard-kv"><span>Verstöße (7 Tage)</span><span>{prof_stats["total"]} von {prof_stats["users"]} Personen · {prof_stats["timeouts"]} Timeouts</span></div>
  <div class="guard-hint">Die Zählung erfolgt je Server und Person dauerhaft in der Pulse-Datenbank. Spam, Massen-Erwähnungen, Links und andere Regeln fließen nicht ein. Serverinhaber, Personen mit „Nachrichten verwalten“, ausgenommene Rollen/Kanäle (Ausnahmen je Regel „Schimpfwort / Beleidigung“) werden nie geprüft.</div>
