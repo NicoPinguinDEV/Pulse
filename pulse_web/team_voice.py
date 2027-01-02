@@ -2,6 +2,8 @@
 
 import webserver as ws
 from fastapi import APIRouter
+from pulse_hire_roles import RoleBundleError, manual_hire_role_ids
+from pulse_ids import CITIZEN_ROLE_ID, TEAM_HIRE_GROUP_ROLE_IDS, TEAM_HIRE_LEVEL_ROLE_IDS, TEAM_MEMBER_ROLE_ID
 
 router = APIRouter()
 
@@ -26,7 +28,6 @@ async def team_role_manager(request: ws.Request, user_id: int, user_session: str
         raise ws.HTTPException(status_code=403, detail="Dieses Mitglied kann nicht über die Rollenverwaltung bearbeitet werden.")
 
     team_role_ids = ws.ordered_team_role_ids(guild, config.get("team_role_ids", []))
-    was_team_member = bool(team_role_ids and any(r.id in team_role_ids for r in member.roles))
     actor_idx = ws.team_rank(ctx.member, team_role_ids, guild) if ctx.member else -1
     target_idx = ws.team_rank(member, team_role_ids, guild)
     if not ctx.perms.get("is_admin") and actor_idx <= target_idx:
@@ -46,6 +47,45 @@ ESCALATING_ROLE_PERMISSIONS = ("administrator", "manage_guild", "manage_roles", 
                                "ban_members", "kick_members")
 
 
+def _dashboard_reset_roles(guild, member, replacement, team_role_ids, config, actor, is_admin):
+    """Build the complete role list before making a single Discord update."""
+    team_rank = replacement is not None and replacement.id in team_role_ids
+    status_ids = (CITIZEN_ROLE_ID,)
+    if team_rank:
+        status_ids = manual_hire_role_ids(replacement.name) or (TEAM_MEMBER_ROLE_ID,)
+    level_ids = {TEAM_MEMBER_ROLE_ID, *TEAM_HIRE_LEVEL_ROLE_IDS.values(), *TEAM_HIRE_GROUP_ROLE_IDS.values()}
+    if replacement is not None and (
+        replacement.id in level_ids or replacement.id in {ws.resolve_backup_role_id(rid, config) for rid in level_ids}
+    ):
+        raise RoleBundleError("Ebenenrollen werden automatisch aus dem gewählten Teamrang abgeleitet.")
+    desired = {role.id: role for role in member.roles if role.managed}
+    if replacement is not None:
+        desired[replacement.id] = replacement
+    for role_id in status_ids:
+        role = guild.get_role(ws.resolve_backup_role_id(role_id, config))
+        if role is None or role.managed or role.is_default() or role.id in team_role_ids:
+            raise RoleBundleError("Eine Bürger-, Teamler- oder Ebenenrolle fehlt oder ist falsch konfiguriert.")
+        if not is_admin and (
+            role.permissions.administrator or role.permissions.value & ~actor.guild_permissions.value
+        ):
+            raise RoleBundleError(f"Du darfst die Ebenenrolle {role.name} nicht vergeben.")
+        desired[role.id] = role
+
+    bot = guild.me
+    if not bot or not bot.guild_permissions.manage_roles or member.top_role.position >= bot.top_role.position:
+        raise RoleBundleError("Pulse benötigt Rollenrechte und muss in der Hierarchie über dem Mitglied stehen.")
+    if not is_admin and (member.guild_permissions.administrator or member.top_role.position >= actor.top_role.position):
+        raise RoleBundleError("Du darfst die Rollen dieses Mitglieds nicht zurücksetzen.")
+
+    current = {role.id: role for role in member.roles if not role.is_default()}
+    to_add = [role for rid, role in desired.items() if rid not in current]
+    to_remove = [role for rid, role in current.items() if rid not in desired]
+    for role in to_add + to_remove:
+        if role.position >= bot.top_role.position or (not is_admin and role.position >= actor.top_role.position):
+            raise RoleBundleError(f"Die Rolle {role.name} liegt außerhalb der Rollen-Hierarchie.")
+    return list(desired.values()), to_add, to_remove
+
+
 @router.post("/team/{user_id}/roles")
 async def team_role_manager_save(
     request: ws.Request,
@@ -54,6 +94,7 @@ async def team_role_manager_save(
     remove_role_ids: ws.List[int] = ws.Form(default=[]),
     action_reason: str = ws.Form(...),
     user_session: str = ws.Cookie(None),
+    reset_roles: bool = ws.Form(False),
 ):
     ctx = ws.auth(request, user_session, perm="can_promote")
     guild, config = ctx.guild, ctx.config
@@ -65,12 +106,10 @@ async def team_role_manager_save(
 
     add_set, remove_set = set(add_role_ids or []), set(remove_role_ids or [])
     team_role_ids = ws.ordered_team_role_ids(guild, config.get("team_role_ids", []))
-    was_team_member = bool(team_role_ids and any(r.id in team_role_ids for r in member.roles))
     conflict = add_set & remove_set
     if conflict:
         return ws.back(f"/team/{user_id}/roles", "Eine Rolle darf nicht gleichzeitig hinzugefügt und entfernt werden.", False)
 
-    team_role_ids = ws.ordered_team_role_ids(guild, config.get("team_role_ids", []))
     actor_idx = ws.team_rank(ctx.member, team_role_ids, guild) if ctx.member else -1
     target_idx = ws.team_rank(member, team_role_ids, guild)
     if not ctx.perms.get("is_admin") and actor_idx <= target_idx:
@@ -90,6 +129,9 @@ async def team_role_manager_save(
     all_ids = add_set | remove_set
     if not all_ids:
         return ws.back(f"/team/{user_id}/roles", "Keine Rollenänderung ausgewählt.", False)
+    reset_roles = reset_roles or bool(remove_set)
+    if reset_roles and len(add_set) > 1:
+        return ws.back(f"/team/{user_id}/roles", "Wähle beim Zurücksetzen höchstens eine Ersatzrolle aus.", False)
 
     selected = []
     for rid in sorted(all_ids):
@@ -112,19 +154,35 @@ async def team_role_manager_save(
                             "nur Administratoren dürfen sie vergeben.", False)
         selected.append(role)
 
-    old_roles = [r for r in member.roles if r.id in all_ids]
-    to_add = [r for r in selected if r.id in add_set and r not in member.roles]
-    to_remove = [r for r in selected if r.id in remove_set and r in member.roles]
-
+    actor = ctx.user.get("global_name") or ctx.user.get("username") or "Team"
+    reason = f"Rollenänderung durch {actor}: {action_reason}"[:512]
+    rank_lock = ws._rank_target_lock(guild.id, member.id)
+    if rank_lock.locked():
+        return ws.back(f"/team/{user_id}/roles", "Für dieses Mitglied läuft gerade eine Rang-Aktion.", False)
+    await rank_lock.acquire()
     try:
-        if to_add:
-            await member.add_roles(*to_add, reason=f"Rollenänderung durch {ctx.user.get('global_name') or ctx.user.get('username') or 'Team'}: {action_reason}")
-        if to_remove:
-            await member.remove_roles(*to_remove, reason=f"Rollenänderung durch {ctx.user.get('global_name') or ctx.user.get('username') or 'Team'}: {action_reason}")
-
-        resulting_role_ids = ({r.id for r in member.roles} | {r.id for r in to_add}) - {r.id for r in to_remove}
-        is_team_member = bool(team_role_ids and any(rid in team_role_ids for rid in resulting_role_ids))
-        actor = ctx.user.get("global_name") or ctx.user.get("username") or "Team"
+        if reset_roles:
+            member = await guild.fetch_member(user_id)
+        current_ids = {role.id for role in member.roles}
+        was_team_member = bool(current_ids.intersection(team_role_ids))
+        if reset_roles:
+            if not remove_set <= current_ids:
+                return ws.back(f"/team/{user_id}/roles", "Die Rollen haben sich geändert. Bitte prüfe die Auswahl erneut.", False)
+            replacement = next((role for role in selected if role.id in add_set), None)
+            desired, to_add, to_remove = _dashboard_reset_roles(
+                guild, member, replacement, team_role_ids, config, ctx.member, ctx.perms.get("is_admin"),
+            )
+            if to_add or to_remove:
+                await member.edit(roles=desired, reason=reason)
+            is_team_member = any(role.id in team_role_ids for role in desired)
+            if was_team_member and not is_team_member:
+                await ws._cleanup_absence_after_team_exit(guild, member)
+        else:
+            to_add = [role for role in selected if role.id not in current_ids]
+            to_remove = []
+            if to_add:
+                await member.add_roles(*to_add, reason=reason)
+            is_team_member = bool((current_ids | add_set).intersection(team_role_ids))
         add_text = ", ".join(r.mention for r in to_add) or "Keine"
         remove_text = ", ".join(r.mention for r in to_remove) or "Keine"
         audit_ref = ws.log_audit(
@@ -153,7 +211,7 @@ async def team_role_manager_save(
             f"{member.mention} wurde über die Pulse-Rollenverwaltung geändert.",
             ws._pulse_color("info"),
             target=member.mention,
-            action="Mehrfach-Rollenänderung",
+            action="Rollen zurückgesetzt" if reset_roles else "Mehrfach-Rollenänderung",
             actor=actor,
             fields=[
                 ("➕ Hinzugefügt", add_text, False),
@@ -163,11 +221,15 @@ async def team_role_manager_save(
             thumbnail=member.display_avatar.url,
         )
         return ws.back(f"/team/{user_id}/roles", "Rollenänderung erfolgreich gespeichert.")
+    except RoleBundleError as exc:
+        return ws.back(f"/team/{user_id}/roles", str(exc), False)
     except ws.discord.Forbidden:
         return ws.back(f"/team/{user_id}/roles", "Discord verweigert die Rollenänderung. Prüfe Bot-Rolle und Rollenrechte.", False)
     except Exception as exc:
         print(f"Rollenverwaltung fehlgeschlagen: {exc}")
         return ws.back(f"/team/{user_id}/roles", "Rollenänderung fehlgeschlagen.", False)
+    finally:
+        rank_lock.release()
 
 @router.get("/member/{user_id}", response_class=ws.HTMLResponse)
 async def member_detail(request: ws.Request, user_id: int, user_session: str = ws.Cookie(None)):

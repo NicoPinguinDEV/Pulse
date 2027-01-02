@@ -13,7 +13,8 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 import pulse_db
-from pulse_ids import TEAM_HIRE_GROUP_ROLE_IDS
+from pulse_hire_roles import manual_hire_role_ids
+from pulse_ids import CITIZEN_ROLE_ID, TEAM_HIRE_GROUP_ROLE_IDS
 import pulse_sessions
 import webserver as ws
 
@@ -330,6 +331,49 @@ class RoleEscalationTests(TempDb):
                              follow_redirects=False)
         self.assertNotIn("nur Administratoren", self._msg(r))
         self.assertEqual({x.id for x in self.alt.added_roles}, {COSMETIC.id, MOD.id})
+
+    def _reset_member_roles(self, replacement=None, remove_old=True):
+        old_levels = [Role(rid, str(rid), 2) for rid in manual_hire_role_ids(SUPPORT.name)]
+        new_levels = [Role(rid, str(rid), 2) for rid in manual_hire_role_ids(MOD.name) if rid not in {r.id for r in old_levels}]
+        citizen = Role(CITIZEN_ROLE_ID, "Bürger", 1)
+        integration = Role(23, "Integration", 1)
+        integration.managed = True
+        self.guild.roles.extend([*old_levels, *new_levels, citizen, integration])
+        self.support.roles.extend([*old_levels, COSMETIC, integration])
+        self.lead.guild_permissions = discord.Permissions.none()
+        self.guild.fetch_member = AsyncMock(return_value=self.support)
+        self.support.edit = AsyncMock()
+        data = {"action_reason": "Rollenwechsel"}
+        if remove_old:
+            data["remove_role_ids"] = SUPPORT.id
+        else:
+            data["reset_roles"] = "true"
+        if replacement is not None:
+            data["add_role_ids"] = replacement.id
+        result = self.client.post(f"/team/{self.support.id}/roles", data=data, follow_redirects=False)
+        return result, integration
+
+    def test_role_manager_reset_replaces_old_roles_with_new_rank_and_levels(self):
+        response, integration = self._reset_member_roles(MOD, remove_old=False)
+        self.assertIn("erfolgreich", self._msg(response))
+        self.support.edit.assert_awaited_once()
+        roles = self.support.edit.await_args.kwargs["roles"]
+        self.assertEqual({r.id for r in roles}, {integration.id, MOD.id, *manual_hire_role_ids(MOD.name)})
+        self.assertEqual(self.support.added_roles, [])
+        self.assertEqual(self.support.removed_roles, [])
+
+    def test_role_manager_reset_without_rank_assigns_citizen(self):
+        response, integration = self._reset_member_roles()
+        self.assertIn("erfolgreich", self._msg(response))
+        self.support.edit.assert_awaited_once()
+        self.assertEqual({r.id for r in self.support.edit.await_args.kwargs["roles"]}, {integration.id, CITIZEN_ROLE_ID})
+
+    def test_role_manager_reset_does_not_remove_protected_role(self):
+        self.support.roles.append(ADMINROLE)
+        self.support.guild_permissions.administrator = True
+        response, _ = self._reset_member_roles()
+        self.assertIn("darfst", self._msg(response))
+        self.support.edit.assert_not_awaited()
 
     # SEC-09 ------------------------------------------------------------------------------------------
     def test_warning_of_higher_or_own_rank_cannot_be_withdrawn(self):
