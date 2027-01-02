@@ -726,8 +726,8 @@ def main() -> None:
     assert 'name="action_reason"' in role_page and 'action="/team/{member.id}/roles"' in role_page
     # Discord snowflakes are 64-bit IDs and must stay strings in browser JavaScript.
     assert '"id": str(r["id"])' in role_page
-    assert '"rankIds": [str(role_id) for role_id in rank_ids]' in role_page
-    assert '"currentIds": sorted(str(role_id) for role_id in current_ids)' in role_page
+    assert '[rank.value]' in role_page
+    assert 'name="reset_roles"' in role_page
     assert "Number(rank.value)" not in role_page
     assert "Mehrfach-Rollenänderung" in web
     assert "⚙️ Team-Update: Rollenänderung" in web

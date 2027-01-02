@@ -1,7 +1,7 @@
 """Clear, grouped role manager for one member (/team/{user_id}/roles).
 
-Same form contract as before (add_role_ids / remove_role_ids / action_reason), so the
-existing save handler with all its rank and hierarchy checks stays in charge.
+The save handler checks rank and hierarchy and computes the resulting roles.
+The rank shortcut explicitly requests a reset even without a removal selection.
 """
 from __future__ import annotations
 
@@ -54,6 +54,9 @@ ROLE_JS = r"""
   const add = new Set(), remove = new Set();
   const byId = Object.fromEntries(data.roles.map(r => [String(r.id), r]));
   const form = document.getElementById('rmForm');
+  const rank = document.getElementById('rmRank');
+  const isReset = () => remove.size > 0 || Boolean(rank?.value);
+  const additions = () => new Set([...add, ...(rank?.value ? [rank.value] : [])]);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function sync(){
     document.querySelectorAll('[data-current]').forEach(el => el.classList.toggle('remove', remove.has(el.dataset.current)));
@@ -61,12 +64,17 @@ ROLE_JS = r"""
       const on = add.has(el.dataset.add); el.classList.toggle('add', on);
       el.querySelector('.act').textContent = el.classList.contains('locked') ? '🔒' : (on ? '✓ ausgewählt' : '+ hinzufügen');
     });
-    const parts = [...add].map(id => '<span class="rm-chip add"><span class="dot" style="background:'+byId[id].color+'"></span><span class="nm">+ '+esc(byId[id].name)+'</span></span>')
+    const chosen = additions();
+    const parts = [...chosen].map(id => '<span class="rm-chip add"><span class="dot" style="background:'+byId[id].color+'"></span><span class="nm">+ '+esc(byId[id].name)+'</span></span>')
       .concat([...remove].map(id => '<span class="rm-chip remove"><span class="dot" style="background:'+byId[id].color+'"></span><span class="nm">− '+esc(byId[id].name)+'</span></span>'));
     document.getElementById('rmPending').innerHTML = parts.join('') || '<span class="text-[11px] text-slate-400">Noch keine Änderung ausgewählt – Rollen unten anklicken.</span>';
-    document.getElementById('rmCount').textContent = add.size || remove.size ? ('+' + add.size + ' / −' + remove.size) : 'Keine Änderungen';
+    const invalidReset = isReset() && (chosen.size > 1 || [...chosen].some(id => remove.has(id)));
+    document.getElementById('rmCount').textContent = invalidReset
+      ? 'Wähle höchstens eine Ersatzrolle aus, die nicht zur Entfernung markiert ist.'
+      : isReset() ? 'Rollen und Ebenen werden vollständig zurückgesetzt.'
+      : chosen.size ? '+' + chosen.size : 'Keine Änderungen';
     const reason = form.querySelector('[name=action_reason]').value.trim();
-    form.querySelector('button[type=submit]').disabled = !(add.size || remove.size) || !reason;
+    form.querySelector('button[type=submit]').disabled = invalidReset || !(chosen.size || remove.size) || !reason;
   }
   document.querySelectorAll('[data-current]').forEach(el => el.addEventListener('click', () => {
     if (el.classList.contains('locked')) return;
@@ -76,14 +84,7 @@ ROLE_JS = r"""
     if (el.classList.contains('locked')) return;
     const id = el.dataset.add; add.has(id) ? add.delete(id) : add.add(id); sync();
   }));
-  const rank = document.getElementById('rmRank');
-  if (rank) rank.addEventListener('change', () => {
-    if (!rank.value) return;
-    data.rankIds.forEach(id => { add.delete(String(id)); remove.delete(String(id)); });
-    if (!data.currentIds.includes(String(rank.value))) add.add(String(rank.value));
-    data.currentIds.filter(id => data.rankIds.includes(id) && id !== String(rank.value) && byId[id] && !byId[id].locked).forEach(id => remove.add(String(id)));
-    sync();
-  });
+  if (rank) rank.addEventListener('change', sync);
   const search = document.getElementById('rmSearch'), showLocked = document.getElementById('rmShowLocked');
   function filter(){
     const q = search.value.trim().toLowerCase();
@@ -104,10 +105,13 @@ ROLE_JS = r"""
   }));
   form.querySelector('[name=action_reason]').addEventListener('input', sync);
   form.addEventListener('submit', e => {
-    form.querySelectorAll('input[name=add_role_ids],input[name=remove_role_ids]').forEach(i => i.remove());
-    add.forEach(id => form.insertAdjacentHTML('beforeend', '<input type="hidden" name="add_role_ids" value="'+id+'">'));
+    form.querySelectorAll('input[name=add_role_ids],input[name=remove_role_ids],input[name=reset_roles]').forEach(i => i.remove());
+    const chosen = additions();
+    chosen.forEach(id => form.insertAdjacentHTML('beforeend', '<input type="hidden" name="add_role_ids" value="'+id+'">'));
     remove.forEach(id => form.insertAdjacentHTML('beforeend', '<input type="hidden" name="remove_role_ids" value="'+id+'">'));
-    const lines = [...add].map(id => '+ ' + byId[id].name).concat([...remove].map(id => '− ' + byId[id].name));
+    if (isReset()) form.insertAdjacentHTML('beforeend', '<input type="hidden" name="reset_roles" value="true">');
+    const lines = [...chosen].map(id => '+ ' + byId[id].name);
+    if (isReset()) lines.push('Alle änderbaren Rollen und Ebenen werden durch die Auswahl und die dazu passenden Teamler- oder Bürgerrollen ersetzt.');
     if (!confirm('Diese Rollenänderungen für ' + data.member + ' anwenden?\n\n' + lines.join('\n'))) e.preventDefault();
   });
   filter(); sync();
@@ -184,16 +188,13 @@ def render_role_manager(esc, ctx, member, team_role_ids) -> str:
         )
         rank_select = (
             '<section class="pulse-card"><div class="pulse-card-h"><div><div class="pulse-section-title">⚡ Rang-Schnellwahl</div>'
-            '<div class="pulse-section-sub">Setzt genau einen Team-Rang und entfernt die anderen Rang-Rollen – alle übrigen Rollen bleiben.</div></div></div>'
+            '<div class="pulse-section-sub">Ersetzt die änderbaren Rollen durch den gewählten Teamrang und seine Ebenen.</div></div></div>'
             f'<div class="pulse-card-b"><select id="rmRank" class="pulse-input">{options}</select></div></section>'
         )
 
     data = {
         "member": member.display_name,
         "roles": [{"id": str(r["id"]), "name": r["name"], "color": r["color"], "locked": r["locked"]} for r in roles],
-        # Discord snowflakes exceed JavaScript Number.MAX_SAFE_INTEGER: keep every ID exact.
-        "rankIds": [str(role_id) for role_id in rank_ids],
-        "currentIds": sorted(str(role_id) for role_id in current_ids),
     }
     quick = "".join(f'<button type="button" data-reason="{e(q)}">{e(q)}</button>' for q in QUICK_REASONS)
     avatar = e(member.display_avatar.url) if getattr(member, "display_avatar", None) else ""
@@ -224,7 +225,7 @@ def render_role_manager(esc, ctx, member, team_role_ids) -> str:
  <div class="space-y-5">
   {rank_select}
   <section class="pulse-card"><div class="pulse-card-h"><div><div class="pulse-section-title">🏷️ Aktuelle Rollen</div>
-   <div class="pulse-section-sub">Antippen markiert eine Rolle zum Entfernen. 🔒 = nicht verwaltbar.</div></div></div>
+   <div class="pulse-section-sub">Zum Zurücksetzen eine Rolle antippen. Beim Speichern werden alle änderbaren Rollen und Ebenen ersetzt. Du kannst eine Ersatzrolle wählen.</div></div></div>
    <div class="pulse-card-b"><div class="rm-chips">{chips}</div></div></section>
  </div>
 </div>
